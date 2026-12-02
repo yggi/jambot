@@ -687,7 +687,10 @@ describe('what the composer took, written as its `from` line (#531, yggi/cells#7
     // #655's songs every one of these sections plays its clave whole, 16 of 16, of 192 stated, 184 before cells v0.31.0's
     // Pop)
     expect([stated, claves, taken]).toEqual([192, 16, 16]);
-  });
+    // (every preset's sections written and read back, the package's heaviest: 10.4 s alone, 8.9 s before the found parts,
+    // #540, #643, #644, #646, whose fills, endings and scales each section finds; about eight times that, as the
+    // package's timeout is for its slowest, #325, where 20 s timed it out on CI at 20.7 s)
+  }, 80_000);
 
   it('is shown firing: a clave missing a hit the fragment holds is written out, not taken', () => {
     const [bars] = sections('Funk', 1, 8, true);
