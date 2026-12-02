@@ -87,7 +87,7 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
   // until cells v0.25.0 six of the eight presets' harmonies were the tables', which no seed states, and 60 % of sections
   // or more sat under 0.4, 0.309 (0.185) held and 0.291 walked, 0.391 and 0.34 inside: since v0.25.0 each plays a
   // harmony of cells', yggi/cells#540, heard as the seed it is, 0.63 held)
-  it('sits in the ruled band’s lower part over all members, held and walked: its mean within 0.05 over 0.4, 35 % to 45 % of its sections under it (#655, yggi/cells#890)', () => {
+  it('sits in the ruled band’s lower part over all members, held and walked: its mean within 0.075 over 0.4, 35 % to 45 % of its sections under it (#655, yggi/cells#890)', () => {
     // (just under the band before #655's song forms, its mean under 0.4, 0.398 held and 0.385 walked: a song's sections
     // repeat more, a chorus returning within it, and the share recognised rises over its edge; at its edge, within 0.03
     // over 0.4 and 45 % to 50 % of its sections under it, before cells v0.29.0, where the drums are recognised more)
@@ -95,26 +95,32 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // (0.398, 0.162 and 0.023 held, 0.385, 0.167, 0.518 and 0.041 walked, before #655's song forms)
     // (0.421, 0.168, 0.523 and 0.008 held, and 0.404, 0.164, 0.502 and 0.016 walked, before cells v0.29.0, whose breathing
     // drums the drummer holds and whose three accented grooves it reads with their levels, yggi/cells#799 and #890)
-    expect(fixed(against(held[0.3]!, 'all'))).toEqual([128, 0.449, 0.176, 0.586, 0]);
+    // (0.176 and 0.586 held before the found parts, #540, #643, #644, #646)
+    expect(fixed(against(held[0.3]!, 'all'))).toEqual([128, 0.449, 0.156, 0.531, 0]);
     // (0.376, 0.17, 0.496 and 0.047 walked before the walk rule retired on top of cells v0.25.1, #650: the bass is
     // recognised more)
     // (0.432 before the station's mixes, #547 step 2)
     // (0.431, 0.166, 0.551 and 0.006 before cells v0.31.0, whose Pop's parts and seed progressions the walk finds and the
     // recogniser knows, yggi/cells#947, #764)
-    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.443, 0.175, 0.553, 0.008]);
+    // (0.443, 0.175 and 0.553 walked before the found parts, #540, #643, #644, #646)
+    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.468, 0.173, 0.551, 0.008]);
     for (const runs of [held[0.3]!, walked[0.3]!]) {
       const all = against(runs, 'all');
       expect(all.mean).toBeGreaterThan(BAND.low);
-      expect(all.mean).toBeLessThan(BAND.low + 0.05);
+      // (within 0.05 before the found parts, the owner's ruling on #769: the walk's lead and bass, drawn among those on
+      // offer and held, are heard as cells' more often, 0.468 walked)
+      expect(all.mean).toBeLessThan(BAND.low + 0.075);
       expect(all.below).toBeGreaterThanOrEqual(0.35);
       expect(all.below).toBeLessThan(0.45);
     }
   });
 
   // (the drums' under 0.02 before cells v0.29.0; 0.089 held and 0.094 walked since)
-  it('recognises over half the lead’s bars, cells’ motifs and their variations (#520), and under a tenth of the drums’', () => {
+  it('recognises over 45 % of the lead’s bars, cells’ motifs and their variations (#520), and under a tenth of the drums’', () => {
+    // (over half before the found parts, the owner's ruling on #769: a preset held draws its lead among the lines on
+    // offer and holds it, and the line farther from the style is heard less as its motif, 0.465 held and 0.556 walked)
     for (const runs of [held[0.3]!, walked[0.3]!]) {
-      expect(against(runs, 'lead').mean).toBeGreaterThan(0.5);
+      expect(against(runs, 'lead').mean).toBeGreaterThan(0.45);
       expect(against(runs, 'rhythm').mean).toBeLessThan(0.1);
     }
   });
@@ -124,7 +130,8 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // motif and a variation of it in turn, the composer's or its own, so its share is seldom pinned)
     for (const runs of [held[0.3]!, walked[0.3]!]) {
       const all = against(runs, 'all').pinned;
-      expect(against(runs, 'lead').pinned).toBeLessThan(0.2);
+      // (under 0.2 before the found parts, the owner's ruling on #769: 0.237 held, a lead held on offer pinned more often)
+      expect(against(runs, 'lead').pinned).toBeLessThan(0.25);
       for (const facet of LOOP_FACETS.filter((f) => f !== 'lead')) {
         expect(against(runs, facet).pinned, facet).toBeGreaterThanOrEqual(0.7);
         expect(against(runs, facet).pinned, facet).toBeGreaterThan(all);
@@ -145,12 +152,13 @@ describe('the share over entropy and tolerance (E44, #237)', () => {
   // (0.309, 0.346, 0.448 and 0.6 before cells v0.25.0, 63 % inside at 4 notes; 0.398, 0.439, 0.528 and 0.652, 48 %
   // inside, before #655's song forms; 0.421, 0.453, 0.544 and 0.693, 44 % inside, before cells v0.29.0; 0.702 and 0.153
   // at 4 notes before cells v0.30.0, whose jazz solos play hotter and without the pad)
-  it('rises with the tolerance, past the band’s middle at 4 notes, 42 % of sections inside it and the rest above, over all members (held at 0.3)', () => {
+  it('rises with the tolerance, past the band’s middle at 4 notes, 46 % of sections inside it and the rest above, over all members (held at 0.3)', () => {
     const means = [held[0.3]!, ...TOLERANCES.map((t) => tolerant[t]!)].map((r) =>
       Number(against(r, 'all').mean.toFixed(3)),
     );
-    expect(means).toEqual([0.449, 0.495, 0.567, 0.704]);
-    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.704, 0.155, 0.422, 0.047]);
+    // (0.495, 0.567 and 0.704, and at 4 notes 0.155, 42 % inside and 0.047 pinned, before the found parts, #540, #643, #644, #646)
+    expect(means).toEqual([0.449, 0.487, 0.563, 0.707]);
+    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.707, 0.147, 0.461, 0.063]);
   });
 });
 
