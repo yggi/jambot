@@ -263,6 +263,14 @@ describe('what each member played, as cells text (barTexts)', () => {
     );
     expect(dominant.length).toBeGreaterThan(0);
     for (const bar of dominant) expect(barTexts(bar).harmony).toBeUndefined();
+    // (Blues shuffle's A is the twelve-bar blues, a lap of 12 a section of 8 plays part of: stated whole, in its words, #761)
+    const blues = played('Blues shuffle', 1);
+    expect(blues[0]!.plan.theme.bars).toHaveLength(12);
+    expect(barTexts(blues[0]!).harmony).toBe(
+      libraryOf('harmony')
+        .find((f) => f.id === 'twelve_bar')!
+        .text.trim(),
+    );
   });
 });
 

@@ -60,7 +60,6 @@ import type { BandBar } from './band.ts';
 import { BASS_VOICE, lineText, readingBench } from './bass-lines.ts';
 import { chordsOn } from './chords.ts';
 import type { Bench } from './facet.ts';
-import { SECTION_BARS } from './form.ts';
 import { type HarmonySlot, SLOT_BAR } from './harmony-query.ts';
 import { instrumentsFor } from './instruments.ts';
 import type { LearnedLayer } from './layer.ts';
@@ -280,7 +279,7 @@ export function warmedRecogniser(): Recogniser {
   return recogniser;
 }
 
-/** A theme's eight bars as a progression's slots, or null where a slot is none a progression states. */
+/** A theme's bars as a progression's slots, eight or its lap's (#761), or null where a slot is none a progression states. */
 function themeSlots(theme: Theme): HarmonySlot[] | null {
   const slots: HarmonySlot[] = [];
   for (const [b, bar] of theme.bars.entries())
@@ -292,7 +291,7 @@ function themeSlots(theme: Theme): HarmonySlot[] | null {
         ...(slot.stack && { stack: slot.stack }),
       });
     }
-  return theme.bars.length === SECTION_BARS ? slots : null;
+  return slots;
 }
 
 /**

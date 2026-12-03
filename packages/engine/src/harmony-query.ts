@@ -3,7 +3,7 @@
  * the loop of `facet.ts` for the facet `harmony`; yggi/cells decisions 043,
  * 046, 047 and 052).
  *
- * A repository holds progressions, each cells text of eight bars of stacks
+ * A repository holds progressions, each cells text of a lap of stacks (eight bars, or its own, as 12, #761)
  * over the key (`over=&key`), a triad on a degree or a stack written as it
  * plays (#539): cells' five seeds are the vamps a theme plays
  * at low harmony (`themes.ts`'s `VAMPS`), and the Muse files the
@@ -72,7 +72,7 @@ export interface HarmonySlot {
   readonly stack?: readonly StackTone[];
 }
 
-/** A progression read: its slots over its lap, and the bars the lap holds (eight, a section's). */
+/** A progression read: its slots over its lap, and the bars the lap holds (a section's eight, or a lap of its own, as 12, #761). */
 export interface HarmonyRead {
   readonly bars: number;
   readonly notes: readonly HarmonySlot[];
@@ -89,7 +89,7 @@ export type HarmonyFiling = Filing<HarmonyContent>;
 /** A repository of progressions the composer asks (#425): the loop's repository for the facet `harmony` (`facet.ts`). */
 export type HarmonyRepository = FacetRepository<HarmonyRead, HarmonyContent>;
 
-/** A progression's slots as a theme's eight bars of slots. */
+/** A progression's slots as a theme's bars of slots: a section's eight, or its lap's (#761). */
 export function barsOf(notes: readonly HarmonySlot[], bars: number): Slot[][] {
   const out: Slot[][] = Array.from({ length: bars }, () => []);
   for (const { step, degree, stack } of [...notes].sort((a, b) => a.step - b.step))
@@ -118,9 +118,9 @@ export function vampOf(read: HarmonyRead): readonly number[] | null {
   return first === second ? [first] : [first, second];
 }
 
-/** Whether a progression read fits a section at a harmony: eight bars, and a vamp only under `VAMP_HARM`. */
+/** Whether a progression read fits a section at a harmony: any lap (#761), and a vamp only under `VAMP_HARM`. */
 export const fitsHarmony = (read: HarmonyRead | null, harm: number): boolean =>
-  read !== null && read.bars === 8 && (harm < VAMP_HARM || vampOf(read) === null);
+  read !== null && (harm < VAMP_HARM || vampOf(read) === null);
 
 /** What a theme from the repository is built for: its kind and section, the mode and the harmony. */
 export interface ThemeAt {

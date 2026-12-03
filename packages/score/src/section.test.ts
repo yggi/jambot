@@ -804,8 +804,11 @@ describe('a part the composer took, written as its `from` line with the band’s
     // fragments on offer, #540: a B that played the tables where nothing but A's lay as near, Spooky's, Dark ambient's
     // and Trip-hop's, draws another on offer, and Trip-hop's A, the ninth loop at seed 1, is taken whole where its
     // sixth's vamp was taken over)
+    // (52 whole since #761, 53 before: Blues shuffle's A is the twelve-bar blues, a lap of 12, taken whole where a section
+    // starts at its top and over where one starts at its 9th bar, and its B the tables, where it took the ii–V–I three
+    // times whole and Pop's four chords once over)
     expect(count([1])).toEqual({
-      'harmony whole': 53,
+      'harmony whole': 52,
       'harmony over': 30,
       'bass over': 96,
       'lead over': 96,
@@ -813,8 +816,9 @@ describe('a part the composer took, written as its `from` line with the band’s
     });
     // (85, 65 and 184 before cells v0.31.0, whose Pop adds 8 sections and whose Waltz takes Pop's progressions at seed
     // 2, yggi/cells#947, #764; 45, 30 and 92 at seed 1, before Pop's 4)
+    // (89 whole since #761, 91 before, Blues shuffle's twelve-bar blues)
     expect(count([1, 2])).toEqual({
-      'harmony whole': 91,
+      'harmony whole': 89,
       'harmony over': 75,
       'bass over': 192,
       'lead over': 192,
