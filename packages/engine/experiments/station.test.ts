@@ -37,16 +37,17 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     expect([Math.min(...held.map((r) => r.made)), Math.max(...held.map((r) => r.made))]).toEqual([
       9, 15,
     ]);
-    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1013]);
+    // (1,013 walked before the harmony ladder varied a progression, #761)
+    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1014]);
     expect([sum(held, 'overCap'), sum(walked, 'overCap')]).toEqual([0, 0]);
   });
 
   it('plays every song’s themes again as it first played them, and starts every later play from its lead line wherever it still reads, or a variation the ladder made of it at once', () => {
     // (27,694 and 26,312 compared, 4,039 and 3,813 lead lines, before step 3; 26,607 and 23,135, 3,896 and 3,312 before
-    // v0.30.0; 26,613 and 23,336, 3,929 and 3,377 before v0.31.0; 24,327 and 3,501 walked before the found parts)
-    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24365]);
+    // v0.30.0; 26,613 and 23,336, 3,929 and 3,377 before v0.31.0; 24,327 and 3,501 walked before the found parts; 24,365 and 3,516 walked before the harmony ladder varied a progression, #761)
+    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24358]);
     expect([sum(held, 'themesDiffering'), sum(walked, 'themesDiffering')]).toEqual([0, 0]);
-    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3516]);
+    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3515]);
     expect([sum(held, 'leadsDiffering'), sum(walked, 'leadsDiffering')]).toEqual([0, 0]);
     // (walked, a play of a 7/8 song back from its rest whose filed line no longer reads, so another plays; 6 before
     // v0.30.0, 4 before the found parts)
@@ -59,19 +60,19 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // a song's plays, so held its songs all weighed about the same; now it remembers, and the song it tired of least
     // weighs clearly most; 2,999 and 1,206 walked, 2.06, and 3,933 and 1,096 held, 2.14, before v0.30.0; 3,059 and
     // 1,235 walked, 2.08, and 3,966 and 1,116 held, 2.16, before v0.31.0; 3,179 and 1,290 walked, 2.1, before
-    // the found parts)
-    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3186, 1289]);
-    expect(Number(ratio(walked).toFixed(2))).toBe(2.09);
+    // the found parts; 3,186 and 1,289 walked, 2.09, before the harmony ladder varied a progression, #761)
+    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3185, 1295]);
+    expect(Number(ratio(walked).toFixed(2))).toBe(2.1);
     expect([sum(held, 'draws'), sum(held, 'nearest')]).toEqual([4109, 1157]);
     expect(Number(ratio(held).toFixed(2))).toBe(2.16);
     for (const runs of [held, walked]) expect(ratio(runs)).toBeGreaterThanOrEqual(1.2);
   });
 
-  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,038 of 3,557 walked (0.29), at 0.3', () => {
+  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,038 of 3,556 walked (0.29), at 0.3', () => {
     // (1,127 of 4,086 and 1,117 of 3,835 before step 3; 1,068 of 3,933 and 983 of 3,360 before v0.30.0; 1,095 of 3,966
-    // and 1,021 of 3,429 before v0.31.0; 3,552 plays walked before the found parts)
+    // and 1,021 of 3,429 before v0.31.0; 3,552 plays walked before the found parts; 3,557 before the harmony ladder varied a progression, #761)
     expect([sum(held, 'replays'), sum(held, 'mixed')]).toEqual([4109, 1125]);
-    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3557, 1038]);
+    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3556, 1038]);
     for (const runs of [held, walked])
       expect(Math.abs(sum(runs, 'mixed') / sum(runs, 'replays') - 0.3)).toBeLessThan(0.04);
   });
@@ -79,12 +80,12 @@ describe('the station, 3 hours a run (E47, #547)', () => {
   it('starts every play of a version kept from its tonic, and from its drum bar and bass line wherever the ladder hasn’t rejected them, or a variation the ladder made of them at once', () => {
     // (3,220 and 3,033 compared, 1,791 and 1,550 rejected, before step 3; 3,029 and 2,427, 1,529 and 1,211, before
     // v0.30.0; 3,054 and 2,460, 1,583 and 1,244, before v0.31.0; 2,567 walked compared, 1,622 and 1,293 rejected,
-    // before the found parts)
-    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2572]);
+    // before the found parts; 2,572 walked compared and 1,133 rejected before the harmony ladder varied a progression, #761)
+    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2571]);
     expect([sum(held, 'versionsDiffering'), sum(walked, 'versionsDiffering')]).toEqual([0, 0]);
     // (where the band learns, the ladder tires of a drum bar or bass line across songs: a held station's songs mostly
     // share the preset's, so at about half the plays it is rejected, and the next nearest plays)
-    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1598, 1133]);
+    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1598, 1127]);
   });
 
   it('makes every new mix differ from its original in what it changes, and keeps at most MIXES_KEPT mixes a song', () => {
@@ -118,8 +119,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
       true,
       true,
     ]);
-    // (162 and 482, after 4 to 22 plays held, before v0.30.0; 164 and 475 before v0.31.0; 489 walked before the found parts)
-    expect([sum(held, 'rests'), sum(walked, 'rests')]).toEqual([170, 487]);
+    // (162 and 482, after 4 to 22 plays held, before v0.30.0; 164 and 475 before v0.31.0; 489 walked before the found parts; 487 before the harmony ladder varied a progression, #761)
+    expect([sum(held, 'rests'), sum(walked, 'rests')]).toEqual([170, 486]);
     const span = (xs: readonly number[]) => [xs[0], xs[Math.floor((xs.length - 1) / 2)], xs.at(-1)];
     expect(span(all(held, 'playsAtRest'))).toEqual([5, 8, 22]);
     expect(span(all(walked, 'playsAtRest'))).toEqual([3, 4, 14]);

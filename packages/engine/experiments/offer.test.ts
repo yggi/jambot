@@ -28,6 +28,7 @@ describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, 
   });
 
   it('plays as many fragments over the sections as the ladder moves on to', () => {
-    expect(MEMBERS.map(played)).toEqual([437, 422, 494, 67]);
+    // (the harmony 67 before its ladder varied a progression, #761: a variation is a fragment of its own)
+    expect(MEMBERS.map(played)).toEqual([437, 422, 494, 150]);
   });
 });
