@@ -17,7 +17,7 @@
  * filed fragments, each list oldest first, as each grows at its end.
  */
 
-import { fragmentHash, hashIs, writeFragment } from '@yggi/cells/repository';
+import { fragmentHash, hashIs, originOf, writeFragment } from '@yggi/cells/repository';
 import type { FragmentFile, LearnedLayer, Repository } from '@yggi/cells/repository';
 import { RHYTHM_FRAGMENTS } from './library.ts';
 
@@ -94,14 +94,13 @@ export function storedLayer(layer: LearnedLayer): LearnedLayer {
   let referred = false;
   const filed = layer.filed.map((file) => {
     const { meta } = file;
-    const source = meta['varies'];
+    const origin = originOf(layer, file.fragment.id);
     held.add(file.fragment.id);
     if (
       typeof meta[BENCH] !== 'string' ||
-      typeof meta['by'] !== 'string' ||
-      typeof source !== 'string' ||
-      source === file.fragment.id ||
-      !held.has(source) ||
+      origin?.by == null ||
+      origin.varies === file.fragment.id ||
+      !held.has(origin.varies) ||
       file.fragment.text === ''
     )
       return file;

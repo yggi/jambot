@@ -34,11 +34,12 @@
  */
 
 import type { Meter } from '@jambot/theory';
-import type { Fragment, QueryOptions } from '@yggi/cells/repository';
+import { VARIES, familyOf, variationMeta } from '@yggi/cells/repository';
+import type { Fragment, Meta, QueryOptions } from '@yggi/cells/repository';
 import { SECTION_BARS } from './form.ts';
 import type { LearnedLayer } from './layer.ts';
 import { METER_HOLD, MISS_DISTANCE, type StylePoint } from './meter-query.ts';
-import { type Boredom, type Lineage, familyOf, lineageOf, wantsVariation } from './novelty.ts';
+import { type Boredom, type Lineage, lineageOf, wantsVariation } from './novelty.ts';
 import { type Stream, draw, nameKey } from './random.ts';
 
 /** What a fragment must fit: the section's meter, and the meter fragment it came from, where it came from one. */
@@ -71,6 +72,17 @@ export interface FilingMeta {
   /** How it varies that one, as cells' vary names it (`drop &hat 6`, `transpose &bassline 1`; decision 052, point 6). */
   readonly by?: string | undefined;
 }
+
+/**
+ * The meta a filing records its origin with, as cells' lineage reads it (`originOf`): `variationMeta` where it names
+ * the fragment it varies and how, the fragment alone where it names no `by`, and nothing where it varies none.
+ */
+export const originMeta = ({ varies, by }: Pick<FilingMeta, 'varies' | 'by'>): Meta =>
+  varies === undefined
+    ? {}
+    : by === undefined
+      ? { [VARIES]: varies }
+      : variationMeta(varies, { by });
 
 /** A filing: what the member played (`C`: a drum bar's hits, a bass line's notes), and who filed it, where and when. */
 export type Filing<C> = C & FilingMeta;
@@ -317,7 +329,7 @@ export const placeIn = (layer: LearnedLayer, facet: string, id: string): number 
 
 /**
  * The novelty ladder where a member's fragment is found (#411, #414,
- * `novelty.ts`): the lineage its family belongs to (`familyOf`), a seed's or
+ * `novelty.ts`): the lineage its family belongs to (cells' `familyOf`), a seed's or
  * one the layer filed; where the composer is bored enough to vary it, one
  * variation of it (`FacetRepository.vary`, cells' operators), drawn from the
  * member's `stream` by the fragment's place among the layer's filed

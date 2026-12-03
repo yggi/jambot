@@ -23,7 +23,8 @@ import { HARMONY_REPOSITORY } from '../src/progressions.ts';
 import { walkRadio } from '../src/radio.ts';
 import { METER_REPOSITORY } from '../src/repository.ts';
 import { RHYTHM_REPOSITORY } from '../src/rhythms.ts';
-import { familyOf, rejectedOf } from '../src/novelty.ts';
+import { rejectedOf } from '../src/novelty.ts';
+import { familyOf } from '@yggi/cells/repository';
 import {
   type MixChange,
   SPEED_LEAST,

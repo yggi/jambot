@@ -23,11 +23,10 @@ import {
 } from '@yggi/cells/repository';
 import { isLibraryFragment } from '@yggi/cells/library';
 import { sameMeter } from './events.ts';
-import { type Ask, type FacetRepository, askOptions } from './facet.ts';
+import { type Ask, type FacetRepository, askOptions, originMeta } from './facet.ts';
 import { type LearnedLayer, cappedLayer, stillHeld } from './layer.ts';
 import type { StylePoint } from './meter-query.ts';
 import { instrumentsFor } from './instruments.ts';
-import { BY } from './novelty.ts';
 
 /** A line read under a meter: its notes over its lap, and the bars the lap holds. */
 export interface LinesRead<N> {
@@ -193,8 +192,7 @@ export function lineRepositoryOf<N extends { readonly step: number }>(
         created,
         meta: {
           tags: [...tags],
-          ...(varies === undefined ? {} : { varies }),
-          ...(by === undefined ? {} : { [BY]: by }),
+          ...originMeta({ varies, by }),
         },
       });
       // (filing is its use at the point; beside the meter fragment it was played in, a use together)

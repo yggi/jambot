@@ -29,9 +29,9 @@
  * homeostat's controller leans from the share of bars recognised where a
  * host runs it, #237, `homeostat.ts`, E45; this count's rate alone moves
  * the share by under 0.01, so the controller leans the band's whole entropy): the composer keeps, for each rhythm it played lately and its family (a
- * `Lineage`: the rhythm it varies, named in the layer under `varies`,
+ * `Lineage`: the rhythm it varies, named in the layer under cells' `varies`,
  * followed back to the first, a seed rhythm or a groove filed, and every
- * variation of that one, `familyOf`), how bored it is. A section the
+ * variation of that one, cells' `familyOf`), how bored it is. A section the
  * lineage plays adds the style's entropy, and a section it doesn't takes it
  * away, so boredom fades as fast as it grew, and a lineage at none is
  * forgotten. Counted on the draws' grid (`quantize`), so ten sections at 0.3
@@ -81,7 +81,6 @@
  * `varies`).
  */
 
-import type { LearnedLayer } from './layer.ts';
 import type { SectionRhythm } from './rhythm-query.ts';
 import { quantize } from './random.ts';
 
@@ -157,39 +156,7 @@ export function rejectedOf(boredom: Boredom, owners: ClaveOwners = NO_CLAVE_OWNE
   return [...grooves, ...Object.keys(owners).filter((clave) => grooves.includes(owners[clave]!))];
 }
 
-/** The metadata key a variation names the groove it varies by, in the layer (`GrooveFiling.varies`). */
-export const VARIES = 'varies';
-
-/** The metadata key a variation names how it varies that groove by, in the layer (`GrooveFiling.by`; cells decision 052, point 6). */
-export const BY = 'by';
-
-/**
- * A rhythm's family in the layer: the rhythm it varies, followed back to the
- * first, and every groove the layer filed from that one, in the layer's
- * order, the first ahead of them where the layer didn't file it (a seed
- * rhythm, #414); the rhythm alone where the layer files none of it.
- */
-export function familyOf(layer: LearnedLayer, id: string): string[] {
-  const variesOf = (of: string) => {
-    const varies = layer.filed.find((f) => f.fragment.id === of)?.meta[VARIES];
-    return typeof varies === 'string' ? varies : undefined;
-  };
-  const rootOf = (of: string) => {
-    const seen = new Set([of]);
-    let root = of;
-    for (let up = variesOf(root); up !== undefined && !seen.has(up); up = variesOf(root)) {
-      seen.add(up);
-      root = up;
-    }
-    return root;
-  };
-  const root = rootOf(id);
-  const filed = layer.filed.map((f) => f.fragment.id).filter((other) => rootOf(other) === root);
-  const family = filed.includes(root) ? filed : [root, ...filed];
-  return family.includes(id) ? family : [id];
-}
-
-/** The lineage a family of rhythms belongs to (`familyOf`), with each of them, or a new one at no boredom. */
+/** The lineage a family of rhythms belongs to (cells' `familyOf`), with each of them, or a new one at no boredom. */
 export function lineageOf(boredom: Boredom, family: readonly string[]): Lineage {
   const known = boredom.find((l) => l.grooves.some((id) => family.includes(id)));
   return known
