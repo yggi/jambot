@@ -577,8 +577,8 @@ const barName = (cell: string, i: number): string => {
  * A line's words over a section of bars of `steps`, as the law of recursion has it at the bar: each bar the line
  * plays more than once is stated once, as a cell of its own (`&bassA 0@4 2@12`), and spliced in wherever it plays,
  * a run of it as one word (`&bassA!3 &bassB 0@16`), so it reads through its line's table, step and share. A bar
- * played once stays in the line, and so does a bar of rests alone (cells reads the voices after such a splice as
- * picks of a kit). Rests in a row are one rest (`~@13`), cut at a bar's end; a note held across one leaves the
+ * played once stays in the line, and so does a bar of rests alone (cells read the voices after such a splice as
+ * picks of a kit before v0.32.0, yggi/cells#966; naming it is #770). Rests in a row are one rest (`~@13`), cut at a bar's end; a note held across one leaves the
  * line's words in a row, as they are.
  */
 export function barred(
