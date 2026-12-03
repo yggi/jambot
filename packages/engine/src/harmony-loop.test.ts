@@ -17,7 +17,16 @@ import { presetMode } from './mode-repository.ts';
 import type { HeardNote } from './muse.ts';
 import { HARMONY_FRAGMENTS } from './library.ts';
 import { HARMONY_TAG, sectionTheme } from './plan.ts';
-import { HARMONY_REPOSITORY, harmonyRepository, progressionText } from './progressions.ts';
+import {
+  HARMONY_REPOSITORY,
+  PROGRESSION_OPERATORS,
+  harmonyBench,
+  harmonyRepository,
+  progressionText,
+} from './progressions.ts';
+import { BY, VARIES } from '@yggi/cells/repository';
+import { variations } from '@yggi/cells/edit';
+import { COMPOSER } from './facet.ts';
 import { METER_REPOSITORY, presetSwing } from './repository.ts';
 import { draw } from './random.ts';
 import { RHYTHM_REPOSITORY } from './rhythms.ts';
@@ -370,7 +379,69 @@ describe('the Muse files a player’s progression, and it comes back in a later 
   });
 });
 
-describe('the composer plays a progression filed, never varied, and leaves out one it rejects (#425)', () => {
+describe('the composer varies a progression it tires of, where no song holds it as its own, and plays the variation (#761)', () => {
+  const FUNK = PRESETS.find((p) => p.name === 'Funk')!;
+  // (Funk at entropy 0.3, seed 1, learning from nothing, until a progression the composer filed plays: section 24)
+  const run = (() => {
+    let carried: BandCarried = band.initial;
+    const out: {
+      bar: number;
+      carried: BandCarried;
+      output: ReturnType<typeof band.advance>['output'];
+    }[] = [];
+    for (let bar = 0; bar < 40 * SECTION_BARS; bar++) {
+      const next = band.advance(
+        {
+          seed: 1,
+          bar,
+          style: { ...FUNK.style, entropy: 0.3 },
+          swing: presetSwing(FUNK)!,
+          wish: { tonic: null, mode: presetMode(FUNK)!, melodic: null },
+          offer: null,
+          repository: METER_REPOSITORY,
+          rhythms: RHYTHM_REPOSITORY,
+          bassLines: BASS_REPOSITORY,
+          leads: LEAD_REPOSITORY,
+          harmonies: HARMONY_REPOSITORY,
+          layer: EMPTY_LAYER,
+        },
+        carried,
+        null,
+      );
+      carried = next.carried;
+      out.push({ bar, carried, output: next.output });
+      // (until the section it was made for starts: the band plans ahead, so it is filed before)
+      const [made] = progressions(carried.plans.layer!);
+      if (made && bar >= Number(/bar (\d+)$/.exec(String(made.meta['created']))![1])) break;
+    }
+    return out;
+  })();
+  const layer = run.at(-1)!.carried.plans.layer!;
+  const [filed] = progressions(layer);
+
+  it('files a variation of the progression it played, by the composer, naming it and one of cells’ operators on it', () => {
+    expect(filed!.meta).toMatchObject({ source: COMPOSER, [VARIES]: 'vamp_to_the_seventh' });
+    const named = variations(HARMONY_FRAGMENTS.find((f) => f.id === 'vamp_to_the_seventh')!.text, {
+      workbench: harmonyBench('4/4'),
+      operators: PROGRESSION_OPERATORS,
+    }).map((v) => v.by);
+    expect(named).toContain(filed!.meta[BY]);
+  });
+
+  it('plays it as the section’s theme: its slots as it reads, its cadence the source’s', () => {
+    // (made for the section it is dated to, on the song's clock)
+    const at = Number(/bar (\d+)$/.exec(String(filed!.meta['created']))![1]);
+    const start = run.find((r) => r.bar === at)!;
+    const read = HARMONY_REPOSITORY.read(filed!.fragment.id, METERS['4/4'], layer)!;
+    expect(start.output.plan.theme.bars).toEqual(barsOf(read.notes, read.bars));
+    const source = HARMONY_REPOSITORY.read('vamp_to_the_seventh', METERS['4/4'])!;
+    for (const bar of [3, 7])
+      expect(barsOf(read.notes, 8)[bar]).toEqual(barsOf(source.notes, 8)[bar]);
+    expect(read.notes).not.toEqual(source.notes);
+  });
+});
+
+describe('the composer plays a progression filed as a song’s own theme, never varied, and leaves out one it rejects (#425, #761)', () => {
   const point = stylePoint(writtenStyle({ ...SYNTH_POP.style, entropy: 1 }));
   const seeded = AWAY.file!(EMPTY_LAYER, {
     notes: ADA,
@@ -381,7 +452,7 @@ describe('the composer plays a progression filed, never varied, and leaves out o
     tags: [HARMONY_TAG],
   });
 
-  it('plays it as A over 16 sections at entropy 1, B a contrast to it, and files no variation of it', () => {
+  it('plays it as A over 16 sections of one song at entropy 1, B a contrast to it, and files no variation of it: a song’s own theme returns as it is', () => {
     const run = play(
       16 * SECTION_BARS,
       { ...SYNTH_POP.style, entropy: 1 },

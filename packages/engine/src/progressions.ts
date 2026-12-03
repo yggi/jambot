@@ -14,16 +14,17 @@
  * workbench of the meter and a key nothing reads but its hole
  * (`harmonyBench`): any key serves, since what is read is a degree.
  *
- * Cells has no operators on a harmony yet (decision 052's rung 3,
- * yggi/cells#208: a secondary dominant toward a slot, a slot reharmonised by
- * a third, never the fourth bar's cadence), so the composer varies no
- * progression: one it tires of repeats until it is rejected (`novelty.ts`).
+ * A progression is varied as a line of slots (#761, cells decision 052
+ * points 8 to 11): bored with one, the composer takes one variation by
+ * cells' operators on a progression (`PROGRESSION_OPERATORS`), its cadence
+ * (each fourth bar) kept as cells' mask keeps it, and plays it in its place
+ * (`novelty.ts`, `facet.ts`).
  */
 
 import { METERS, type Meter, type MeterName } from '@jambot/theory';
 import { flatten } from '@yggi/cells/inspect';
 import { codeShifts } from '@yggi/cells';
-import { tapWhole } from '@yggi/cells/edit';
+import { type Operator, tapWhole } from '@yggi/cells/edit';
 import type { Fragment } from '@yggi/cells/repository';
 import { HARMONY_FRAGMENTS } from './library.ts';
 import { SECTION_BARS } from './form.ts';
@@ -41,6 +42,23 @@ import type { StackTone } from './themes.ts';
 /** The workbench a progression is read on: the meter, and a key, so its hole is filled. */
 export const harmonyBench = (name: MeterName): string =>
   [`&bar meter("${name}") step=120bpm`, '&key scale(ionian, C)'].join('\n');
+
+/**
+ * Cells' operators on a progression, in its order (`HARMONY_OPERATORS`, then `shift` by name, cells v0.30.0): rotate
+ * and reverse each phrase, a chord moved a third, a secondary dominant on a slot's half, two chords swapped, one
+ * substituted, one moved by degrees. Named here as cells names them, since its list is on no entry point. `split` is
+ * `dominant` at this scale (yggi/cells#924): each of its variations plays one `dominant` gives before it, so cells gives
+ * none.
+ */
+export const PROGRESSION_OPERATORS: readonly Operator[] = [
+  'rotate',
+  'reverse',
+  'third',
+  'dominant',
+  'swap',
+  'substitute',
+  'shift',
+];
 
 /** The half of a bar a slot starts on: step 8 of `SLOT_BAR`. */
 const HALF = SLOT_BAR / 2;
@@ -180,6 +198,8 @@ export function harmonyRepository(
     read,
     text: (notes) => stated(notes),
     bars: SECTION_BARS,
+    vary: (name) => ({ workbench: harmonyBench(name), operators: PROGRESSION_OPERATORS }),
+    slotted: true,
   });
 }
 

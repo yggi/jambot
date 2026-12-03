@@ -1040,23 +1040,9 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
         (Math.abs(held.harm - style.harm) <= THEME_REACH &&
           !chance(draw(seed, 'themeRenewal', index), style.entropy * 0.3) &&
           (heldFragment === null || !rejected.includes(heldFragment))));
-    const built = returns
+    const themed = returns
       ? { theme: held, fragment: heldFragment }
       : sectionTheme(env, kind, key, bench, songThemes, songThemeFragments, rejected);
-    const { theme } = built;
-    // Its ladder: a progression is eight bars, which the composer doesn't vary; tired of one, it rejects it.
-    const harmonyLadder = layer
-      ? climbedFigure(
-          env.harmonies,
-          HARMONY_FACET,
-          'harmonyVariation',
-          filingAt(env, stylePoint(style), HARMONY_TAG),
-          layer,
-          boredom,
-          built.fragment ?? undefined,
-          bench,
-        )
-      : { playing: null };
     // (as the lead line: a version's drum bar and bass line start its play wherever they read, rejected or not; within the
     // play what of their family plays holds while it reads and the ladder hasn't rejected it)
     const reads = (repository: PlanEnv['rhythms'] | PlanEnv['bassLines'], id: string) =>
@@ -1168,6 +1154,35 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
         )
       : { id: motif, layer: lineLadder.layer, playing: null };
     const leadKept = leadLadder.id;
+    // Its ladder, as every member's, filed last: bored with a progression, the composer varies it by one of cells'
+    // operators on its slots, its cadence kept, and the variation plays as the theme (#761). A song's own theme
+    // returning is its own and isn't varied (#547): the ladder only counts it.
+    const ownTheme = returns && current !== null;
+    const harmonyLadder = leadLadder.layer
+      ? climbedFigure(
+          env.harmonies,
+          HARMONY_FACET,
+          'harmonyVariation',
+          filingAt(env, stylePoint(style), HARMONY_TAG),
+          leadLadder.layer,
+          boredom,
+          themed.fragment ?? undefined,
+          bench,
+          { varies: !ownTheme },
+        )
+      : { id: themed.fragment ?? undefined, layer: leadLadder.layer, playing: null };
+    const variedRead =
+      harmonyLadder.id !== undefined && harmonyLadder.id !== themed.fragment
+        ? (env.harmonies?.read(harmonyLadder.id, bench.meter, harmonyLadder.layer ?? undefined) ??
+          null)
+        : null;
+    const built = variedRead
+      ? {
+          theme: themeOf(variedRead, { kind, index, mode: key.mode, harm: style.harm }),
+          fragment: harmonyLadder.id!,
+        }
+      : themed;
+    const { theme } = built;
     const mixed = current !== null && (tempo !== 1 || Object.keys(shift).length > 0);
     const plan = {
       section,
@@ -1225,7 +1240,7 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
       carried: {
         before: plan,
         themes: themesAfter,
-        layer: leadLadder.layer
+        layer: harmonyLadder.layer
           ? harmonyLearned(
               env.harmonies,
               figureLearned(
@@ -1234,7 +1249,7 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
                   env.bassLines,
                   figureLearned(
                     env.rhythms,
-                    learnedFrom(env, leadLadder.layer, composed.found),
+                    learnedFrom(env, harmonyLadder.layer, composed.found),
                     [rhythm.rhythmFragment, rhythm.claveFragment],
                     stylePoint(style),
                     meterFragment,
