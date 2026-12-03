@@ -53,6 +53,7 @@
  */
 
 import { type Meter, fifthsIndex, mod, stepsOf } from '@jambot/theory';
+import { familyOf } from '@yggi/cells/repository';
 import { leaning } from './fading.ts';
 import { type Section, form } from './form.ts';
 import { type HarmonicWeights, keyWeight } from './history.ts';
@@ -102,7 +103,6 @@ import {
   NO_BOREDOM,
   NO_CLAVE_OWNERS,
   boredAfter,
-  familyOf,
   pullOf,
   rejectedOf,
   ownedWith,

@@ -54,12 +54,13 @@ import {
   hitsOf,
   type Hit,
   useFragments,
+  originOf,
 } from '@yggi/cells/repository';
 import { isLibraryFragment, resolveSeed } from '@yggi/cells/library';
 import { instrumentsFor, withInstruments } from './instruments.ts';
 import { METER_FRAGMENTS, RHYTHM_FRAGMENTS } from './library.ts';
 import { DRUM_ORDER, type DrumRole, sameMeter } from './events.ts';
-import { type Ask, askOptions } from './facet.ts';
+import { type Ask, askOptions, originMeta } from './facet.ts';
 import {
   BENCH,
   BENCH_FRAGMENT,
@@ -72,7 +73,7 @@ import {
 import type { StylePoint } from './meter-query.ts';
 import { METER_REPOSITORY } from './repository.ts';
 import { GROOVE_FEWEST, grooveText, roleOfSound } from './muse-groove.ts';
-import { BY, GROOVE_KEEP } from './novelty.ts';
+import { GROOVE_KEEP } from './novelty.ts';
 import {
   type FragmentHit,
   type FragmentRead,
@@ -368,14 +369,15 @@ export function rebuiltLayer(stored: LearnedLayer): RebuiltLayer {
       texts.set(file.fragment.id, file.fragment.text);
       return [file];
     }
-    const source = texts.get(String(file.meta['varies']));
+    const origin = originOf(stored, file.fragment.id);
+    const source = origin && texts.get(origin.varies);
     const fragment = file.meta[BENCH_FRAGMENT];
     const text =
-      source === undefined
+      !source || origin.by === null
         ? null
         : rebuiltGroove(
             source,
-            String(file.meta[BY]),
+            origin.by,
             String(file.meta[BENCH]),
             typeof fragment === 'string' ? fragment : undefined,
           );
@@ -540,8 +542,7 @@ export function rhythmRepository(
         created,
         meta: {
           tags: [...tags],
-          ...(varies === undefined ? {} : { varies }),
-          ...(by === undefined ? {} : { [BY]: by }),
+          ...originMeta({ varies, by }),
           // (a variation keeps the bench it was made on, so a stored layer rebuilds its text from its source: #553)
           ...(varies === undefined || by === undefined ? {} : benchMeta(bench)),
         },

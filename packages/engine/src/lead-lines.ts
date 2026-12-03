@@ -45,6 +45,7 @@ import {
   createRepository,
   type Fragment,
   type StylePoint,
+  originOf,
 } from '@yggi/cells/repository';
 import { flatten, tapped } from '@yggi/cells/inspect';
 import { fromId, headOf, resolveSeed, usesOf } from '@yggi/cells/library';
@@ -277,8 +278,7 @@ export function keyedLine(seeds: readonly Fragment[], id: string, layer?: Learne
     const filed = layer?.filed.find((f) => f.fragment.id === at);
     if (filed && formed(filed.fragment.text)) return true;
     seen.add(at);
-    const varies: unknown = layer?.filed.find((f) => f.fragment.id === at)?.meta['varies'];
-    at = typeof varies === 'string' ? varies : undefined;
+    at = layer && originOf(layer, at)?.varies;
   }
   return false;
 }
