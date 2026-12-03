@@ -577,8 +577,8 @@ const barName = (cell: string, i: number): string => {
  * A line's words over a section of bars of `steps`, as the law of recursion has it at the bar: each bar the line
  * plays more than once is stated once, as a cell of its own (`&bassA 0@4 2@12`), and spliced in wherever it plays,
  * a run of it as one word (`&bassA!3 &bassB 0@16`), so it reads through its line's table, step and share. A bar
- * played once stays in the line, and so does a bar of rests alone (cells read the voices after such a splice as
- * picks of a kit before v0.32.0, yggi/cells#966; naming it is #770). Rests in a row are one rest (`~@13`), cut at a bar's end; a note held across one leaves the
+ * played once stays in the line, and so does a bar no longer than its name, a bar of rests (`~@16`) under any longer
+ * name than a letter's. Rests in a row are one rest (`~@13`), cut at a bar's end; a note held across one leaves the
  * line's words in a row, as they are.
  */
 export function barred(
@@ -611,13 +611,8 @@ export function barred(
   const count = new Map<string, number>();
   for (const t of texts) count.set(t, (count.get(t) ?? 0) + 1);
   const named = new Map<string, string>();
-  for (const [i, t] of texts.entries())
-    if (
-      count.get(t)! > 1 &&
-      !named.has(t) &&
-      bars[i]!.some((w) => !w.startsWith('~')) &&
-      t.length > cell.length + 2
-    )
+  for (const t of texts)
+    if (count.get(t)! > 1 && !named.has(t) && t.length > cell.length + 2)
       named.set(t, barName(cell, named.size));
   if (named.size === 0) return flat;
   const words: string[] = [];
