@@ -755,7 +755,8 @@ describe('a part the composer took, written as its `from` line with the band’s
       ['rumba_clave_3_2', ['&clave'], []],
       ['funk_bass', [], ['&bassline']],
       ['riff', [], ['&riff']],
-      ['band', ['&band', '&keysV', '&sound', '&midi'], []],
+      // (and since cells v0.32.0 the click's gate, `&clickOut`, a head of the band's that `&midi` reads, yggi/cells#992)
+      ['band', ['&band', '&keysV', '&clickOut', '&sound', '&midi'], []],
     ]);
     // (and since cells v0.31.0 cells' outline names them too, yggi/cells#957: `sectionOutline`'s own reading gives
     // nothing more here)
@@ -960,8 +961,9 @@ describe('a section’s bars, each stated once where it recurs (#498)', () => {
     }
   });
 
-  // What cells does today that the text keeps clear of; each fails once cells plays it as written, and its way round can go.
-  it('cells reads the voices after a splice of rests alone as picks of the kit: why no bar of rests is named', () => {
+  // What cells did that the text keeps clear of; since cells v0.32.0 it plays it as written (yggi/cells#966, #342), so
+  // its way round, no bar of rests named, can go (#770).
+  it('cells plays the voices after a splice of rests alone as written, since v0.32.0: the way round, no bar of rests named, can go (#770)', () => {
     const head = ['&bar meter("4/4") step=120bpm', '&drumlines [&fill]'];
     const hits = '~@13 &sd:0:.2 &sd:0:.3 &sd:0:.4';
     expect(drumsSent([...head, `&fill step=16n ~@16 ${hits}`], 3.99)).toEqual([
@@ -969,10 +971,11 @@ describe('a section’s bars, each stated once where it recurs (#498)', () => {
       '38/70@3.750',
       '38/80@3.875',
     ]);
+    // (36/57, 37/57 and 38/57 before cells v0.32.0: the voices after the splice read as picks of the kit)
     expect(drumsSent([...head, '&fillA ~@16', `&fill step=16n &fillA ${hits}`], 3.99)).toEqual([
-      '36/57@3.625',
-      '37/57@3.750',
-      '38/57@3.875',
+      '38/57@3.625',
+      '38/70@3.750',
+      '38/80@3.875',
     ]);
   });
 

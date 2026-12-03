@@ -17,10 +17,8 @@
  * filed fragments, each list oldest first, as each grows at its end.
  */
 
-import { fragmentHash, writeFragment } from '@yggi/cells/repository';
+import { fragmentHash, hashIs, writeFragment } from '@yggi/cells/repository';
 import type { FragmentFile, LearnedLayer, Repository } from '@yggi/cells/repository';
-// eslint-disable-next-line no-restricted-imports -- cells v0.31.0 puts `hashIs` on no entry point (yggi/cells#965)
-import { hashIs } from '@yggi/cells/engine/use';
 import { RHYTHM_FRAGMENTS } from './library.ts';
 
 export { EMPTY_LAYER, type LearnedLayer } from '@yggi/cells/repository';
