@@ -23,7 +23,7 @@ import {
   slotStepOn,
 } from './chords.ts';
 import { COMPOSER_MODES, type Key, keyHelix, keyName } from './key.ts';
-import type { Slot, Theme } from './themes.ts';
+import { type Slot, type Theme, secondaryDominant } from './themes.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 const harms = range(21).map((i) => i / 20);
@@ -71,12 +71,7 @@ const aboveRoot = (chord: BarChord) => {
 describe("a bar's chords", () => {
   it('are one per slot, on its step, each a helix and its tensions (P6)', () => {
     const key: Key = { tonic: 2, mode: 'ionian' };
-    const theme = themeOf(key, [
-      [
-        { step: 0, degree: 1 },
-        { step: 8, dominantOf: 4 },
-      ],
-    ]);
+    const theme = themeOf(key, [[{ step: 0, degree: 1 }, secondaryDominant(key, 4, 8)]]);
     const chords = barChords(envOf({ key, theme }));
     expect(chords.map((c) => c.slot)).toEqual(theme.bars[0]);
     for (const { chord } of chords) {
@@ -174,11 +169,12 @@ describe("a bar's chords", () => {
     expect(raised).toBeGreaterThan(0);
   });
 
-  it('lead into a degree through its secondary dominant: a dominant seventh or ninth a fifth above it', () => {
+  it('lead into a degree through its secondary dominant, a stack written as cells writes it: a dominant seventh or ninth a fifth above it (#761)', () => {
+    // (the ninth the band colours a seventh with, above harmony 0.75, as it did the tables' `dominantOf` before #761)
     for (const key of keys)
       for (const target of range(7))
         for (const harm of harms) {
-          const theme = themeOf(key, [[{ step: 8, dominantOf: target }]]);
+          const theme = themeOf(key, [[secondaryDominant(key, target, 8)]]);
           const [chord] = barChords(envOf({ key, theme, harm }));
           const targetRoot = keyHelix(key).heights[target]!;
           expect(wrap(chord!.chord.helix.heights[0]! - targetRoot, 12)).toBe(7);
@@ -201,7 +197,7 @@ describe("a bar's chords", () => {
         // A theme never leads into a diminished chord through its dominant.
         const triad = [0, 2, 4].map((d) => keyHelix(key).heights[(target + d) % 7]!);
         if (wrap(triad[2]! - triad[0]!, 12) === 6) continue;
-        const theme = themeOf(key, [[{ step: 8, dominantOf: target }]]);
+        const theme = themeOf(key, [[secondaryDominant(key, target, 8)]]);
         for (const harm of [0.5, 1])
           for (const seed of range(5)) {
             const [chord] = barChords(envOf({ seed, key, theme, harm }));
@@ -247,7 +243,7 @@ describe("a bar's chords", () => {
       for (const target of range(7))
         for (const harm of harms)
           for (const seed of range(3)) {
-            const theme = themeOf(key, [[{ step: 8, dominantOf: target }]]);
+            const theme = themeOf(key, [[secondaryDominant(key, target, 8)]]);
             tryName(barChords(envOf({ seed, key, theme, harm }))[0]!, key);
           }
     expect(unnamed).toEqual([]);
@@ -297,7 +293,7 @@ describe("a bar's chords", () => {
     expect(name({ step: 0, degree: 5 }, 0.8, aMinor, { step: 0, degree: 3 })).toMatch(
       /^Fmaj(7|9)$/,
     );
-    expect(name({ step: 8, dominantOf: 3 }, 0.5)).toMatch(/^A(7|9)$/);
+    expect(name(secondaryDominant(aMinor, 3, 8), 0.5)).toBe('A7');
     const eFlat: Key = { tonic: 3, mode: 'ionian' };
     expect(name({ step: 0, degree: 3 }, 0, eFlat)).toBe('Ab');
     expect(name({ step: 0, degree: 6 }, 0, eFlat)).toBe('Ddim');
@@ -375,7 +371,8 @@ describe("a bar's chords", () => {
       expect(spelled(STACKS[4]!)).toBe('C E G#');
     });
 
-    it('sounds its tones and no others, every key and harmony: no seventh, ninth or raised dominant added; or, where the key makes it no chord with a numeral, the triad on its root', () => {
+    it('sounds its tones and no others, every key and harmony: no seventh or raised dominant added, and a ninth only over a dominant seventh above harmony 0.75 (#761); or, where the key makes it no chord with a numeral, the triad on its root', () => {
+      let ninths = 0;
       for (const key of keys)
         for (const stack of STACKS) {
           const scale = keyHelix(key);
@@ -400,13 +397,23 @@ describe("a bar's chords", () => {
                 quality !== undefined &&
                 numeralOf(keyHelix(key), { root: wrap(written[0]!, 12), quality }) !== undefined;
               if (numbered) {
-                expect(joinChord(chord.chord), label).toEqual(written);
+                // (the band's ninth over a dominant seventh written, as over the tables' secondary dominant before #761,
+                // the owner's ruling of 2026-12-03: a seed's four-tone dominant seventh takes it too)
+                const ninth = quality === '7' && chord.chord.tensions.length > 0;
+                if (ninth) {
+                  ninths++;
+                  expect(harm, label).toBeGreaterThan(0.75);
+                  expect(chord.chord.tensions, label).toEqual([written[0]! + 14]);
+                }
+                expect(joinChord(chord.chord).slice(0, written.length), label).toEqual(written);
+                expect(joinChord(chord.chord).length, label).toBe(written.length + (ninth ? 1 : 0));
                 expect(chord.raised, label).toBe(false);
               } else expect(chord.chord, label).toEqual(plain.chord);
               expect(() => chordName(chord, key), label).not.toThrow();
               expect(() => chordNumeral(chord, key), label).not.toThrow();
             }
         }
+      expect(ninths).toBeGreaterThan(0);
     });
   });
 
@@ -415,7 +422,7 @@ describe("a bar's chords", () => {
       range(7).flatMap((target) =>
         [0.3, 0.8, 1].flatMap((harm) =>
           range(3).map((seed) => {
-            const theme = themeOf(key, [[{ step: 8, dominantOf: target }]]);
+            const theme = themeOf(key, [[secondaryDominant(key, target, 8)]]);
             const env = envOf({ seed, key, theme, harm });
             return [env, barChords(env)[0]!] as [ChordEnv, BarChord];
           }),
@@ -425,6 +432,7 @@ describe("a bar's chords", () => {
     const written = new Set<string>();
     // Tallied, not asserted one by one: expect() costs more than the check, tens of thousands of times over.
     const wrong: string[] = [];
+    let leading = 0;
     for (const [{ key }, chord] of [...sweep, ...secondaries]) {
       const text = chordNumeral(chord, key);
       const numeral = parseNumeral(text);
@@ -432,8 +440,16 @@ describe("a bar's chords", () => {
         wrong.push(`${text}: not a numeral`);
         continue;
       }
-      if ((numeral.of !== undefined) !== 'dominantOf' in chord.slot)
-        wrong.push(`${text}: secondary dominant mismatch`);
+      // (a secondary dominant is named for the degree it leads to where a tone of it lies off the key, its root on it,
+      // but the tonic, whose dominant is V; a dominant the key holds, for its own degree)
+      const wrote = chord.slot.stack;
+      const toward = (chord.slot.degree + 3) % 7;
+      const leadsTo =
+        wrote && wrote[0]!.alter === 0 && wrote.some((t) => t.alter !== 0) && toward !== 0
+          ? toward
+          : undefined;
+      if (numeral.of?.degree !== leadsTo) wrong.push(`${text}: secondary dominant mismatch`);
+      if (leadsTo !== undefined) leading++;
       const stack = joinChord(chord.chord);
       const back = chordOfNumeral(keyHelix(key), numeral);
       if (
@@ -445,6 +461,7 @@ describe("a bar's chords", () => {
     }
     expect(wrong.slice(0, 5)).toEqual([]);
     expect(written.size).toBeGreaterThan(40);
+    expect(leading).toBeGreaterThan(secondaries.length / 2);
   });
 
   it('are written as numerals by the mode, as music21 writes them', () => {
@@ -461,13 +478,19 @@ describe("a bar's chords", () => {
     expect(numeral(aMinor, { step: 0, degree: 5 }, 0)).toBe('VI');
     expect(numeral(aMinor, { step: 0, degree: 4 }, 0.8, 0, { step: 0, degree: 0 })).toBe('V7');
     expect(numeral(aMinor, { step: 0, degree: 1 }, 1)).toBe('iiø7');
-    expect(numeral(aMinor, { step: 8, dominantOf: 3 }, 0.5)).toBe('V7/iv');
-    expect(numeral(aMinor, { step: 8, dominantOf: 2 }, 0.5)).toBe('V7/III');
+    expect(numeral(aMinor, secondaryDominant(aMinor, 3, 8), 0.5)).toBe('V7/iv');
+    // (G7 toward III, held by the key, is VII7 since #761, which music21 10.5.0 reads as G B D F in A minor, as it reads
+    // V7/III; V7/III before, by the tables' `dominantOf`)
+    expect(numeral(aMinor, secondaryDominant(aMinor, 2, 8), 0.5)).toBe('VII7');
     const cMajor: Key = { tonic: 0, mode: 'ionian' };
-    expect(numeral(cMajor, { step: 8, dominantOf: 1 }, 0.5)).toBe('V7/ii');
+    expect(numeral(cMajor, secondaryDominant(cMajor, 1, 8), 0.5)).toBe('V7/ii');
     expect(numeral(cMajor, { step: 0, degree: 1 }, 1)).toMatch(/^ii(7|9)$/);
-    const ninths = range(20).map((seed) => numeral(cMajor, { step: 8, dominantOf: 4 }, 1, seed));
+    const ninths = range(20).map((seed) =>
+      numeral(cMajor, secondaryDominant(cMajor, 4, 8), 1, seed),
+    );
     expect(new Set(ninths)).toEqual(new Set(['V7/V', 'V9/V']));
+    // (and a dominant the key holds is its own degree's: G7 toward C major's tonic is V7, not V7/I)
+    expect(numeral(cMajor, secondaryDominant(cMajor, 0, 8), 0.5)).toBe('V7');
   });
 
   it('sound from their step until the next one starts', () => {

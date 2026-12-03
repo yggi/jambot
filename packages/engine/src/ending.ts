@@ -43,6 +43,7 @@ import { LEAD_RANGE, type LeadCarried } from './lead.ts';
 import { DEFAULT_COUNT, countHits } from './counts.ts';
 import { type EndingRead, endingRead } from './endings.ts';
 import { type StyleTrack, valueAt } from './style.ts';
+import { secondaryDominant } from './themes.ts';
 import { stepSeconds } from './tempo.ts';
 
 /** How many steps the last chord rings on past the final bar. */
@@ -78,7 +79,7 @@ export function cadence(key: Key, ending?: string, meter: Meter = SONG_METER): B
   const tonic = compose({ cycle: 7, heights: [0, 2, 4] }, scale).heights;
   return [
     {
-      slot: { step: 0, dominantOf: 0 },
+      slot: secondaryDominant(key, 0, 0),
       raised: false,
       chord: { helix: { cycle: 12, heights: [root, root + 4, root + 7, root + 10] }, tensions: [] },
     },
