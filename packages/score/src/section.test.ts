@@ -919,11 +919,24 @@ describe('a section’s bars, each stated once where it recurs (#498)', () => {
     expect(lettered.words.split(' ').slice(25)).toEqual(['&bZ!2', '&bAA!2', '&bAB!2']);
   });
 
-  it('names no bar of rests alone, writes rests in a row as one, and leaves a line whose note is held across a bar’s end as it is', () => {
+  it('names a bar of rests as any bar, where its name is shorter, writes rests in a row as one, and leaves a line whose note is held across a bar’s end as it is', () => {
     const rests = [0, 1, 2, 3, 4, 5, 6, 7].map((at) => w(at, 1, '~'));
+    // (`~@4` is no longer than `&bA`, so neither bar is named, and the rests stay one)
     expect(barred('b', [...rests, w(8, 4, '0'), w(12, 4, '0')], 4)).toEqual({
       words: '~@8 0@4 0@4',
       cells: [],
+    });
+    // (`~@16` is longer, so it is named as the bar of notes beside it is; cells plays the voices after it as written
+    // since v0.32.0, yggi/cells#966, below)
+    const long = [w(0, 32, '~'), w(32, 8, '0'), w(40, 8, '2'), w(48, 8, '0'), w(56, 8, '2')];
+    expect(barred('b', long, 16)).toEqual({
+      words: '&bA!2 &bB!2',
+      cells: ['&bA ~@16', '&bB 0@8 2@8'],
+    });
+    // (and under a longer name, a role's, it stays in the line)
+    expect(barred('hat', long, 16)).toEqual({
+      words: '~@16 ~@16 &hatA!2',
+      cells: ['&hatA 0@8 2@8'],
     });
     expect(barred('b', [w(0, 6, '0'), w(6, 2, '~'), w(8, 6, '0'), w(14, 2, '~')], 4)).toEqual({
       words: '0@6 ~@2 0@6 ~@2',
@@ -958,9 +971,9 @@ describe('a section’s bars, each stated once where it recurs (#498)', () => {
     }
   });
 
-  // What cells did that the text keeps clear of; since cells v0.32.0 it plays it as written (yggi/cells#966, #342), so
-  // its way round, no bar of rests named, can go (#770).
-  it('cells plays the voices after a splice of rests alone as written, since v0.32.0: the way round, no bar of rests named, can go (#770)', () => {
+  // Why a bar of rests may be named: since cells v0.32.0 the voices after its splice play as written (yggi/cells#966,
+  // #342), where cells read them as picks of the kit.
+  it('cells plays the voices after a splice of rests alone as written, since v0.32.0: why a bar of rests may be named', () => {
     const head = ['&bar meter("4/4") step=120bpm', '&drumlines [&fill]'];
     const hits = '~@13 &sd:0:.2 &sd:0:.3 &sd:0:.4';
     expect(drumsSent([...head, `&fill step=16n ~@16 ${hits}`], 3.99)).toEqual([
