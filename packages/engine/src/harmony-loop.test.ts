@@ -76,7 +76,7 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
   /**
    * What cells placed at each preset's point, the nearest (yggi/cells#409, #547, #572, #675, #679, and #540 at v0.25.0,
    * whose harmonies of 4 bars and of two chords to the bar are read again to a section's 8): on offer there, with those
-   * near it within the offer's edge (#540), which a song may draw as its A. Blues shuffle's three are equally near.
+   * near it within the offer's edge (#540), which a song may draw as its A.
    */
   const PLACED: Readonly<Record<string, readonly string[]>> = {
     'Synth-pop': ['axis_progression'],
@@ -92,8 +92,9 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
     Elektro: ['axis_progression'],
     'Dark ambient': ['tonic_vamp'],
     Baroque: ['fifths_sequence'],
-    // (Blues shuffle's three equals, any of which a song may take as its A since a new song writes its own, #655)
-    'Blues shuffle': ['minor_swing', 'ninth_vamp', 'ninth_loop'],
+    // (Blues shuffle's own, the twelve-bar blues, read since #761 as its lap of 12; before, its three equals, minor_swing,
+    // ninth_vamp and ninth_loop, any of which a song took as its A)
+    'Blues shuffle': ['twelve_bar'],
     'Sea shanty': ['vamp_to_the_seventh'],
     Chiptune: ['korobeiniki_changes'],
     Salsa: ['montuno'],
@@ -180,7 +181,7 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
             return kind === 'build' || plans.themeFragments[kind] !== null;
           }),
         );
-    // (A and B both from the seeds: the three that vamp, and Blues shuffle, Spooky, Dark ambient and Trip-hop, and since
+    // (A and B both from the seeds: the three that vamp, and Spooky, Dark ambient and Trip-hop, and since
     // cells v0.31.0 Synth-pop and Pop, Pop's four chords on offer beside their A, whose B draws another on offer beside
     // A's, #540; and the three whose song form is strophic, verse after verse, which play
     // A alone: #655; and Salsa, whose song form since cells v0.30.0, `son_montuno`, holds no section that plays B: its
@@ -193,7 +194,8 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
       'Spooky',
       'Kinderlied',
       'Dark ambient',
-      'Blues shuffle',
+      // (not Blues shuffle since #761: the twelve-bar blues alone is on offer at its point, and its B, which draws
+      // another than A's, misses, and the tables write it)
       'Sea shanty',
       'Salsa',
       'Waltz',
@@ -325,6 +327,42 @@ function play(bars: number, style: Style, extra: Partial<BandEnv> = {}, seed = 1
     return { bar: next.output, carried };
   });
 }
+
+describe('a lap of 12 bars runs on through the sections that play it (#761)', () => {
+  const BLUES = PRESETS.find((p) => p.name === 'Blues shuffle')!;
+
+  it('plays the twelve-bar blues at Blues shuffle, held at entropy 0, seeds 1 and 2, over 48 bars: its 12 chords in order, a lap running on through the A sections in a row and from its top after the B', () => {
+    const LAP = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
+    for (const seed of [1, 2]) {
+      const bars = planned(BLUES, seed, 48, { harmonies: HARMONY_REPOSITORY });
+      // (each section's progression and the bar of its lap it starts on: intro, chorus, three solos, chorus)
+      expect(
+        range(6).map((s) => {
+          const { bar, plans } = bars[s * SECTION_BARS]!;
+          return `${bar.plan.section.type} ${plans.progressionFragment} ${bar.plan.lapBar ?? 0}`;
+        }),
+        `seed ${seed}`,
+      ).toEqual([
+        'intro twelve_bar 0',
+        'chorus null 0',
+        'solo twelve_bar 0',
+        'solo twelve_bar 8',
+        'solo twelve_bar 4',
+        'chorus null 0',
+      ]);
+      // (the chord of each bar the blues plays, a run of them where they follow on: the intro's 8 bars of the lap, and
+      // the three solos' 24 bars, the lap twice)
+      const runs: number[][] = [];
+      bars.forEach(({ bar, plans }, i) => {
+        if (plans.progressionFragment !== 'twelve_bar') return;
+        const degree = bar.chords.map((c) => ('degree' in c.slot ? c.slot.degree : -1));
+        if (i === 0 || bars[i - 1]!.plans.progressionFragment !== 'twelve_bar') runs.push([]);
+        runs.at(-1)!.push(...degree);
+      });
+      expect(runs, `seed ${seed}`).toEqual([LAP.slice(0, 8), [...LAP, ...LAP]]);
+    }
+  });
+});
 
 describe('the Muse files a player’s progression, and it comes back in a later song (#425)', () => {
   const layer = song(chordsPlayed('Ada', 2));

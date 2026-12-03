@@ -85,7 +85,9 @@ const MOST_ALTER = 1;
  * back as the slots it was stated from (`readProgression`, the round trip).
  */
 export function progressionText(notes: readonly HarmonySlot[]): string {
-  const bars = Array.from({ length: SECTION_BARS }, (_, b) => {
+  // (a section's eight bars, or a lap of its own that its notes span, as the twelve-bar's 12, #761)
+  const lap = Math.max(SECTION_BARS, ...notes.map((n) => Math.floor(n.step / SLOT_BAR) + 1));
+  const bars = Array.from({ length: lap }, (_, b) => {
     const here = notes.filter((n) => Math.floor(n.step / SLOT_BAR) === b);
     const at = (step: number) => here.find((n) => n.step % SLOT_BAR === step);
     const first = stackOf(at(0)!);
@@ -99,16 +101,16 @@ export function progressionText(notes: readonly HarmonySlot[]): string {
     runs.push(n > 1 ? `${bars[b]}!${n}` : bars[b]!);
     b += n;
   }
-  return `&harm from &key\n&harm over=&key step=1m cycle=${SECTION_BARS} ${runs.join(' ')}`;
+  return `&harm from &key\n&harm over=&key step=1m cycle=${lap} ${runs.join(' ')}`;
 }
 
 /**
  * A progression's slots under a meter: each stack's onset, in bars from its
  * start (a bar's start or its half), and the degree its triad stands on,
  * from cells' flattening of `&harm`. Null where the meter has no name in
- * cells, the text doesn't compile on the workbench, its lap fills no
- * section's bars a whole number of times (a lap of 2 or 4 bars is read
- * again to the section's end, as the cell plays it), a stack is neither the triad on a degree of the key nor 3
+ * cells, the text doesn't compile on the workbench, its lap is neither whole bars
+ * nor fills a section's bars a whole number of times (a lap of 2 or 4 bars is read
+ * again to the section's end, as the cell plays it; one of 12 is read as its 12, #761), a stack is neither the triad on a degree of the key nor 3
  * to 5 tones on distinct degrees, each moved a semitone at most (one read
  * as written, #539; a fifth tone is a ninth, `chords.ts`), one starts off a bar's start
  * or half, or a bar starts with none.
@@ -126,8 +128,13 @@ export function readProgression(text: string, meter: Meter): HarmonyRead | null 
   if (whole === null || !cellMeter) return null;
   const barWhole = cellMeter.pulses / cellMeter.unit;
   const lap = (cell.steps * whole) / barWhole;
-  const laps = SECTION_BARS / lap;
-  if (Math.abs(laps - Math.round(laps)) > 1e-9) return null;
+  // (a lap that fills a section a whole number of times is read again to its end, as the cell plays it; another of whole
+  // bars is read as its own, which runs on through the sections that play it, `Plan.lapBar`, #761)
+  const fills = SECTION_BARS / lap;
+  const filled = Math.abs(fills - Math.round(fills)) < 1e-9;
+  if (!filled && Math.abs(lap - Math.round(lap)) > 1e-9) return null;
+  const laps = filled ? Math.round(fills) : 1;
+  const bars = filled ? SECTION_BARS : Math.round(lap);
   const stacks = new Map<number, StackTone[]>();
   for (const e of flatten(result, 'harm', codeShifts(result))) {
     if (e.table !== 'key' || e.via || e.tableShift !== 0 || (e.transpose ?? 0) !== 0) return null;
@@ -136,7 +143,7 @@ export function readProgression(text: string, meter: Meter): HarmonyRead | null 
     const step = Math.round(at * SLOT_BAR);
     if (Math.abs(at * SLOT_BAR - step) > 1e-6 || step % HALF !== 0) return null;
     if (step < 0 || step >= lap * SLOT_BAR) return null;
-    for (let k = 0; k < Math.round(laps); k++) {
+    for (let k = 0; k < laps; k++) {
       const again = step + Math.round(k * lap * SLOT_BAR);
       stacks.set(again, [...(stacks.get(again) ?? []), { degree: e.value, alter: e.alter }]);
     }
@@ -152,15 +159,14 @@ export function readProgression(text: string, meter: Meter): HarmonyRead | null 
     else if (STACK_TONES.includes(tones.length)) notes.push({ step, degree, stack: tones });
     else return null;
   }
-  for (let b = 0; b < SECTION_BARS; b++)
-    if (!notes.some((n) => n.step === b * SLOT_BAR)) return null;
+  for (let b = 0; b < bars; b++) if (!notes.some((n) => n.step === b * SLOT_BAR)) return null;
   // (a bar's half that repeats its start is the same chord: one slot, as a theme writes it)
   const kept = notes.filter(
     (n) =>
       n.step % SLOT_BAR === 0 ||
       stackOf(notes.find((m) => m.step === n.step - HALF)!) !== stackOf(n),
   );
-  return { bars: SECTION_BARS, notes: kept };
+  return { bars, notes: kept };
 }
 
 /**

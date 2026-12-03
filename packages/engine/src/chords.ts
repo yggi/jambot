@@ -13,7 +13,7 @@
  * major above harmony 0.4, as harmonic minor does.
  *
  * Whether a chord takes its seventh and ninth is drawn once per theme, bar
- * and slot, so raising the harmony only adds tones, and a theme that returns
+ * of its lap and slot, so raising the harmony only adds tones, and a theme that returns
  * brings its chords back. These are the prototype's rules.
  */
 
@@ -43,6 +43,8 @@ export interface ChordEnv {
   readonly barInSection: number;
   readonly key: Key;
   readonly theme: Theme;
+  /** The bar of the theme's lap the section starts on (`Plan.lapBar`, #761): 0 where absent, as an 8-bar theme's always is. */
+  readonly lapBar?: number;
   /** The harmony it is coloured at: where the bar before it starts (`band.ts`). */
   readonly harm: number;
 }
@@ -77,13 +79,22 @@ function writtenChord(scale: Helix, stack: readonly StackTone[]): Chord | null {
 }
 
 /** The chords of one bar, one per slot of the theme's bar. */
-export function barChords({ seed, barInSection, key, theme, harm }: ChordEnv): BarChord[] {
+export function barChords({
+  seed,
+  barInSection,
+  key,
+  theme,
+  lapBar = 0,
+  harm,
+}: ChordEnv): BarChord[] {
   const scale = keyHelix(key);
-  const slots = theme.bars[barInSection]!;
+  // (the bar of the theme's lap: the section's own where the lap is its 8 bars)
+  const inLap = (lapBar + barInSection) % theme.bars.length;
+  const slots = theme.bars[inLap]!;
   const seventh = smooth((harm - 0.25) / 0.5);
   const ninth = clamp01((harm - 0.75) / 0.25) * 0.7;
   const color = (slot: number, which: number) =>
-    draw(seed, 'chordColor', theme.index, barInSection, slot, which);
+    draw(seed, 'chordColor', theme.index, inLap, slot, which);
 
   return slots.map((slot, j) => {
     const withNinth = chance(color(j, 1), ninth);
@@ -108,7 +119,7 @@ export function barChords({ seed, barInSection, key, theme, harm }: ChordEnv): B
       scale,
     ).heights;
     const root = heights[0]!;
-    const next = j + 1 < slots.length ? slots[j + 1]! : theme.bars[barInSection + 1]?.[0];
+    const next = j + 1 < slots.length ? slots[j + 1]! : theme.bars[inLap + 1]?.[0];
     const nextDegree = next === undefined ? 0 : 'degree' in next ? next.degree : null;
     const minor = key.mode === 'aeolian' || key.mode === 'dorian';
     if (minor && d === 4 && nextDegree === 0 && harm > 0.4) {

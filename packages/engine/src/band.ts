@@ -325,8 +325,15 @@ function decide(
         ).carried
       : plans;
   const plan = next.before!;
-  const { key, theme } = plan;
-  const chords = barChords({ seed, barInSection, key, theme, harm: style.harm });
+  const { key, theme, lapBar } = plan;
+  const chords = barChords({
+    seed,
+    barInSection,
+    key,
+    theme,
+    ...(lapBar === undefined ? {} : { lapBar }),
+    harm: style.harm,
+  });
   return { plans: next, decided: { bar, plan, chords }, history: foldBar(history, chords) };
 }
 

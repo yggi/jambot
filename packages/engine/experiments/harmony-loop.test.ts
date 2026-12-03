@@ -71,8 +71,8 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // 3,793 and 6,688 before a worn song rested, step 3, a new song made in its place; 3,569 and 6,742 before cells v0.30.0, whose jazz song form plays its solos hotter and without the pad, Salsa's `son_montuno` and Ambient straight;
     // 3,587 and 6,782 before cells v0.31.0, whose four seed progressions, Pop's two among them, lie along the walk, yggi/cells#947, #764)
     // (3,490 and 7,045 before the found parts, #540, #643, #644, #646; 3,153 and 7,919 before the harmony ladder varied a progression, #761, whose
-    // variations a run's most used theme no longer plays)
-    expect([sections, mostUsed, fromRepository]).toEqual([8533, 2714, 8043]);
+    // variations a run's most used theme no longer plays; 2,714 before #761 read the twelve-bar blues, a lap of 12)
+    expect([sections, mostUsed, fromRepository]).toEqual([8533, 2715, 8043]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -82,8 +82,9 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // the band's meters on top of v0.25.0, #652; −0.99 and 0.43 before #655's song forms; 0.13 and 0.72 before
     // the station's rotation, #547 rung 5, whose songs keep their themes; −1.65 and 1.14 before a worn song rested, step 3;
     // −1.20 and 0.91 before cells v0.30.0; −1.03 and 0.91 before cells v0.31.0)
-    // (−1.06 and 0.98 before the found parts, #540, #643, #644, #646; 0.63 and 0.96 before the harmony ladder varied a progression, #761)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-2.98', '1.43']);
+    // (−1.06 and 0.98 before the found parts, #540, #643, #644, #646; 0.63 and 0.96 before the harmony ladder varied a progression, #761;
+    // −2.98 and 1.43 before #761 read the twelve-bar blues)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-2.95', '1.43']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 });

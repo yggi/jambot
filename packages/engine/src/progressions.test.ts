@@ -50,10 +50,25 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
     expect(
       readProgression(turnaround.text, METERS['4/4'])!.notes.map((n) => [n.step / 8, n.degree]),
     ).toEqual(range(16).map((h) => [h, [0, 5, 1, 4][h % 4]!]));
-    // (cells v0.24.0's twelve-bar blues, 12 bars, is no section's 8, yggi/cells#675 and #679)
-    expect(HARMONY_FRAGMENTS.filter((f) => !READ_SEEDS.includes(f)).map((f) => f.id)).toEqual([
-      'twelve_bar',
-    ]);
+    // (every seed is read, of any lap, #761)
+    expect(HARMONY_FRAGMENTS.filter((f) => !READ_SEEDS.includes(f)).map((f) => f.id)).toEqual([]);
+  });
+
+  it("reads a lap that fills no section's bars a whole number of times as its own bars: the twelve-bar blues, I I I I IV IV I I V IV I V, each a seventh (#761)", () => {
+    const blues = HARMONY_FRAGMENTS.find((f) => f.id === 'twelve_bar')!;
+    // (in every named meter, as each seed)
+    for (const name of NAMES) {
+      const read = readProgression(blues.text, METERS[name])!;
+      expect(read.bars).toBe(12);
+      expect(
+        read.notes.map((n) => [n.step / 16, n.degree, n.stack?.map((t) => t.degree - n.degree)]),
+      ).toEqual([0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4].map((d, b) => [b, d, [0, 2, 4, 6]]));
+      // (the round trip: its slots stated read back as themselves, a lap of 12)
+      expect(readProgression(progressionText(read.notes), METERS[name])).toEqual(read);
+    }
+    expect(progressionText(readProgression(blues.text, METERS['4/4'])!.notes)).toBe(
+      '&harm from &key\n&harm over=&key step=1m cycle=12 [0,2,4,6]!4 [3,5,7,9]!2 [0,2,4,6]!2 [4,6,8,10] [3,5,7,9] [0,2,4,6] [4,6,8,10]',
+    );
   });
 
   it('reads each of the seeds, in every named meter, as a vamp from the tonic, its first chord four bars and its second four, but those that walk', () => {
@@ -68,6 +83,8 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       'haunted_progression',
       'axis_progression',
       'fifths_sequence',
+      // (and the twelve-bar blues, a lap of 12, since #761)
+      'twelve_bar',
       'korobeiniki_changes',
       'montuno',
       'ninth_vamp',
@@ -101,7 +118,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       expect(stated(readProgression(f.text, METERS['4/4'])!.notes), f.id).toBe(f.text.trim());
     // (`progressionText` alone spells some otherwise: Korobeiniki's changes write a chord held two bars twice,
     // `[0,2,4] [0,2,4]`, where it writes `[0,2,4]!2`, which cells' `sameText` keeps apart in a cell with `cycle=`,
-    // yggi/cells#710; a lap read again it writes out to eight bars; and two chords to the bar, `step=2n`, it writes a
+    // yggi/cells#710; a lap read again it writes out to eight bars, a lap of 12 as its 12; and two chords to the bar, `step=2n`, it writes a
     // bar's two halves, `[[0,2,4,6,8] [5,7,9,11,13]]`; and, since cells v0.26.0 writes a seed's style on its
     // declaration line, #436, the eight whose `&harm from &key style=…` it leaves out)
     expect(
@@ -118,6 +135,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       'haunted_progression',
       'axis_progression',
       'fifths_sequence',
+      'twelve_bar',
       'korobeiniki_changes',
       'montuno',
       'ninth_vamp',
@@ -176,10 +194,10 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
     expect(progressionText(read.notes)).toBe(`&harm from &key\n${text}`);
   });
 
-  it('reads no text that isn’t a lap filling eight bars a whole number of times, of stacks of 3 to 5 tones on the key’s degrees, each altered a semitone at most, on a bar’s start or its half', () => {
+  it('reads no text that isn’t a lap of whole bars, of stacks of 3 to 5 tones on the key’s degrees, each altered a semitone at most, on a bar’s start or its half', () => {
     for (const text of [
-      '&harm over=&key step=1m cycle=3 [0,2,4]!3',
-      '&harm over=&key step=1m cycle=12 [0,2,4]!12',
+      // (a lap of a bar and a half)
+      '&harm over=&key step=2n cycle=3 [0,2,4]!3',
       '&harm over=&key step=1m cycle=8 [0,2,4]!4 [0,4]!4',
       '&harm over=&key step=1m cycle=8 [0,2,4]!4 [0,2,4,6,8,10]!4',
       '&harm over=&key step=1m cycle=8 [0,2,4]!4 [0,2bb,4]!4',
@@ -197,7 +215,7 @@ describe('a progression varied as a line of slots, its cadence kept (#761, cells
     JSON.stringify(notes.filter((n) => Math.floor(n.step / 16) === bar));
   const options = { workbench: harmonyBench('4/4'), operators: PROGRESSION_OPERATORS };
 
-  it('reads back every variation of every seed it reads, by each of cells’ operators, and keeps each seed’s cadence, bars 4 and 8, as the seed plays them', () => {
+  it('reads back every variation of every seed it reads, by each of cells’ operators, and keeps each seed’s cadence, bars 4 and 8 (and 12 of a lap of 12), as the seed plays them', () => {
     let count = 0;
     const by = new Set<string>();
     const unread: string[] = [];
@@ -211,15 +229,17 @@ describe('a progression varied as a line of slots, its cadence kept (#761, cells
         }
         count++;
         by.add(v.by.split(' ')[0]!);
-        expect(read.bars, `${seed.id} ${v.by}`).toBe(8);
+        expect(read.bars, `${seed.id} ${v.by}`).toBe(source.bars);
         expect(read.notes, `${seed.id} ${v.by}`).not.toEqual(source.notes);
-        for (const bar of [3, 7])
+        // (the last bar of each phrase of four, the twelve-bar's 12th too)
+        for (let bar = 3; bar < source.bars; bar += 4)
           expect(slotsIn(read.notes, bar), `${seed.id} ${v.by} bar ${bar + 1}`).toBe(
             slotsIn(source.notes, bar),
           );
       }
     }
-    expect([count, [...by].sort()]).toEqual([575, [...PROGRESSION_OPERATORS].sort()]);
+    // (634 since #761, was 575: the twelve-bar blues' 59, read as its lap of 12)
+    expect([count, [...by].sort()]).toEqual([634, [...PROGRESSION_OPERATORS].sort()]);
     // (a dominant on the half of a slot that is a half bar already writes a quarter, which a theme's slots can't hold)
     expect(unread).toEqual(['turnaround: dominant &harm 0']);
   });
@@ -232,7 +252,9 @@ describe('a progression varied as a line of slots, its cadence kept (#761, cells
     const drawn = range(8).map((i) => HARMONY_REPOSITORY.vary!('ii_v_i', bench, i / 8)!);
     for (const v of drawn) expect(all).toContain(v.by);
     expect(new Set(drawn.map((v) => v.by)).size).toBeGreaterThan(1);
-    expect(HARMONY_REPOSITORY.vary!('twelve_bar', bench, 0)).toBeNull();
+    expect(HARMONY_REPOSITORY.vary!('no_such_progression', bench, 0)).toBeNull();
+    // (a lap of 12 bars varies as one of 8, #761)
+    expect(HARMONY_REPOSITORY.vary!('twelve_bar', bench, 0)).not.toBeNull();
     expect(HARMONY_REPOSITORY.slotted).toBe(true);
   });
 });
@@ -316,11 +338,11 @@ describe('the composer’s ask (#425)', () => {
     ]);
     // (above VAMP_HARM no vamp fits: each takes the progression cells placed at its point, Spooky's dark cadence,
     // yggi/cells#409, Baroque's and Chiptune's, yggi/cells#679, and since cells v0.25.0 one at every preset, yggi/cells#540,
-    // read twice where it is four bars; Blues shuffle has three equally near, and the draw takes each; and the offer
-    // reaches a tenth past the nearest, OFFER_FLOOR, #540, where Spooky's haunted progression lies beside its cadence,
-    // and the ii–V–I beside Blues shuffle's three)
+    // read twice where it is four bars; Blues shuffle's own, the twelve-bar blues, read since #761 as its lap of 12; and
+    // the offer reaches a tenth past the nearest, OFFER_FLOOR, #540, where Spooky's haunted progression lies beside its
+    // cadence)
     const PLACED: Readonly<Record<string, readonly string[]>> = {
-      // (and since cells v0.31.0 Pop's four chords on offer here, as Pop's two at Blues shuffle, #540)
+      // (and since cells v0.31.0 Pop's four chords on offer here, #540)
       'Synth-pop': ['axis_progression', 'four_chord_pop'],
       'Deep house': ['ninth_vamp'],
       'Lo-fi hip hop': ['ninth_loop'],
@@ -331,14 +353,9 @@ describe('the composer’s ask (#425)', () => {
       'Happy hardcore': ['axis_progression'],
       Elektro: ['axis_progression'],
       Baroque: ['fifths_sequence'],
-      'Blues shuffle': [
-        'minor_swing',
-        'ninth_loop',
-        'ninth_vamp',
-        'authentic_cadence',
-        'four_chord_pop',
-        'ii_v_i',
-      ],
+      // (its own, placed at its point, yggi/cells#679; before #761, which reads it, the three equally near and the three
+      // within a tenth past them: minor_swing, ninth_loop, ninth_vamp, authentic_cadence, four_chord_pop and ii_v_i)
+      'Blues shuffle': ['twelve_bar'],
       Chiptune: ['korobeiniki_changes'],
       Salsa: ['montuno'],
       // (and since cells v0.31.0 Pop's two among Waltz's, the band's offer there grown, yggi/cells#947, #764)

@@ -55,7 +55,7 @@
 import { type Meter, fifthsIndex, mod, stepsOf } from '@jambot/theory';
 import { familyOf } from '@yggi/cells/repository';
 import { leaning } from './fading.ts';
-import { type Section, form } from './form.ts';
+import { SECTION_BARS, type Section, form } from './form.ts';
 import { type HarmonicWeights, keyWeight } from './history.ts';
 import { INITIAL_KEY, type Key, type KeyWish, type MelodicScale, nextKey } from './key.ts';
 import { harmonicReach, licenceOf, melodicDefault } from './licence.ts';
@@ -264,6 +264,12 @@ export interface Plan {
    */
   readonly melodicFragment?: string;
   readonly theme: Theme;
+  /**
+   * The bar of its theme's lap the section starts on, where the lap is other than a section's 8 bars (#761): a lap of 12
+   * runs on through the sections that play its progression one after another, from where the section before left it,
+   * and starts at its top where its progression comes in after another, so 3 sections play 2 laps. Absent at the top.
+   */
+  readonly lapBar?: number;
   /**
    * What a mix of a song plays at, where its version moves it (#547 step 2b): its tempo, a share of the one the style
    * sets, which the player glides to, and its style shift, which the band adds to the style it writes; none where a
@@ -889,6 +895,7 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
       bassFragment,
       leadFragment,
       themeFragments,
+      progressionFragment,
       earlier,
       rotation,
       song,
@@ -1183,6 +1190,11 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
         }
       : themed;
     const { theme } = built;
+    const lap = theme.bars.length;
+    const lapBar =
+      before && built.fragment !== null && built.fragment === progressionFragment
+        ? ((before.lapBar ?? 0) + SECTION_BARS) % lap
+        : 0;
     const mixed = current !== null && (tempo !== 1 || Object.keys(shift).length > 0);
     const plan = {
       section,
@@ -1194,6 +1206,7 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
       melodic,
       ...(melodicFragment === undefined ? {} : { melodicFragment }),
       theme,
+      ...(lapBar === 0 ? {} : { lapBar }),
       ...(mixed ? { mix: { tempo, shift } } : {}),
     };
     const themesAfter = kind === 'build' ? songThemes : { ...songThemes, [kind]: theme };
