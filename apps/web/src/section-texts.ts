@@ -228,7 +228,7 @@ function readScore(
         cost: { build: 0, compile: t2 - t1, play: 0 },
       };
     const played = playSection(source, framesOf(read, foreseen.length), plan);
-    const outline = sectionOutline(plan, resolve);
+    const outline = sectionOutline(plan);
     const t3 = clock();
     return {
       ...none,

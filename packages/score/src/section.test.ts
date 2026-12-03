@@ -31,7 +31,7 @@ import {
   presetSwing,
 } from '@jambot/engine';
 import { METERS, type MeterName, stepsOf } from '@jambot/theory';
-import { fromLine, outlineOf, planOf, windowAt, references } from '@yggi/cells';
+import { fromLine, planOf, windowAt, references } from '@yggi/cells';
 import type { Resolve } from '@yggi/cells';
 import { bodyOf } from '@yggi/cells/repository';
 import {
@@ -742,8 +742,8 @@ describe('a part the composer took, written as its `from` line with the band’s
     const plan = compileSection(text);
     expect(plan.result.diagnostics).toEqual([]);
     const takes = sectionOutline(plan).parts.filter((p) => p.id !== null && p.within === null);
-    // (cells' outline gives a `*` take's heads the band's own lines write as none; `sectionOutline` names them as the
-    // take overridden, from its signature, which cells left empty for a template's `*` before v0.31.0)
+    // (cells' outline gives a `*` take's heads the band's own lines write as none, and names them as the take
+    // overridden, yggi/cells#957)
     expect(takes.map((p) => [p.id, p.heads, p.overrode])).toEqual([
       ['bar', ['&bar'], []],
       ['diatonic', ['&key'], []],
@@ -758,9 +758,6 @@ describe('a part the composer took, written as its `from` line with the band’s
       // (and since cells v0.32.0 the click's gate, `&clickOut`, a head of the band's that `&midi` reads, yggi/cells#992)
       ['band', ['&band', '&keysV', '&clickOut', '&sound', '&midi'], []],
     ]);
-    // (and since cells v0.31.0 cells' outline names them too, yggi/cells#957: `sectionOutline`'s own reading gives
-    // nothing more here)
-    expect(outlineOf(plan.result)).toEqual(sectionOutline(plan));
     // #531's bound of 1,500 bytes waits on the drums and the bass played whole (#656) (2,585 and 2,579 before cells
     // v0.30.0, whose meter line is `&bar swing=16n:.6 from bar 104bpm`, 3 bytes fewer)
     expect([
