@@ -13,12 +13,15 @@ import { OFFER } from './facet.ts';
 import { EMPTY_LAYER } from './layer.ts';
 import {
   HARMONY_REPOSITORY,
+  PROGRESSION_OPERATORS,
+  harmonyBench,
   harmonyRepository,
   progressionText,
   readProgression,
   seedTextOf,
 } from './progressions.ts';
 import { PRESETS } from './style.ts';
+import { variations } from '@yggi/cells/edit';
 import { VAMPS, VAMP_HARM, buildTheme } from './themes.ts';
 
 const range = (n: number) => [...Array(n).keys()];
@@ -185,6 +188,52 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       'not cells',
     ])
       expect(readProgression(text, METERS['4/4']), text).toBeNull();
+  });
+});
+
+describe('a progression varied as a line of slots, its cadence kept (#761, cells decision 052)', () => {
+  // (a bar's slots: its start and its half, `SLOT_BAR` 16 a bar)
+  const slotsIn = (notes: readonly HarmonySlot[], bar: number) =>
+    JSON.stringify(notes.filter((n) => Math.floor(n.step / 16) === bar));
+  const options = { workbench: harmonyBench('4/4'), operators: PROGRESSION_OPERATORS };
+
+  it('reads back every variation of every seed it reads, by each of cells’ operators, and keeps each seed’s cadence, bars 4 and 8, as the seed plays them', () => {
+    let count = 0;
+    const by = new Set<string>();
+    const unread: string[] = [];
+    for (const seed of READ_SEEDS) {
+      const source = readProgression(seed.text, METERS['4/4'])!;
+      for (const v of variations(seed.text, options)) {
+        const read = readProgression(v.apply(seed.text), METERS['4/4']);
+        if (read === null) {
+          unread.push(`${seed.id}: ${v.by}`);
+          continue;
+        }
+        count++;
+        by.add(v.by.split(' ')[0]!);
+        expect(read.bars, `${seed.id} ${v.by}`).toBe(8);
+        expect(read.notes, `${seed.id} ${v.by}`).not.toEqual(source.notes);
+        for (const bar of [3, 7])
+          expect(slotsIn(read.notes, bar), `${seed.id} ${v.by} bar ${bar + 1}`).toBe(
+            slotsIn(source.notes, bar),
+          );
+      }
+    }
+    expect([count, [...by].sort()]).toEqual([575, [...PROGRESSION_OPERATORS].sort()]);
+    // (a dominant on the half of a slot that is a half bar already writes a quarter, which a theme's slots can't hold)
+    expect(unread).toEqual(['turnaround: dominant &harm 0']);
+  });
+
+  it('gives the composer one of them by a draw, named by its `by`, and none for a progression it can’t read', () => {
+    const bench = { meter: METERS['4/4'], meterFragment: 'bar' };
+    const all = variations(HARMONY_FRAGMENTS.find((f) => f.id === 'ii_v_i')!.text, options).map(
+      (v) => v.by,
+    );
+    const drawn = range(8).map((i) => HARMONY_REPOSITORY.vary!('ii_v_i', bench, i / 8)!);
+    for (const v of drawn) expect(all).toContain(v.by);
+    expect(new Set(drawn.map((v) => v.by)).size).toBeGreaterThan(1);
+    expect(HARMONY_REPOSITORY.vary!('twelve_bar', bench, 0)).toBeNull();
+    expect(HARMONY_REPOSITORY.slotted).toBe(true);
   });
 });
 

@@ -265,6 +265,11 @@ export interface FacetRepository<R extends { readonly bars: number }, C> {
   warm?(benches: readonly Bench[], layer?: LearnedLayer): Iterable<void>;
   /** The composer's margins, where they are other than `FIGURE_MARGINS`: an experiment tries others. */
   readonly margins?: Margins;
+  /**
+   * Whether its fragments are lines of slots (a progression's chords), which cells' slot operators vary at any lap;
+   * a line of notes is varied only where its lap is a bar (`climbedFigure`).
+   */
+  readonly slotted?: boolean;
 }
 
 /** A repository's margins: its own, or `FIGURE_MARGINS`. */
@@ -340,7 +345,9 @@ export const placeIn = (layer: LearnedLayer, facet: string, id: string): number 
  * varies and how (`by`), and played in its place. The fragment and the
  * layer as they were, and no lineage, where the section found none, or a
  * seed's where the repository files nothing. A fragment whose lap is more
- * than a bar isn't varied: it repeats until it is rejected.
+ * than a bar isn't varied, but for a line of slots (`slotted`, a progression),
+ * which cells varies at any lap: it repeats until it is rejected. Where it
+ * `varies` not (a song's own theme), the ladder only counts its lineage.
  */
 export function climbedFigure<R extends { readonly bars: number }, C>(
   repository: FacetRepository<R, C> | undefined,
@@ -351,6 +358,7 @@ export function climbedFigure<R extends { readonly bars: number }, C>(
   boredom: Boredom,
   id: string | undefined,
   bench: Bench,
+  { varies = true }: { readonly varies?: boolean } = {},
 ): {
   readonly id: string | undefined;
   readonly layer: LearnedLayer;
@@ -361,10 +369,10 @@ export function climbedFigure<R extends { readonly bars: number }, C>(
   if (!filedHere && !repository.file) return { id, layer, playing: null };
   const lineage = lineageOf(boredom, familyOf(layer, id));
   const read =
-    wantsVariation(lineage) && repository.file && repository.vary
+    varies && wantsVariation(lineage) && repository.file && repository.vary
       ? repository.read(id, bench.meter, layer)
       : null;
-  if (!read || read.bars !== 1) return { id, layer, playing: lineage };
+  if (!read || (read.bars !== 1 && !repository.slotted)) return { id, layer, playing: lineage };
   const position = filedHere ? placeIn(layer, facet, id) : -1;
   const drawKey = position === -1 ? nameKey(id) : position;
   const variation = repository.vary!(id, bench, draw(at.seed, stream, drawKey), layer);

@@ -50,6 +50,8 @@ export interface LineKind<N extends { readonly step: number }> {
   readonly bars?: number | undefined;
   /** Whether the composer varies a line of this text: every one where none is said. */
   readonly varies?: ((text: string) => boolean) | undefined;
+  /** Whether its lines are lines of slots, varied at any lap (`FacetRepository.slotted`): a progression's. */
+  readonly slotted?: boolean | undefined;
 }
 
 /** A meter's name as cells writes it in `meter("…")`, or null for one cells has no name for. */
@@ -143,6 +145,7 @@ export function lineRepositoryOf<N extends { readonly step: number }>(
     return ask ? asked : asked.filter((f) => readable(f.fragment));
   };
   return {
+    ...(kind.slotted ? { slotted: true } : {}),
     query(point, bench, layer, chosen = [], ask, pull) {
       return found(point, bench.meter, layer, chosen, ask, pull).map((f) => ({
         id: f.fragment.id,
@@ -249,8 +252,13 @@ export function lineRepositoryOf<N extends { readonly step: number }>(
           if (reads.has(`${text}\n${meterKey(meter)}`)) continue;
           const got = readText(text, meter);
           yield;
-          // (and its variations, where the composer could vary it there: a line of a bar)
-          if (varyOptions && got !== null && got.bars === 1 && !varied.has(`${name}\n${text}`)) {
+          // (and its variations, where the composer could vary it there: a line of a bar, or of slots at any lap)
+          if (
+            varyOptions &&
+            got !== null &&
+            (got.bars === 1 || kind.slotted) &&
+            !varied.has(`${name}\n${text}`)
+          ) {
             variationsOn(text, name);
             yield;
           }

@@ -103,7 +103,8 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // (0.431, 0.166, 0.551 and 0.006 before cells v0.31.0, whose Pop's parts and seed progressions the walk finds and the
     // recogniser knows, yggi/cells#947, #764)
     // (0.443, 0.175 and 0.553 walked before the found parts, #540, #643, #644, #646)
-    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.468, 0.173, 0.551, 0.008]);
+    // (0.468, 0.173 and 0.551 walked before the harmony ladder varied a progression, #761)
+    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.469, 0.172, 0.553, 0.008]);
     for (const runs of [held[0.3]!, walked[0.3]!]) {
       const all = against(runs, 'all');
       expect(all.mean).toBeGreaterThan(BAND.low);
