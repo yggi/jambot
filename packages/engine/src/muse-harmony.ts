@@ -12,9 +12,11 @@
  *   `CHORD_FEWEST` pitch classes or more sound on one step, as she rounds
  *   it; each half of the bar (step 0, and its half, `slotStepOn`) reads as
  *   the first chord struck in it, its lowest note settling the root
- *   (`chordOf`, the chord reader's), and its root as a degree of
- *   the bar's key. A half with no chord struck holds the one before; a bar
- *   whose first half has none, or a root off the key, isn't read.
+ *   (`chordOf`, the chord reader's), and as a slot of the bar's key: its
+ *   root's degree where every tone is in the key, else the stack it is, a
+ *   tone off the key written with its accidental (`slotOf`, #761). A half
+ *   with no chord struck holds the one before; a bar whose first half has
+ *   none, or a chord no slot writes, isn't read.
  * - **distilled** (`distilledProgression`): the section's eight bars, a
  *   bar not read holding the chord before it, where its first bar is read
  *   and `PROGRESSION_FEWEST` of the eight are.
@@ -23,13 +25,21 @@
  * session's clients send no chords yet: only her own players' are read.
  */
 
-import { type Meter, alteredDegree, stepsOf, wrap } from '@jambot/theory';
+import {
+  CHORD_QUALITIES,
+  type Meter,
+  alteredDegree,
+  heightOf,
+  stepsOf,
+  wrap,
+} from '@jambot/theory';
 import { chordOf } from './chord-reading.ts';
 import { slotStepOn } from './chords.ts';
 import type { SongClock } from './events.ts';
 import { SECTION_BARS } from './form.ts';
 import { type HarmonySlot, SLOT_BAR } from './harmony-query.ts';
 import { type Key, keyHelix } from './key.ts';
+import type { StackTone } from './themes.ts';
 import { type HeardNote, heardStep } from './muse.ts';
 
 /** The fewest pitch classes struck on one step to be a chord: a triad's. */
@@ -51,7 +61,7 @@ export interface ChordStep {
  * A bar's chords as slots of a key: on step 0 the chord struck in the
  * bar's first half, and on its half (8, as a theme counts it) the one
  * struck in its second where it is another; null where none is struck in
- * the first, a chord reads as no quality, or its root is off the key.
+ * the first, or a chord reads as no quality or as no slot (`slotOf`).
  */
 export function chordsOf(
   notes: readonly ChordStep[],
@@ -66,25 +76,53 @@ export function chordsOf(
   const struck = [...byStep].filter(
     ([, ns]) => new Set(ns.map((n) => wrap(n, 12))).size >= CHORD_FEWEST,
   );
-  const degreeIn = (from: number, to: number): number | null | undefined => {
+  const slotIn = (from: number, to: number): Omit<HarmonySlot, 'step'> | null | undefined => {
     // (the first chord struck in the half: a slot starts with its half, and a passing chord after it is the player's own)
     const here = struck.filter(([s]) => s >= from && s < to).sort(([a], [b]) => a - b)[0]?.[1];
     if (!here) return undefined;
-    const chord = chordOf(new Set(here.map((n) => wrap(n, 12))), wrap(Math.min(...here), 12));
-    if (!chord) return null;
-    const found = alteredDegree(keyHelix(key), 60 + chord.root);
-    return found && found.accidental === 0 ? wrap(found.degree, 7) : null;
+    const classes = new Set(here.map((n) => wrap(n, 12)));
+    const chord = chordOf(classes, wrap(Math.min(...here), 12));
+    return chord ? slotOf(chord.root, chord.quality, classes, key) : null;
   };
-  const first = degreeIn(0, half);
+  const first = slotIn(0, half);
   if (first === undefined || first === null) return null;
-  const second = degreeIn(half, steps);
+  const second = slotIn(half, steps);
   if (second === null) return null;
-  return second === undefined || second === first
-    ? [{ step: 0, degree: first }]
+  return second === undefined || JSON.stringify(second) === JSON.stringify(first)
+    ? [{ step: 0, ...first }]
     : [
-        { step: 0, degree: first },
-        { step: HALF, degree: second },
+        { step: 0, ...first },
+        { step: HALF, ...second },
       ];
+}
+
+/**
+ * A chord read as a slot of the key: its root's degree, where it and every
+ * tone are in the key, which the band colours; else the stack it is (#761),
+ * each tone of its quality a third above the last, on its degree with the
+ * accidental that sounds it, as a progression writes a secondary dominant
+ * (`secondaryDominant`). Null where its quality is none of the stacks
+ * named, or a tone is more than a semitone off its degree.
+ */
+function slotOf(
+  root: number,
+  quality: string,
+  classes: ReadonlySet<number>,
+  key: Key,
+): Omit<HarmonySlot, 'step'> | null {
+  const scale = keyHelix(key);
+  const found = alteredDegree(scale, 60 + root);
+  if (!found) return null;
+  const degree = wrap(found.degree, 7);
+  const inKey = [...classes].every((pc) => alteredDegree(scale, 60 + pc)?.accidental === 0);
+  if (found.accidental === 0 && inKey) return { degree };
+  const heights = CHORD_QUALITIES[quality]?.stack;
+  if (!heights) return null;
+  const stack: StackTone[] = heights.map((above, k) => {
+    const d = degree + 2 * k;
+    return { degree: d, alter: wrap(root + above - heightOf(scale, d) + 6, 12) - 6 };
+  });
+  return stack.every((t) => Math.abs(t.alter) <= 1) ? { degree, stack } : null;
 }
 
 /**
@@ -99,14 +137,11 @@ export function distilledProgression(
   if (bars.length !== SECTION_BARS || !bars[0]) return null;
   if (bars.filter((b) => b !== null).length < PROGRESSION_FEWEST) return null;
   const slots: HarmonySlot[] = [];
-  let last = bars[0][0]!.degree;
+  let last = bars[0][0]!;
   bars.forEach((bar, b) => {
-    if (!bar) {
-      slots.push({ step: b * SLOT_BAR, degree: last });
-      return;
-    }
-    for (const s of bar) slots.push({ step: b * SLOT_BAR + s.step, degree: s.degree });
-    last = bar.at(-1)!.degree;
+    for (const s of bar ?? [{ ...last, step: 0 }])
+      slots.push({ ...s, step: b * SLOT_BAR + s.step });
+    if (bar) last = bar.at(-1)!;
   });
   return slots;
 }

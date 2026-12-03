@@ -57,12 +57,37 @@ describe('the Muse’s ear for chords (#425)', () => {
     expect(chordsOf([...at(0, am), ...at(8, am)], FOUR, A_MINOR)).toEqual([{ step: 0, degree: 0 }]);
   });
 
-  it('reads nothing of a bar with no chord in its first half, a root off the key, or fewer than three pitch classes on a step', () => {
+  it('reads nothing of a bar with no chord in its first half or fewer than three pitch classes on a step', () => {
     expect(chordsOf(at(8, [57, 60, 64]), FOUR, A_MINOR)).toBeNull();
-    // (B♭ major: its root is no degree of A minor)
-    expect(chordsOf(at(0, [58, 62, 65]), FOUR, A_MINOR)).toBeNull();
     expect(chordsOf([...at(0, [57, 60]), ...at(2, [64])], FOUR, A_MINOR)).toBeNull();
     expect(chordsOf([], FOUR, A_MINOR)).toBeNull();
+  });
+
+  it('reads a chord with a tone off the key as the stack it is, each tone its degree and an accidental, as a progression writes one (#761)', () => {
+    const tone = (degree: number, alter = 0) => ({ degree, alter });
+    // (V7/ii in C, A C♯ E G: the secondary dominant, as cells' `dominant` and the tables write it)
+    expect(chordsOf(at(0, [57, 61, 64, 67]), FOUR, C_MAJOR)).toEqual([
+      { step: 0, degree: 5, stack: [tone(5), tone(7, 1), tone(9), tone(11)] },
+    ]);
+    // (A major in C, its triad: a major chord on vi's degree)
+    expect(chordsOf(at(0, [57, 61, 64]), FOUR, C_MAJOR)).toEqual([
+      { step: 0, degree: 5, stack: [tone(5), tone(7, 1), tone(9)] },
+    ]);
+    // (B♭ major in A minor, the Neapolitan: its root off the key, ♭II, where it was read as nothing before #761)
+    expect(chordsOf(at(0, [58, 62, 65]), FOUR, A_MINOR)).toEqual([
+      { step: 0, degree: 1, stack: [tone(1, -1), tone(3), tone(5)] },
+    ]);
+    // (E major in A minor, the raised dominant, on the bar's half after A minor)
+    expect(chordsOf([...at(0, [57, 60, 64]), ...at(8, [52, 56, 59])], FOUR, A_MINOR)).toEqual([
+      { step: 0, degree: 0 },
+      { step: 8, degree: 4, stack: [tone(4), tone(6, 1), tone(8)] },
+    ]);
+    // (a chord on the key is its degree, which the band colours, its seventh or not: Dm7 in C)
+    expect(chordsOf(at(0, [50, 53, 57, 60]), FOUR, C_MAJOR)).toEqual([{ step: 0, degree: 1 }]);
+    // (and so is a chord of another quality, all its tones in the key: C6 in C)
+    expect(chordsOf(at(0, [48, 52, 55, 57]), FOUR, C_MAJOR)).toEqual([{ step: 0, degree: 0 }]);
+    // (a tone two semitones off its degree is no stack a progression writes: E♭6's sixth, C, stacked on the ninth's degree, D)
+    expect(chordsOf(at(0, [51, 55, 58, 60]), FOUR, C_MAJOR)).toBeNull();
   });
 
   it('distils eight bars, a bar not read holding the chord before, from its first bar read and half of them', () => {
@@ -79,6 +104,19 @@ describe('the Muse’s ear for chords (#425)', () => {
     expect(distilledProgression([bar(0), null, bar(3), null, bar(4), null, null, null])).toBeNull();
     expect(distilledProgression([null, ...full.slice(1)])).toBeNull();
     expect(distilledProgression(full.slice(1))).toBeNull();
+    // (a stack heard is kept, and held through a bar not read)
+    const stack = [
+      { degree: 5, alter: 0 },
+      { degree: 7, alter: 1 },
+      { degree: 9, alter: 0 },
+    ];
+    const withStack = [bar(0), [{ step: 0, degree: 5, stack }], null, bar(1), ...full.slice(4)];
+    expect(distilledProgression(withStack)!.slice(0, 4)).toEqual([
+      { step: 0, degree: 0 },
+      { step: 16, degree: 5, stack },
+      { step: 32, degree: 5, stack },
+      { step: 48, degree: 1 },
+    ]);
   });
 
   it('hears each source’s chords in a bar, leaving out a source heard as a bass there, and gathers a section’s bars by source', () => {

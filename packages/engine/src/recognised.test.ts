@@ -167,6 +167,29 @@ describe('a bar recognised (recognisedBar)', () => {
     expect(variations).toBeGreaterThan(100);
   });
 
+  it('recognises every variation the harmony ladder may make of a seed progression, by its operator, or as a seed it plays (#761)', () => {
+    const options = recogniseOptionsOf('harmony', FOUR)!;
+    const seeds = libraryOf('harmony');
+    let variations = 0;
+    for (const fragment of seeds)
+      for (const { variation } of readVariations(fragment.text, options).variations) {
+        variations++;
+        const text = variation.apply(fragment.text);
+        const found = recogniser.recognise(text, seeds, options);
+        // (a variation that plays another seed, as a vamp's two chords swapped, is heard as that seed, with no operator)
+        expect(
+          found.some(
+            (r) =>
+              (r.fragment.id === fragment.id && r.path[0]?.by === variation.by) ||
+              (r.path.length === 0 && r.distance === 0),
+          ),
+          `${fragment.id}: ${variation.by}`,
+        ).toBe(true);
+        expect(recognisedBar(recogniser, { harmony: text }, FOUR).harmony).toBe(true);
+      }
+    expect(variations).toBeGreaterThan(100);
+  });
+
   it('does not recognise a seed rhythm two operators away, nor a lead line before the layer files it', () => {
     const techno = libraryOf('rhythm').find((f) => f.id === 'techno_drums')!;
     const options = recogniseOptionsOf('rhythm', FOUR)!;
