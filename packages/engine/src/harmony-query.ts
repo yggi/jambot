@@ -6,7 +6,7 @@
  * A repository holds progressions, each cells text of a lap of stacks (eight bars, or its own, as 12, #761)
  * over the key (`over=&key`), a triad on a degree or a stack written as it
  * plays (#539): cells' five seeds are the vamps a theme plays
- * at low harmony (`themes.ts`'s `VAMPS`), and the Muse files the
+ * at low harmony, each placed at the presets whose mode has it, and the Muse files the
  * progressions players play (`muse-harmony.ts`). The band reads one into
  * its chord slots (`HarmonySlot`: where it starts, 16 steps a bar from the
  * section's start, a chord on step 0 or the bar's half, 8, as a theme's;
@@ -22,14 +22,12 @@
  * use together), and a build asks with nothing chosen. A vamp fits only
  * under `VAMP_HARM`, where `buildTheme` lays vamps; a progression fits at
  * any harmony. Of the fits within the miss distance, those about as near as
- * the nearest (`onOffer`, every member's rule, #540) are on offer, and the composer draws one as
- * `buildTheme` draws a vamp: in the order the mode's vamps are drawn
- * (`VAMPS`), those it doesn't name after, by the theme's first draw, and a
- * theme other than A moves to the next on offer where it drew A's, and
- * misses where A's is all there is. So where
- * the vamps on offer are the mode's, the composer plays the vamp main's
- * `buildTheme` would. None on a miss, where the mode's tables are the
- * generator (`buildTheme`).
+ * the nearest (`onOffer`, every member's rule, #540) are on offer, and the composer draws one
+ * in the order cells' ask gives them, by the theme's first draw (#761: no
+ * order of Jambot's own beside cells'), and a theme other than A moves to
+ * the next on offer where it drew A's, and misses where A's is all there
+ * is. None on a miss, where the mode's tables are the generator
+ * (`buildTheme`, its vamps `VAMPS`).
  *
  * This module is pure and knows no cells: the repository is given, built
  * from cells' compiler by `progressions.ts`.
@@ -198,14 +196,7 @@ export function composedHarmony(
   );
   const fits = onOffer(found);
   if (!fits.length) return undefined;
-  const placeOf = (id: string) => {
-    const vamp = vampOf(read(id)!);
-    const place = vamp ? vampIndex(at.mode, vamp) : -1;
-    return place === -1 ? Infinity : place;
-  };
-  const offer = fits
-    .map((f, rank) => ({ id: f.id, place: placeOf(f.id), rank }))
-    .sort((x, y) => x.place - y.place || x.rank - y.rank);
+  const offer = fits.map((f) => ({ id: f.id }));
   // (a contrast with nothing on offer but A's own is a miss: the tables write it)
   if (at.kind !== 'A' && offer.length === 1 && offer[0]!.id === a) return undefined;
   // (a progression a player gave the band is taken first, as every member's fragment is, `drawnOnOffer`: the draw is

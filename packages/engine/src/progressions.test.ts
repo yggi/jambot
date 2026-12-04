@@ -305,7 +305,7 @@ describe('a seed vamp plays the chords main’s vamp does (#425)', () => {
 describe('the composer’s ask (#425)', () => {
   const bench = { meter: METERS['4/4'], meterFragment: 'bar' };
 
-  it('offers a preset the vamps of its mode in main’s order, and none where main walks the tables', () => {
+  it('offers a preset the vamps of its mode in the order cells’ ask gives them, and none where main walks the tables (#761)', () => {
     const offered = (name: string) => {
       const preset = PRESETS.find((p) => p.name === name)!;
       return range(8).map((k) =>
@@ -320,20 +320,22 @@ describe('the composer’s ask (#425)', () => {
         }),
       );
     };
+    // (in `VAMPS`' order before #761, which kept main's themes: Techno's tonic, seventh, fourth and sixth, Funk's fourth,
+    // tonic and seventh, Ambient's fourth, fifth and sixth)
     expect([...new Set(offered('Techno'))]).toEqual([
       'tonic_vamp',
-      'vamp_to_the_seventh',
       'vamp_to_the_fourth',
+      'vamp_to_the_seventh',
       'vamp_to_the_sixth',
     ]);
     expect([...new Set(offered('Funk'))]).toEqual([
-      'vamp_to_the_fourth',
       'tonic_vamp',
+      'vamp_to_the_fourth',
       'vamp_to_the_seventh',
     ]);
     expect([...new Set(offered('Ambient'))]).toEqual([
-      'vamp_to_the_fourth',
       'vamp_to_the_fifth',
+      'vamp_to_the_fourth',
       'vamp_to_the_sixth',
     ]);
     // (above VAMP_HARM no vamp fits: each takes the progression cells placed at its point, Spooky's dark cadence,

@@ -32,7 +32,7 @@ import { draw } from './random.ts';
 import { RHYTHM_REPOSITORY } from './rhythms.ts';
 import { PRESETS, type Preset, type Style, holding, writtenStyle } from './style.ts';
 import { holdingSwing } from './swing.ts';
-import { buildTheme } from './themes.ts';
+import { VAMPS, buildTheme, vampBars } from './themes.ts';
 import {
   LOOKAHEAD,
   type TransportCarried,
@@ -124,7 +124,7 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
     );
   };
 
-  it("plays main's themes, degree for degree in every slot, over the presets × 2 seeds × 64 bars, where cells placed no harmony; elsewhere one on offer, what it placed among them, Spooky's dark cadence as it is", () => {
+  it("plays a vamp of its mode where cells placed no harmony but its vamps, drawn in the order cells' ask gives them, main's where that draws the same, over the presets × 2 seeds × 64 bars; elsewhere one on offer, what it placed among them, Spooky's dark cadence as it is", () => {
     // (Spooky's dark cadence, i VI iv V, read twice, where a song draws it: its haunted progression, nearer before v0.25.0
     // read the cadence's four bars, lies past it, on offer beside it, #540)
     const spooky = runs
@@ -162,13 +162,30 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
       'Ambient',
       'Funk',
     ]);
-    for (const { main, loop } of runs.filter((r) => !(r.preset.name in PLACED)))
+    // (main's themes slot for slot before #761 drew a mode's vamps in the order cells' ask gives them, where `VAMPS`'
+    // order was kept: the sections that differ, counted by preset over its 2 seeds' 8 sections each)
+    const moved: Record<string, number> = {};
+    for (const { preset, main, loop } of runs.filter((r) => !(r.preset.name in PLACED)))
       for (let bar = 0; bar < 64; bar++) {
         const m = main[bar]!.bar;
         const l = loop[bar]!.bar;
-        expect(l.plan.theme.bars).toEqual(m.plan.theme.bars);
-        expect(l.chords).toEqual(m.chords);
+        const { mode, harm } = l.plan.theme;
+        expect(
+          VAMPS[mode].some(
+            (chords) =>
+              JSON.stringify(vampBars(chords, harm)) === JSON.stringify(l.plan.theme.bars),
+          ),
+          `${preset.name} bar ${bar}`,
+        ).toBe(true);
+        if (
+          bar % SECTION_BARS === 0 &&
+          JSON.stringify(l.plan.theme.bars) !== JSON.stringify(m.plan.theme.bars)
+        )
+          moved[preset.name] = (moved[preset.name] ?? 0) + 1;
+        if (JSON.stringify(l.plan.theme.bars) === JSON.stringify(m.plan.theme.bars))
+          expect(l.chords).toEqual(m.chords);
       }
+    expect(moved).toEqual({ Techno: 2, Ambient: 7, Funk: 8 });
   });
 
   it('plays a seed vamp where main plays a vamp, a placed harmony where cells placed one, and the tables where it walks them', () => {
@@ -684,7 +701,8 @@ describe('the progression each section plays, kept by id, a build’s as a retur
       ),
     ).toEqual([
       'Techno, seed 1, §2: tonic_vamp',
-      'Techno, seed 2, §2: vamp_to_the_fourth',
+      // (the fourth before #761 drew a mode's vamps in the order cells' ask gives them)
+      'Techno, seed 2, §2: vamp_to_the_seventh',
       'Acid, seed 1, §2: null',
       'Acid, seed 2, §2: null',
       'Happy hardcore, seed 1, §2: null',

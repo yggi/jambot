@@ -103,8 +103,9 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // (0.431, 0.166, 0.551 and 0.006 before cells v0.31.0, whose Pop's parts and seed progressions the walk finds and the
     // recogniser knows, yggi/cells#947, #764)
     // (0.443, 0.175 and 0.553 walked before the found parts, #540, #643, #644, #646)
-    // (0.468, 0.173 and 0.551 walked before the harmony ladder varied a progression, #761; 0.469 and 0.553 before the tables' secondary dominant a written stack, #761, which the sensor hears as a progression)
-    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.467, 0.172, 0.551, 0.008]);
+    // (0.468, 0.173 and 0.551 walked before the harmony ladder varied a progression, #761; 0.469 and 0.553 before the tables' secondary dominant a written stack, #761, which the sensor hears as a progression;
+    // 0.467 and 0.551 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
+    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.47, 0.172, 0.566, 0.008]);
     for (const runs of [held[0.3]!, walked[0.3]!]) {
       const all = against(runs, 'all');
       expect(all.mean).toBeGreaterThan(BAND.low);
@@ -153,15 +154,16 @@ describe('the share over entropy and tolerance (E44, #237)', () => {
   // (0.309, 0.346, 0.448 and 0.6 before cells v0.25.0, 63 % inside at 4 notes; 0.398, 0.439, 0.528 and 0.652, 48 %
   // inside, before #655's song forms; 0.421, 0.453, 0.544 and 0.693, 44 % inside, before cells v0.29.0; 0.702 and 0.153
   // at 4 notes before cells v0.30.0, whose jazz solos play hotter and without the pad)
-  it('rises with the tolerance, past the band’s middle at 4 notes, 39 % of sections inside it, over all members (held at 0.3)', () => {
+  it('rises with the tolerance, past the band’s middle at 4 notes, 44 % of sections inside it, over all members (held at 0.3)', () => {
     const means = [held[0.3]!, ...TOLERANCES.map((t) => tolerant[t]!)].map((r) =>
       Number(against(r, 'all').mean.toFixed(3)),
     );
     // (0.495, 0.567 and 0.704, and at 4 notes 0.155, 42 % inside and 0.047 pinned, before the found parts, #540, #643, #644, #646)
     // (0.449, 0.487, 0.563 and 0.707, and at 4 notes 0.147, 46 % inside, before the tables' secondary dominant a written stack, #761, which the sensor hears as a progression)
     // (0.698, and at 4 notes 0.15, 48 % inside and 0.063 pinned, before the sensor heard a progression's variation by its operator, #761)
-    expect(means).toEqual([0.44, 0.479, 0.554, 0.73]);
-    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.73, 0.161, 0.391, 0.102]);
+    // (0.73, and at 4 notes 0.161, 39 % inside and 0.102 pinned, before a mode's vamps found were drawn in the order cells' ask gives them, #761)
+    expect(means).toEqual([0.44, 0.479, 0.554, 0.717]);
+    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.717, 0.163, 0.438, 0.094]);
   });
 });
 

@@ -71,8 +71,9 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // 3,793 and 6,688 before a worn song rested, step 3, a new song made in its place; 3,569 and 6,742 before cells v0.30.0, whose jazz song form plays its solos hotter and without the pad, Salsa's `son_montuno` and Ambient straight;
     // 3,587 and 6,782 before cells v0.31.0, whose four seed progressions, Pop's two among them, lie along the walk, yggi/cells#947, #764)
     // (3,490 and 7,045 before the found parts, #540, #643, #644, #646; 3,153 and 7,919 before the harmony ladder varied a progression, #761, whose
-    // variations a run's most used theme no longer plays; 2,714 before #761 read the twelve-bar blues, a lap of 12)
-    expect([sections, mostUsed, fromRepository]).toEqual([8533, 2715, 8043]);
+    // variations a run's most used theme no longer plays; 2,714 before #761 read the twelve-bar blues, a lap of 12; 2,715
+    // before a mode's vamps found were drawn in the order cells' ask gives them, #761)
+    expect([sections, mostUsed, fromRepository]).toEqual([8533, 2709, 8043]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -83,8 +84,8 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // the station's rotation, #547 rung 5, whose songs keep their themes; −1.65 and 1.14 before a worn song rested, step 3;
     // −1.20 and 0.91 before cells v0.30.0; −1.03 and 0.91 before cells v0.31.0)
     // (−1.06 and 0.98 before the found parts, #540, #643, #644, #646; 0.63 and 0.96 before the harmony ladder varied a progression, #761;
-    // −2.98 and 1.43 before #761 read the twelve-bar blues)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-2.95', '1.43']);
+    // −2.98 and 1.43 before #761 read the twelve-bar blues; −2.95 and 1.43 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-2.31', '1.38']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 });
@@ -132,7 +133,7 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     expect(share).toBeLessThan(0.6);
   });
 
-  it('moves the share among a run’s 3 most used themes −6.3 points (2.5 error) with the player’s progressions filed: cells’ harmonies placed above VAMP_HARM outrank them, the player’s taken first where on offer', () => {
+  it('moves the share among a run’s 3 most used themes −6.1 points (2.4 error) with the player’s progressions filed: cells’ harmonies placed above VAMP_HARM outrank them, the player’s taken first where on offer', () => {
     // (until cells v0.25.0 the player's progressions, filed, were the only fits above VAMP_HARM but where the walk came
     // near Spooky's haunted progression, yggi/cells#409, and each section that played one was a use: the share rose
     // 12.93 points (2.66), 13.42 (2.69) before v0.24.0, what was heard returning, the loop doing its job, as the owner
@@ -144,8 +145,9 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // −4.27 and 1.48 before cells v0.30.0; −3.81 and 1.51 before cells v0.31.0, two of whose seeds, I V vi IV and I IV
     // V I, Pop's, the player plays, filed as none since and heard as the seeds)
     const { added, error } = lockIn(asThemes(PLAYED_UNLEARNED), asThemes(PLAYED));
-    // (−4.97 and 1.26 before the found parts, #540, #643, #644, #646; −2.36 and 2.37 before the harmony ladder varied a progression, #761)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-6.31', '2.51']);
+    // (−4.97 and 1.26 before the found parts, #540, #643, #644, #646; −2.36 and 2.37 before the harmony ladder varied a progression, #761;
+    // −6.31 and 2.51 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-6.05', '2.37']);
   });
 
   it('files the player’s progressions under the player’s name, each reading back as filed', () => {
