@@ -1202,7 +1202,7 @@ describe('the instruments the band plays a score on, found at its style (#497, #
 describe('a voice’s own sound, read off the text for the built-in synth (#497)', () => {
   // (a stab with a clarinet's vibrato, and a bass whose cutoff moves: Funk's first section plays the two)
   const STAB =
-    '&keysV s=square loop=C3 lpf=2400 lpq=3 env=&(map=adsr .02 .2 .7 .15) pitch=&(map=lin loop=5.5 0 .12 0 -.12 0)';
+    '&keysV s=square loop=C3 lpf=2400 lpq=3 env=&(map=adsr .02 .2 .7 .15) pitch=&(ramp loop=5.5 0 .12 0 -.12 0)';
   const BASS = '&bassV s=saw loop=C2 lpf=300..1200 * &bassMove';
 
   // (the instruments found at presets' points, yggi/cells#366 and, since cells v0.23.0, #572, by the waveform each
