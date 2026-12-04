@@ -24,7 +24,7 @@
 import { METERS, type Meter, type MeterName } from '@jambot/theory';
 import { flatten } from '@yggi/cells/inspect';
 import { codeShifts } from '@yggi/cells';
-import { type Operator, tapWhole } from '@yggi/cells/edit';
+import { HARMONY_OPERATORS, type Operator, tapWhole } from '@yggi/cells/edit';
 import type { Fragment } from '@yggi/cells/repository';
 import { HARMONY_FRAGMENTS } from './library.ts';
 import { SECTION_BARS } from './form.ts';
@@ -44,21 +44,13 @@ export const harmonyBench = (name: MeterName): string =>
   [`&bar meter("${name}") step=120bpm`, '&key scale(ionian, C)'].join('\n');
 
 /**
- * Cells' operators on a progression, in its order (`HARMONY_OPERATORS`, then `shift` by name, cells v0.30.0): rotate
- * and reverse each phrase, a chord moved a third, a secondary dominant on a slot's half, two chords swapped, one
- * substituted, one moved by degrees. Named here as cells names them, since its list is on no entry point. `split` is
+ * Cells' operators on a progression, in its order: cells' own list (`HARMONY_OPERATORS`, yggi/cells#1016: rotate and
+ * reverse each phrase, a chord moved a third, a secondary dominant on a slot's half, two chords swapped, one
+ * substituted), then `shift`, one moved by degrees, which cells' list leaves to a frontend to name beside it. `split` is
  * `dominant` at this scale (yggi/cells#924): each of its variations plays one `dominant` gives before it, so cells gives
  * none.
  */
-export const PROGRESSION_OPERATORS: readonly Operator[] = [
-  'rotate',
-  'reverse',
-  'third',
-  'dominant',
-  'swap',
-  'substitute',
-  'shift',
-];
+export const PROGRESSION_OPERATORS: readonly Operator[] = [...HARMONY_OPERATORS, 'shift'];
 
 /** The half of a bar a slot starts on: step 8 of `SLOT_BAR`. */
 const HALF = SLOT_BAR / 2;
