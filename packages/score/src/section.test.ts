@@ -25,6 +25,8 @@ import {
   type WrittenNote,
   band,
   composedLevel,
+  countHits,
+  DEFAULT_COUNT,
   leanMap,
   leansOf,
   stepSeconds,
@@ -1331,5 +1333,46 @@ describe('a voice’s own sound, read off the text for the built-in synth (#497)
         ),
       ),
     ).toEqual([undefined, undefined, { wave: 'triangle' }]);
+  });
+});
+
+describe('the click, a member of the band outside the feel (#765, yggi/cells decision 110)', () => {
+  /** A section's text with the click line a score passes: the count, played every bar. */
+  const clicked = (text: string, count: string) =>
+    text.replace(
+      /\n\* from band\(/,
+      `\n&clickline=count from ${count} &bar\n* from band(clickline=&clickline, `,
+    );
+
+  it.each(Object.keys(METERS) as MeterName[])(
+    'reads the click back in %s apart from the parts: the count’s every beat, every bar, its downbeat the strongest, and nothing without a line',
+    (meter) => {
+      const bars = section('Synth-pop', meter, 1, 2);
+      const text = sectionTextOf(sectionAsCells(bars));
+      const plain = playSection(text, bars);
+      expect(plain.bars.flatMap((b) => b.members)).toEqual([]);
+      const hits = countHits(DEFAULT_COUNT, METERS[meter])!;
+      expect(hits.length).toBeGreaterThan(0);
+      const played = playSection(clicked(text, DEFAULT_COUNT), bars);
+      expect(played.diagnostics).toEqual([]);
+      for (const [i, bar] of played.bars.entries()) {
+        // (the parts play as they did: the click is no part)
+        expect(bar.notes, `bar ${i}`).toEqual(plain.bars[i]!.notes);
+        expect(
+          bar.members.map((m) => [m.member, Math.round(m.step), m.note]),
+          `bar ${i}`,
+        ).toEqual(hits.map((h) => ['click', h.step, h.note]));
+        const [downbeat, ...rest] = bar.members.map((m) => m.velocity);
+        for (const v of rest) expect(downbeat, `bar ${i}`).toBeGreaterThan(v);
+      }
+    },
+  );
+
+  it('keeps the reading’s own lines off the click’s channel, so a chord is never read from a click', () => {
+    const bars = section('Synth-pop');
+    const text = sectionTextOf(sectionAsCells(bars));
+    expect(playSection(clicked(text, DEFAULT_COUNT), bars).chords).toEqual(
+      playSection(text, bars).chords,
+    );
   });
 });
