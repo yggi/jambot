@@ -11,7 +11,10 @@
   play, with no faders. There is nothing to select here: choosing a track to
   play is the play card's. The lead's bars that played a motif are outlined
   in its player's colour and, under the roll, say whose: "from", never "plays
-  exactly", since the lead realises the cell its own way.
+  exactly", since the lead realises the cell its own way. The click, a member
+  of the band outside the feel (#765), has a chip of its own after the
+  performers, off until turned on: its faders are its mute (off) and volume,
+  the Metrum's Click button and volume by another name, with no solo.
 -->
 <script lang="ts">
   import type { Credit } from '../attribution.ts';
@@ -32,13 +35,24 @@
     ontoggle: (which: keyof Pick<Mix, 'muted' | 'soloed'>, performer: Performer) => void;
     /** Set a band performer's volume on this device, 0 to 1. */
     onlevel: (performer: Performer, level: number) => void;
+    /** The click member (#765): whether it is on, and its volume, 0 to 1. */
+    click?: { readonly on: boolean; readonly level: number };
+    /** Turn the click on or off. */
+    onclicktoggle?: () => void;
+    /** Set the click's volume, 0 to 1. */
+    onclicklevel?: (level: number) => void;
   }
 
-  let { tracks, ontoggle, onlevel }: Props = $props();
+  let { tracks, ontoggle, onlevel, click, onclicktoggle, onclicklevel }: Props = $props();
+  /** Whether the click's faders are shown. */
+  let clickOpen = $state(false);
 
   const frame = $derived(tracks.frame);
   /** The performer whose faders are shown, or none. */
   let open = $state<Performer | null>(null);
+  $effect(() => {
+    if (open !== null) clickOpen = false;
+  });
   const opened = $derived(tracks.performers.find((p) => p.performer === open) ?? null);
   const bars = $derived(Array.from({ length: PATTERN_BARS }, (_, i) => tracks.first + i + 1));
   const shown = $derived(`bars ${bars[0]} to ${bars.at(-1)}`);
@@ -103,6 +117,22 @@
           <Speaker level={p.sounds ? p.level : 0} muted={p.muted} soloed={p.soloed} />
         </button>
       {/each}
+      {#if click}
+        <button
+          type="button"
+          class="chip"
+          class:quiet={!click.on}
+          aria-label="Show Click faders"
+          aria-expanded={clickOpen}
+          onclick={() => {
+            clickOpen = !clickOpen;
+            if (clickOpen) open = null;
+          }}
+        >
+          <span class="name">Click</span>
+          <Speaker level={click.on ? click.level : 0} muted={!click.on} />
+        </button>
+      {/if}
       {#each players as lane (`${lane.part} ${lane.source}`)}
         <span class="chip player" style:color="var(--source-{lane.colour})">
           {@render shape(SHAPES[performerOf(lane.part)], `var(--source-${lane.colour})`)}
@@ -121,6 +151,17 @@
         onlevel={(level) => onlevel(opened.performer, level)}
         onmute={() => ontoggle('muted', opened.performer)}
         onsolo={() => ontoggle('soloed', opened.performer)}
+        children={nothing}
+      />
+    {:else if clickOpen && click}
+      <TrackPill
+        label="Click"
+        fader
+        level={click.on ? click.level : 0}
+        muted={!click.on}
+        onview={() => (clickOpen = false)}
+        onlevel={(level) => onclicklevel?.(level)}
+        onmute={() => onclicktoggle?.()}
         children={nothing}
       />
     {/if}

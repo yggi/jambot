@@ -130,6 +130,34 @@ describe('bandOutput', () => {
       ]);
     });
 
+    it('sends the click member to no output whose click row isn’t crossed, and to one that is on its channel, never the synth (#765)', () => {
+      const { clock, output, sent } = layered();
+      output.member?.('click', 37, 100, 0.1, 0.05);
+      clock.currentTime = 0.25;
+      output.tick?.([step(0.25, 0.5)]);
+      expect(sent).toEqual([]);
+      const base = fakeBase();
+      const crossed = fakePort();
+      const at = base.output as { currentTime: number };
+      const clicking = bandOutput(
+        {
+          internal: () => true,
+          outputs: () => [route({ port: crossed.port, channels: { click: 16 } })],
+        },
+        base.output,
+        clockOffset(base.output, () => at.currentTime * 1000),
+      );
+      void clicking.currentTime;
+      clicking.member?.('click', 37, 100, 0.1, 0.05);
+      at.currentTime = 0.25;
+      clicking.tick?.([step(0.25, 0.5)]);
+      expect(crossed.sent.map((m) => [m.data, Math.round(m.timestamp)])).toEqual([
+        [[NOTE_ON | 15, 37, 100], 100],
+        [[0x80 | 15, 37, 0], 150],
+      ]);
+      expect(base.plays).toEqual([]);
+    });
+
     it('sends a drum hit on each channel through the device’s drum notes', () => {
       const { output, sent } = layered();
       output.play('drums', DRUM_NOTES.kick, 100, 0.1, 0.05, timbre);

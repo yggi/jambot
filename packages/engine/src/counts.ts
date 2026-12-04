@@ -78,6 +78,16 @@ export function countHits(id: string, meter: Meter): readonly CountHit[] | null 
   return reads.get(key)!;
 }
 
+/**
+ * The sound a count clicks on, as its fragment takes it from the General MIDI kit (`&hat=ph from gm_kit`): every count
+ * is cells' `click` on a player's sound, and `click`'s own default is the low wood block. Null for a count that names
+ * none. A piece that clicks a count beside lines of its own passes the sound under a name of its own
+ * (`click(tick=…)`), since a count's default takes a line of the piece's name (`&hat`) where the piece has one.
+ */
+export function countSound(id: string): string | null {
+  return /^&\w+=(\w+) from gm_kit$/m.exec(texts.get(id) ?? '')?.[1] ?? null;
+}
+
 const repository = createRepository(COUNT_FRAGMENTS);
 
 /** The count a song opening at a point counts in on, in its opening meter: the nearest that reads there, else `DEFAULT_COUNT`. */

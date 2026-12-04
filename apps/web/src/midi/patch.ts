@@ -39,7 +39,7 @@ import {
   withProfile,
 } from '@yggi/webmidi/core';
 import type { MatrixRow } from '@yggi/webmidi/ui';
-import type { DrumNotes, PartChannels } from './channels.ts';
+import { type BandRow, type DrumNotes, MEMBERS, type PartChannels } from './channels.ts';
 import { partOf } from './routing.ts';
 
 /** A part a person plays along on: any of the band's, as the player takes them (#564). */
@@ -92,6 +92,16 @@ export const BAND_ROWS: readonly MatrixRow[] = [
     kind: 'member',
     note: DRUM_NOTES[sound],
   })),
+  // (the click, a member outside the feel (#765): to MIDI by its crossings, on no output until crossed; the synth
+  // sounds it through the metronome, so no crossing of the built-in of its own, and nothing plays along on it)
+  {
+    id: 'click',
+    label: 'Click',
+    sub: 'off unless on',
+    kind: 'voice',
+    playable: false,
+    builtIn: false,
+  },
   // (the keys sound on the synth through the part they play: no crossing of the built-in of their own)
   {
     id: KEYS,
@@ -170,8 +180,8 @@ export function bandRoutes(
   const routes = bandRoutesOf(setup);
   // (the built-in synth is no output the band sends MIDI to: `synthPlays` is its)
   return hardwareOutputs(setup).map((output) => {
-    const channels: Partial<Record<Part, number | readonly number[]>> = {};
-    for (const part of BAND_PARTS) {
+    const channels: Partial<Record<BandRow, number | readonly number[]>> = {};
+    for (const part of [...BAND_PARTS, ...MEMBERS]) {
       const crossing = own(routes, part);
       const crossed = crossing && own(crossing, output.key);
       if (crossed === undefined) continue;

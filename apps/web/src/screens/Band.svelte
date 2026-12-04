@@ -258,6 +258,13 @@
       {tracks}
       ontoggle={(which, performer) => (player.mix = toggled(player.mix, which, performer))}
       onlevel={(performer, level) => (player.mix = raised(player.mix, performer, level))}
+      click={{ on: metronome.on, level: metronome.volume }}
+      onclicktoggle={() => (metronome.on = !metronome.on)}
+      onclicklevel={(level) => {
+        // (a fader brought up is a track brought in, as a performer's)
+        metronome.volume = level;
+        if (level > 0) metronome.on = true;
+      }}
     />
   {:else if id === 'cells'}
     <Muse

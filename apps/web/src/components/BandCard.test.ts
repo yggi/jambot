@@ -203,6 +203,29 @@ describe('the band', () => {
     expect(container.querySelector('summary svg.glyph line.head')).not.toBeNull();
   });
 
+  it('has a chip for the click, off until turned on, whose faders turn it on and set its volume, with no solo (#765)', async () => {
+    const onclicktoggle = vi.fn();
+    const onclicklevel = vi.fn();
+    render(BandCard, {
+      tracks: tracks(),
+      ontoggle: vi.fn(),
+      onlevel: vi.fn(),
+      click: { on: false, level: 0.7 },
+      onclicktoggle,
+      onclicklevel,
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Show Click faders' }));
+    const mute = screen.getByRole('button', { name: 'Mute Click' });
+    expect(mute).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('button', { name: 'Solo Click' })).toBeNull();
+    await fireEvent.click(mute);
+    expect(onclicktoggle).toHaveBeenCalledOnce();
+    await fireEvent.input(screen.getByRole('slider', { name: 'Click volume' }), {
+      target: { value: '40' },
+    });
+    expect(onclicklevel).toHaveBeenCalledWith(0.4);
+  });
+
   it('mutes and solos a band performer on this device, and shows which are', async () => {
     const ontoggle = vi.fn();
     draw(tracks({ performers: [performer('bass', 'Bass', { muted: true })] }), ontoggle);

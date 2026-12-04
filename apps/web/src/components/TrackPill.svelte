@@ -28,6 +28,7 @@
     onview?: () => void;
     onlevel?: (level: number) => void;
     onmute?: () => void;
+    /** Solo the track; a track with none (the click) has no solo button. */
     onsolo?: () => void;
     /** The track itself. */
     children: Snippet;
@@ -74,13 +75,15 @@
           oninput={(e) => onlevel?.(+e.currentTarget.value / 100)}
         />
       </span>
-      <button
-        type="button"
-        class="side solo"
-        aria-label="Solo {label}"
-        aria-pressed={soloed}
-        onclick={onsolo}>S</button
-      >
+      {#if onsolo}
+        <button
+          type="button"
+          class="side solo"
+          aria-label="Solo {label}"
+          aria-pressed={soloed}
+          onclick={onsolo}>S</button
+        >
+      {/if}
     {:else}
       {@render children()}
     {/if}

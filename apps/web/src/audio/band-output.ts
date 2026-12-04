@@ -31,7 +31,7 @@ import {
   MidiOut,
   clockOffset,
 } from '@yggi/webmidi/core';
-import { channelsOfPart } from '../midi/channels.ts';
+import { type BandRow, MEMBERS, channelsOfPart } from '../midi/channels.ts';
 import { drumMapOf } from '../midi/drums.ts';
 import type { BandRoute } from '../midi/patch.ts';
 import { type Output, webAudioOutput } from './output.ts';
@@ -71,7 +71,7 @@ interface Out {
 }
 
 /** Whether a part is on the same channels in two routes. */
-const sameChannels = (a: BandRoute['channels'], b: BandRoute['channels'], part: Part) => {
+const sameChannels = (a: BandRoute['channels'], b: BandRoute['channels'], part: BandRow) => {
   const [x, y] = [channelsOfPart(a, part), channelsOfPart(b, part)];
   return x.length === y.length && x.every((c, i) => c === y[i]);
 };
@@ -117,7 +117,7 @@ export function bandOutput(
         out.toDeviceMs,
       );
       // (the channels it leaves are silenced first)
-      if (!PARTS.every((part) => sameChannels(out.channels, route.channels, part)))
+      if (![...PARTS, ...MEMBERS].every((part) => sameChannels(out.channels, route.channels, part)))
         out.notes.panic(at, out.toDeviceMs);
       out.channels = route.channels;
       if (out.clockOn && !route.clock) out.clock.stop(at, out.toDeviceMs);
@@ -160,8 +160,17 @@ export function bandOutput(
           );
       }
     },
-    // The click is this device's own: the built-in synth, whatever `internal` says, never MIDI.
+    // The click on the built-in synth, whatever `internal` says: the metronome's, this device's own.
     click: (weight, seconds, gain) => base.click?.(weight, seconds, gain),
+    // A member's note to MIDI, where its row crosses an output (#765); never the synth, which `click` sounds.
+    member(member, note, velocity, seconds, duration) {
+      for (const out of outs.values())
+        for (const channel of channelsOfPart(out.channels, member))
+          out.notes.play(
+            { at: seconds, duration, note, velocity, channel, drum: false },
+            out.toDeviceMs,
+          );
+    },
     silence() {
       base.silence();
       const now = base.currentTime;

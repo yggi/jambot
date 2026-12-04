@@ -18,10 +18,20 @@ export type Channels = Readonly<Record<Part, number>>;
  * bare number, so a part on one channel reads as it always did). A part not
  * routed there is absent, and sends nothing.
  */
-export type PartChannels = Readonly<Partial<Record<Part, number | readonly number[]>>>;
+export type PartChannels = Readonly<Partial<Record<BandRow, number | readonly number[]>>>;
 
-/** The channels a part is on, ascending: none for a part not routed. */
-export const channelsOfPart = (channels: PartChannels, part: Part): readonly number[] => {
+/**
+ * The band's members outside the feel (#765, yggi/cells decision 110): the click. Each is a row of the patch as a
+ * part is, routed to MIDI by its crossings, and on no output until a person crosses it.
+ */
+export const MEMBERS = ['click'] as const;
+export type Member = (typeof MEMBERS)[number];
+
+/** A row of the band's patch that sends notes: a part, or a member outside the feel. */
+export type BandRow = Part | Member;
+
+/** The channels a part or a member is on, ascending: none for one not routed. */
+export const channelsOfPart = (channels: PartChannels, part: BandRow): readonly number[] => {
   const routed = channels[part];
   return routed === undefined ? [] : typeof routed === 'number' ? [routed] : routed;
 };

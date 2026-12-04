@@ -38,11 +38,20 @@ import {
   type Key,
   type MeterSwing,
   type VoiceSound,
+  countAt,
+  countSound,
   leanMap,
   leansOf,
   stepSeconds,
 } from '@jambot/engine';
-import { type Meter, formatNumeral, joinChord, stepsOf } from '@jambot/theory';
+import {
+  METERS,
+  type Meter,
+  type MeterName,
+  formatNumeral,
+  joinChord,
+  stepsOf,
+} from '@jambot/theory';
 import {
   type CompileResult,
   type DrumRole as FeelRole,
@@ -268,6 +277,32 @@ export const compileSection = (
   text: string,
   resolve: Resolve = resolveBand(text, resolveSeed),
 ): Plan => planOf(`${text}\n${READING}`, undefined, { resolve });
+
+/**
+ * A section's score as this client plays it, with the click passed to its band (#765, yggi/cells decision 110): the
+ * count found at the score's style and meter (`countAt`), the count-in's own, as the band's `&clickline`, played every
+ * bar: cells' `click` on the count's sound (`countSound`), passed under the click's own name. Like the band it is passed to, it is the client's, added here and never sent (decision 063 §1), so a score
+ * travels as it was written; one that passes a click of its own keeps it. The click is a member of the band outside
+ * the feel (`MEMBER_CHANNEL`): no part's notes move with it, and whether it is heard is this device's mix.
+ */
+export function withClick(text: string, resolve: Resolve = resolveBand(text, resolveSeed)): string {
+  if (/\bclickline=/.test(text) || !/\n\* from band\(/.test(text)) return text;
+  // (the score's meter as `meterLine` writes it: named where it isn't 4/4, the template's default)
+  const bar = /^&bar\b.*$/m.exec(text)?.[0];
+  if (bar === undefined) return text;
+  const name = (/\bmeter\s*=\s*"([^"]+)"|\bmeter\("([^"]+)"\)/.exec(bar)?.slice(1).find(Boolean) ??
+    '4/4') as MeterName;
+  const meter: Meter | undefined = METERS[name];
+  if (!meter) return text;
+  const count = countAt(scoreStyle(text, resolve) ?? CENTRE, meter);
+  // (the count's sound under the click's own name: a count's default takes the piece's line of its name, `&hat`)
+  const sound = countSound(count);
+  const line =
+    sound === null
+      ? `&clickline=count from ${count} &bar`
+      : `&clickTick=${sound} from gm_kit\n&clickline=count from click(tick=&clickTick) &bar`;
+  return text.replace(/\n\* from band\(/, `\n${line}\n* from band(clickline=&clickline, `);
+}
 
 export type { Outline, OutlineNode, OutlinePart } from '@yggi/cells';
 

@@ -1988,7 +1988,7 @@ export class Player {
         : scheduled.steps.map((s) => ({ ...s, seconds: s.seconds - skew })),
     );
     for (const { step, seconds } of scheduled.steps) this.#heard.push(seconds - skew, step);
-    this.#metronome?.lay(output, scheduled.steps, skew, clock);
+    this.#metronome?.lay(output, scheduled.steps, skew, clock, this.shadow.clicks);
     this.#laid = [
       ...this.#laid.filter((s) => s.seconds + s.length > now - LAID_KEPT),
       ...scheduled.steps,

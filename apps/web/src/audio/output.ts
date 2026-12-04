@@ -47,6 +47,11 @@ export interface Output {
    * this device alone.
    */
   click?(weight: Weight, seconds: number, gain: number): void;
+  /**
+   * A note of a member of the band outside the feel (the click, #765), to MIDI alone: where the setup's row for it
+   * crosses an output, on that crossing's channel. The built-in synth sounds the click through `click`.
+   */
+  member?(member: 'click', note: number, velocity: number, seconds: number, duration: number): void;
   /** Fade out everything scheduled so far, and play on afresh. */
   silence(): void;
   /** Silence anything MIDI might still be holding, without stopping playback. */

@@ -56,6 +56,7 @@ import {
   mismatches,
   playSection,
   soundOf,
+  withClick,
 } from './section-play.ts';
 import {
   BAND_PARTS,
@@ -1374,5 +1375,37 @@ describe('the click, a member of the band outside the feel (#765, yggi/cells dec
     expect(playSection(clicked(text, DEFAULT_COUNT), bars).chords).toEqual(
       playSection(text, bars).chords,
     );
+  });
+});
+
+describe('the click a client passes its band (#765)', () => {
+  it.each(
+    (Object.keys(METERS) as MeterName[]).flatMap((meter) =>
+      ['Synth-pop', 'Swing jazz', 'Salsa', 'Ambient'].map((name) => [name, meter] as const),
+    ),
+  )(
+    'passes %s the count found at its style in %s, every bar, and leaves the parts as they were',
+    (name, meter) => {
+      const bars = section(name, meter, 1, 2);
+      const text = sectionTextOf(sectionAsCells(bars));
+      const clicked = withClick(text);
+      expect(clicked).toMatch(/^&clickline=count from click\(tick=&clickTick\) &bar$/m);
+      expect(clicked).toMatch(/^\* from band\(clickline=&clickline, /m);
+      const plain = playSection(text, bars);
+      const played = playSection(clicked, bars);
+      expect(played.diagnostics).toEqual([]);
+      for (const [i, bar] of played.bars.entries()) {
+        expect(bar.notes, `bar ${i}`).toEqual(plain.bars[i]!.notes);
+        expect(bar.members.length, `bar ${i}`).toBeGreaterThan(0);
+        expect(bar.members[0]!.step, `bar ${i}`).toBe(0);
+      }
+    },
+  );
+
+  it('keeps a click the score passes itself, and a text with no band as it is', () => {
+    const text = sectionTextOf(sectionAsCells(section('Synth-pop')));
+    const clicked = withClick(text);
+    expect(withClick(clicked)).toBe(clicked);
+    expect(withClick('&bar meter("4/4") step=120bpm')).toBe('&bar meter("4/4") step=120bpm');
   });
 });

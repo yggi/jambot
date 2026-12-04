@@ -5,9 +5,17 @@
  * song's own clock (the transport's, so a bar of 7/8 clicks its three
  * pulses), through the swing (`clicksOf`) and plays them on the player's
  * output. So it clicks while the band plays, on its beats, and
- * rests while it is stopped: there is one clock. It is client-only: the
- * click sounds on this device's synth and never goes to MIDI out or a
- * session, and a client clicks its host's steps on its own output.
+ * rests while it is stopped: there is one clock.
+ *
+ * Where cells states a bar, its pulses are the click member's notes (#765,
+ * yggi/cells decision 110): the count the band is passed, read back from the
+ * score (`Shadow.clicks`), so the click is what the score plays. Those go to
+ * the synth and, where the setup's click row crosses an output, to MIDI
+ * (`Output.member`). A bar cells doesn't state (a gap) is clicked from the
+ * grid as before, on the synth alone, and so are the eighths or sixteenths
+ * between the pulses, which no count plays. Whether it clicks, and how loud,
+ * is this device's: nothing of it goes to a session, and a client clicks its
+ * host's score on its own outputs.
  *
  * It clicks the pulses, and the eighths or the sixteenths between them if
  * asked (`subdivision`): a click on the 'and' of a bar of quarters reads as a
@@ -26,6 +34,7 @@ import {
 } from '@jambot/engine';
 import type { Weight } from '@jambot/theory';
 import type { Output } from './audio/output.ts';
+import type { ShadowClicks } from './shadow.ts';
 import { Heard } from './heard.ts';
 
 const STORAGE_KEY = 'jambot-metronome-v1';
@@ -36,6 +45,8 @@ interface StoredPrefs {
 }
 
 const DEFAULTS: StoredPrefs = { volume: 0.7, subdivision: 'pulses' };
+
+const NO_CLICKS: ShadowClicks = { stated: new Set(), notes: [] };
 
 function load(): StoredPrefs {
   try {
@@ -98,22 +109,45 @@ export class Metronome {
   /**
    * Click the steps just laid, on the song's clock they were laid on, at
    * `seconds - skew` on the output's clock, except any that clock has
-   * already passed. The player calls this every tick, so it does nothing
-   * while off.
+   * already passed: the click member's notes in a bar cells states
+   * (`fromScore`), the grid's pulses elsewhere, and the grid's eighths or
+   * sixteenths where asked. The player calls this every tick, so it does
+   * nothing while off.
    */
   lay(
     output: Output,
     steps: readonly ScheduledStep[],
     skew: number,
     clock: SongClock = SONG_CLOCK,
+    fromScore: ShadowClicks = NO_CLICKS,
   ) {
     if (!this.on || !output.click) return;
     const now = output.currentTime;
+    const laid = new Set(steps.map((s) => s.step));
+    const heard: { seconds: number; weight: Weight; pulse: number; pulses: number }[] = [];
     for (const click of clicksOf(steps, clock, this.#subdivision)) {
-      const seconds = click.seconds - skew;
+      if (fromScore.stated.has(click.step) && click.weight !== 'subdivision') continue;
+      heard.push({ ...click, seconds: click.seconds - skew });
+    }
+    for (const note of fromScore.notes) {
+      if (!laid.has(note.step)) continue;
+      const seconds = note.seconds - skew;
       if (seconds < now) continue;
-      output.click(click.weight, seconds, this.#volume);
-      this.#heard.push(seconds, {
+      const bar = clock.barAt(note.step);
+      heard.push({
+        seconds,
+        weight: note.downbeat ? 'downbeat' : 'pulse',
+        pulse: clock.beatInBar(note.step),
+        pulses: clock.beatAt(clock.barStart(bar + 1)) - clock.beatAt(clock.barStart(bar)),
+      });
+      const velocity = Math.max(1, Math.round(note.velocity * this.#volume));
+      output.member?.('click', note.note, velocity, seconds, note.duration);
+    }
+    heard.sort((a, b) => a.seconds - b.seconds);
+    for (const click of heard) {
+      if (click.seconds < now) continue;
+      output.click(click.weight, click.seconds, this.#volume);
+      this.#heard.push(click.seconds, {
         pulse: click.pulse,
         pulses: click.pulses,
         downbeat: click.weight === 'downbeat',
