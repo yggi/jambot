@@ -24,14 +24,14 @@
  * They are written on the bar's meter (#260): its steps (`stepsOf`), its
  * pulses, and the accent grades of its tree (`accentsOf`), which give the
  * straight kick its weights (the downbeat, the half, the pulses) as 4/4's
- * `[1, 0, 0, 0, f, 0, 0, 0, 0.9, …]` had them. The backbeat is the pulses
+ * `[1, 0, 0, 0, f, 0, 0, 0, 0.9, …]` had them; the rim's accent is cells'
+ * weight of each step (`metricWeights`). The backbeat is the pulses
  * `backbeatOf` names, the offbeats the eighths between pulses, and the tables
  * written on 4/4's 16 steps, the syncopated kick and the ghosts, are read in
  * another meter by the rule (`regroup.ts`). In 4/4 every bar is what it was.
  */
 
 import {
-  type AccentGrade,
   type Meter,
   STEPS_PER_EIGHTH,
   even,
@@ -42,6 +42,7 @@ import {
   gaps,
 } from '@jambot/theory';
 import { backbeatOf } from '@yggi/cells/library';
+import { metricWeights } from '@yggi/cells/inspect';
 import { gmDrumNote } from '@yggi/cells/midi';
 import type { BarEnv } from './bar.ts';
 import {
@@ -53,6 +54,7 @@ import {
   lateOf,
 } from './events.ts';
 import { fillHits } from './fills.ts';
+import { nameOf } from './line-repository.ts';
 import { SECTION_BARS, type SectionType } from './form.ts';
 import { type Stream, chance, draw, heldDraw } from './random.ts';
 import { type Regroup, readOnMeter } from './regroup.ts';
@@ -167,18 +169,6 @@ export function backbeatSteps(meter: Meter): number[] {
 }
 
 /**
- * How the meter contract's grades weigh a step, as cells' `metric_accent` weighs a 4/4 bar's (`metricWeights('4/4')`,
- * yggi/cells#799): the downbeat 1, the half bar 0.8, another pulse 0.6, another eighth 0.4, and a sixteenth 0.2.
- */
-const GRADE_WEIGHT: Readonly<Record<AccentGrade, number>> = {
-  downbeat: 1,
-  half: 0.8,
-  pulse: 0.6,
-  between: 0.4,
-};
-const SIXTEENTH_WEIGHT = 0.2;
-
-/**
  * The rim's floor, a share of its peak level, as the seed grooves that take `metric_accent` write it: .16 of .23, .18 of
  * .22 and .23 of .3, averaged (yggi/cells#890).
  */
@@ -189,17 +179,17 @@ const RIM_BASE = 72;
 
 /**
  * The accent the drummer writes on a rim hit (#749, the owner: the drummer takes `metric_accent`'s shape, not its
- * levels): its level runs from `RIM_FLOOR` to the peak across the step's metric weight, heard as a level is (its square
+ * levels): its level runs from `RIM_FLOOR` to the peak across the step's metric weight, cells' (`metricWeights`, #766), heard as a level is (its square
  * root), as an offset from the flat base whose mean over the bar's steps is 0, scaled by the energy as the base is, and
  * a whole number, as a written accent is. Written, not the performer's: the base stays the feel contract's 72, and the
  * score states the accent in the text, as a seed groove states its `&euclidLevel`.
  */
 export function rimAccentOf(meter: Meter, step: number, energy: number): number {
-  const grades = accentsOf(meter);
-  const weight = (at: number) =>
-    at % STEPS_PER_EIGHTH ? SIXTEENTH_WEIGHT : GRADE_WEIGHT[grades[at / STEPS_PER_EIGHTH]!];
-  const heard = (at: number) => Math.sqrt(RIM_FLOOR + (1 - RIM_FLOOR) * weight(at));
   const steps = stepsOf(meter);
+  // (a meter cells has no name for, by its groups of eighths; flat where cells reads those as no meter either)
+  const weights = metricWeights(nameOf(meter) ?? gaps(meter).join('+'), steps);
+  if (!weights) return 0;
+  const heard = (at: number) => Math.sqrt(RIM_FLOOR + (1 - RIM_FLOOR) * weights[at]!);
   let sum = 0;
   for (let at = 0; at < steps; at++) sum += heard(at);
   return Math.round(RIM_BASE * ((heard(step) * steps) / sum - 1) * (0.65 + 0.35 * energy));

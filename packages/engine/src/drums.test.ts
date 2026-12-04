@@ -395,6 +395,74 @@ describe('the drums on other meters (#260)', () => {
     }
   });
 
+  it('accents the rim as cells’ `metricWeights` weighs the meter, step for step at energies 0 and 1, as its own grade table did (finite: every meter, #766)', () => {
+    // (what `drums.ts`'s own table, `GRADE_WEIGHT` and `SIXTEENTH_WEIGHT` over `accentsOf`, wrote before #766)
+    const recorded: Record<string, number[][]> = {
+      '2/4': [
+        [4, -1, 0, -1, 2, -1, 0, -1],
+        [6, -2, 0, -2, 4, -2, 0, -2],
+      ],
+      '3/4': [
+        [4, -1, 0, -1, 2, -1, 0, -1, 2, -1, 0, -1],
+        [6, -2, 0, -2, 4, -2, 0, -2, 4, -2, 0, -2],
+      ],
+      '4/4': [
+        [4, -1, 0, -1, 1, -1, 0, -1, 3, -1, 0, -1, 1, -1, 0, -1],
+        [6, -2, 0, -2, 2, -2, 0, -2, 4, -2, 0, -2, 2, -2, 0, -2],
+      ],
+      '2/2': [
+        [4, -1, 0, -1, 1, -1, 0, -1, 3, -1, 0, -1, 1, -1, 0, -1],
+        [6, -2, 0, -2, 2, -2, 0, -2, 4, -2, 0, -2, 2, -2, 0, -2],
+      ],
+      '5/4': [
+        [4, -1, 0, -1, 1, -1, 0, -1, 1, -1, 0, -1, 3, -1, 0, -1, 1, -1, 0, -1],
+        [6, -2, 0, -2, 2, -2, 0, -2, 2, -2, 0, -2, 4, -2, 0, -2, 2, -2, 0, -2],
+      ],
+      '5/8': [
+        [4, -1, 0, -1, 0, -1, 3, -1, 0, -1],
+        [6, -2, 0, -2, 0, -2, 4, -2, 0, -2],
+      ],
+      '6/8': [
+        [4, -1, 0, -1, 0, -1, 3, -1, 0, -1, 0, -1],
+        [6, -2, 0, -2, 0, -2, 4, -2, 0, -2, 0, -2],
+      ],
+      '7/8': [
+        [4, -1, 0, -1, 0, -1, 3, -1, 0, -1, 3, -1, 0, -1],
+        [6, -2, 0, -2, 0, -2, 4, -2, 0, -2, 4, -2, 0, -2],
+      ],
+      '9/8': [
+        [4, -1, 0, -1, 0, -1, 3, -1, 0, -1, 0, -1, 3, -1, 0, -1, 0, -1],
+        [6, -2, 0, -2, 0, -2, 4, -2, 0, -2, 0, -2, 4, -2, 0, -2, 0, -2],
+      ],
+      '10/8': [
+        [4, -1, 0, -1, 0, -1, 2, -1, 0, -1, 3, -1, 0, -1, 0, -1, 2, -1, 0, -1],
+        [6, -2, 0, -2, 0, -2, 2, -2, 0, -2, 4, -2, 0, -2, 0, -2, 2, -2, 0, -2],
+      ],
+      '12/8': [
+        [4, -1, 0, -1, 0, -1, 2, -1, 0, -1, 0, -1, 3, -1, 0, -1, 0, -1, 2, -1, 0, -1, 0, -1],
+        [6, -2, 0, -2, 0, -2, 2, -2, 0, -2, 0, -2, 4, -2, 0, -2, 0, -2, 2, -2, 0, -2, 0, -2],
+      ],
+    };
+    expect(Object.keys(recorded)).toEqual(Object.keys(METERS));
+    for (const [name, meter] of named)
+      expect([
+        name,
+        [0, 1].map((e) => range(stepsInBar(meter)).map((s) => rimAccentOf(meter, s, e) + 0)),
+      ]).toEqual([name, recorded[name]]);
+  });
+
+  it('accents the rim of a meter cells has no name for by its groups, and leaves it flat where cells reads none (#766)', () => {
+    const accents = (meter: Meter) =>
+      range(stepsInBar(meter)).map((s) => rimAccentOf(meter, s, 1) + 0);
+    // (3+3+2 and 3+2+2+2+2 eighths, as cells reads `3+3+2` and `3+2+2+2+2`)
+    expect(accents(even(3, 8))).toEqual([6, -2, 0, -2, 0, -2, 4, -2, 0, -2, 0, -2, 4, -2, 0, -2]);
+    expect(accents(even(5, 11))).toEqual([
+      6, -2, 0, -2, 0, -2, 2, -2, 0, -2, 2, -2, 0, -2, 4, -2, 0, -2, 2, -2, 0, -2,
+    ]);
+    // (2+1: a group of one eighth is none cells reads, so no step is accented over another)
+    expect(accents(even(2, 3))).toEqual([0, 0, 0, 0, 0, 0]);
+  });
+
   it('puts the backbeat on every pulse after the downbeat of a bar of two or three, and the odd ones from four (finite: every meter)', () => {
     const expected: Record<string, number[]> = {
       '2/4': [1],
