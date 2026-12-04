@@ -24,8 +24,9 @@
  * E44 tries more, which #237's step 1 takes from the licence) or by one of
  * the operators the composer varies that member by (depth 1, cells'
  * default): the rhythm operators on every line but the fill, the bass's
- * transpose, invert and reverse, the lead's lift and turn over, and none on
- * a harmony, which cells has none for (yggi/cells#208). Each is read on the
+ * transpose, invert and reverse, the lead's lift and turn over, and the
+ * harmony's progression operators, those the harmony ladder varies a
+ * progression by (`PROGRESSION_OPERATORS`, #761). Each is read on the
  * workbench the member's fragments are read and varied on, with the
  * instruments its voices sound through (`recogniseOptionsOf`), so a
  * fragment and the bar it plays read alike; one recogniser warmed on a
@@ -69,7 +70,7 @@ import { GROOVE_FEWEST, VOICE_OF_NOTE, grooveText } from './muse-groove.ts';
 import { lineOf } from './muse-line.ts';
 import { leadOf } from './muse-lead.ts';
 import { GROOVE_KEEP } from './novelty.ts';
-import { harmonyBench, statedProgression } from './progressions.ts';
+import { PROGRESSION_OPERATORS, harmonyBench, statedProgression } from './progressions.ts';
 import { SEED_FRAGMENTS } from './repository.ts';
 import { RHYTHM_BENCHES, benchText, grooveLines } from './rhythms.ts';
 import type { Theme } from './themes.ts';
@@ -186,7 +187,7 @@ const OPERATORS: Readonly<Record<LoopFacet, readonly Operator[]>> = {
   rhythm: RHYTHM_OPERATORS,
   bass: PITCHED_OPERATORS,
   lead: LEAD_OPERATORS,
-  harmony: [],
+  harmony: PROGRESSION_OPERATORS,
 };
 
 /**

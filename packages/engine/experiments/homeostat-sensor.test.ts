@@ -153,14 +153,15 @@ describe('the share over entropy and tolerance (E44, #237)', () => {
   // (0.309, 0.346, 0.448 and 0.6 before cells v0.25.0, 63 % inside at 4 notes; 0.398, 0.439, 0.528 and 0.652, 48 %
   // inside, before #655's song forms; 0.421, 0.453, 0.544 and 0.693, 44 % inside, before cells v0.29.0; 0.702 and 0.153
   // at 4 notes before cells v0.30.0, whose jazz solos play hotter and without the pad)
-  it('rises with the tolerance, past the band’s middle at 4 notes, 48 % of sections inside it and the rest above, over all members (held at 0.3)', () => {
+  it('rises with the tolerance, past the band’s middle at 4 notes, 39 % of sections inside it, over all members (held at 0.3)', () => {
     const means = [held[0.3]!, ...TOLERANCES.map((t) => tolerant[t]!)].map((r) =>
       Number(against(r, 'all').mean.toFixed(3)),
     );
     // (0.495, 0.567 and 0.704, and at 4 notes 0.155, 42 % inside and 0.047 pinned, before the found parts, #540, #643, #644, #646)
     // (0.449, 0.487, 0.563 and 0.707, and at 4 notes 0.147, 46 % inside, before the tables' secondary dominant a written stack, #761, which the sensor hears as a progression)
-    expect(means).toEqual([0.44, 0.479, 0.554, 0.698]);
-    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.698, 0.15, 0.477, 0.063]);
+    // (0.698, and at 4 notes 0.15, 48 % inside and 0.063 pinned, before the sensor heard a progression's variation by its operator, #761)
+    expect(means).toEqual([0.44, 0.479, 0.554, 0.73]);
+    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.73, 0.161, 0.391, 0.102]);
   });
 });
 
