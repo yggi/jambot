@@ -123,14 +123,13 @@ export class Metronome {
   ) {
     if (!this.on || !output.click) return;
     const now = output.currentTime;
-    const laid = new Set(steps.map((s) => s.step));
     const heard: { seconds: number; weight: Weight; pulse: number; pulses: number }[] = [];
     for (const click of clicksOf(steps, clock, this.#subdivision)) {
       if (fromScore.stated.has(click.step) && click.weight !== 'subdivision') continue;
       heard.push({ ...click, seconds: click.seconds - skew });
     }
     for (const note of fromScore.notes) {
-      if (!laid.has(note.step)) continue;
+      if (!steps.some((s) => s.step === note.step)) continue;
       const seconds = note.seconds - skew;
       if (seconds < now) continue;
       const bar = clock.barAt(note.step);
