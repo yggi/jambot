@@ -150,8 +150,9 @@ describe('what the lean can reach: the band’s entropy from 0 to 1, and restles
       // parts and progressions a style leaned or mixed near its point finds, yggi/cells#947, #764; 0.826, 0.779, 0.718
       // and 0.63 before the found parts, #540, #643, #644, #646, where the rhythm, bass, lead and harmony draw among the fragments on offer, the
       // one playing held while it is on offer, and the lead's scale, the fills and the endings are the ones cells finds
-      // at the style; 0.78, 0.717 and 0.622 at the last three before the harmony ladder varied a progression, #761)
-    ).toEqual([0.828, 0.781, 0.718, 0.623]);
+      // at the style; 0.78, 0.717 and 0.622 at the last three before the harmony ladder varied a progression, #761; 0.828 at
+      // the first before the tables' secondary dominant was a written stack, #761, which the sensor hears as a progression)
+    ).toEqual([0.827, 0.781, 0.718, 0.623]);
     for (const preset of new Set(held.open.map((r) => r.preset))) {
       const of = (runs: RegulatedRun[]) =>
         against(
@@ -243,9 +244,9 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     expect([held.open, held.page, held.closed].map((r) => fixed(insideOf(r)))).toEqual([
       0.169, 0.606, 0.622,
     ]);
-    // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761)
+    // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761; 0.659 at the page before the tables' secondary dominant was a written stack, #761)
     expect([walked.open, walked.page, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.181, 0.659, 0.7,
+      0.181, 0.662, 0.7,
     ]);
   });
 

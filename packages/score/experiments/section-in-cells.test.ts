@@ -538,7 +538,9 @@ describe('the forms it relies on, over every case', () => {
 describe('what cells could not say (E35: the gaps)', () => {
   it('gap 1, a secondary’s function (E33’s gap 3): the harmony’s notes are the band’s in every bar, and 32 bars read back a secondary as the stack it is (V9/vi as III9)', () => {
     const lost = MEASURED.filter((m) => !m.functions);
-    expect(lost).toHaveLength(32); // (28 before #655's song forms)
+    // (32 before #761, where the tables' dominant toward the tonic or toward a degree whose dominant the key holds was
+    // named V7/I or V7/III, and read back as its stack; 28 before #655's song forms)
+    expect(lost).toHaveLength(28);
     expect(new Set(lost.map((m) => m.run.preset))).toEqual(new Set(['Bossa nova', 'Swing jazz']));
     for (const m of lost) {
       expect(m.equal.harmony).toBe(true);

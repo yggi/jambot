@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { type BandBar, type BandCarried, type BandEnv, band } from './band.ts';
 import { BASS_REPOSITORY, readLine } from './bass-lines.ts';
 import { chordsOn } from './chords.ts';
-import { HARMONY_REPOSITORY } from './progressions.ts';
+import { barsOf } from './harmony-query.ts';
+import { HARMONY_REPOSITORY, readProgression } from './progressions.ts';
 import { EMPTY_LAYER, type LearnedLayer } from './layer.ts';
 import { LEAD_REPOSITORY, MOTIF_LEADS, fromFirstNote, leadText } from './lead-lines.ts';
 import type { LeadNote } from './lead-query.ts';
@@ -257,12 +258,16 @@ describe('what each member played, as cells text (barTexts)', () => {
         .find((f) => f.id === 'ii_v_i')!
         .text.trim(),
     );
-    // (and a theme of the tables' that leads to a dominant, its B, no progression states)
+    // (and a theme of the tables' that leads to a dominant, its B, stated as a progression since #761, the dominant a
+    // stack as cells writes one, reading back as the theme's bars; no progression stated it before)
     const dominant = bossa.filter(({ plan }) =>
-      plan.theme.bars.some((b) => b.some((slot) => 'dominantOf' in slot)),
+      plan.theme.bars.some((b) => b.some((slot) => slot.stack !== undefined)),
     );
     expect(dominant.length).toBeGreaterThan(0);
-    for (const bar of dominant) expect(barTexts(bar).harmony).toBeUndefined();
+    for (const bar of dominant) {
+      const read = readProgression(barTexts(bar).harmony!, METERS['4/4'])!;
+      expect(barsOf(read.notes, read.bars)).toEqual(bar.plan.theme.bars);
+    }
     // (Blues shuffle's A is the twelve-bar blues, a lap of 12 a section of 8 plays part of: stated whole, in its words, #761)
     const blues = played('Blues shuffle', 1);
     expect(blues[0]!.plan.theme.bars).toHaveLength(12);

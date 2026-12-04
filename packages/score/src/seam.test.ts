@@ -235,7 +235,8 @@ describe('the seam, over the bars the band writes', () => {
     expect(BAND_BARS).toHaveLength(5 * (PROTOTYPE_PRESETS.length + 2) * BARS);
     expect(new Set(BAND_BARS.map((b) => b.plan.section.type)).size).toBeGreaterThan(4);
     expect(new Set(BAND_BARS.map((b) => b.plan.key.mode)).size).toBe(4);
-    expect(BAND_BARS.some((b) => b.chords.some((c) => 'dominantOf' in c.slot))).toBe(true);
+    // (a secondary dominant, a stack the tables write, #761)
+    expect(BAND_BARS.some((b) => b.chords.some((c) => c.slot.stack !== undefined))).toBe(true);
     expect(BAND_BARS.some((b) => b.chords.some((c) => c.raised))).toBe(true);
     expect(BAND_BARS.some((b) => b.chords.some((c) => c.chord.tensions.length))).toBe(true);
   });
@@ -269,13 +270,15 @@ describe('the seam, over the bars the band writes', () => {
       expect(Object.keys(score.style)).toEqual([...STYLE_AXES]);
       for (const [i, { step, numeral }] of score.harm.entries()) {
         const chord = bar.chords[i]!;
-        expect(chord.slot).toEqual(
-          numeral.of ? { step, dominantOf: numeral.of.degree } : { step, degree: numeral.degree },
-        );
-        // Raised: the one chord of a degree with a tone off the key.
+        // (a secondary dominant's slot is its stack's root, a fifth above the degree it leads to, #761)
+        expect([chord.slot.step, chord.slot.degree]).toEqual([
+          step,
+          numeral.of ? (numeral.of.degree + 4) % 7 : numeral.degree,
+        ]);
+        // Raised: the one chord of a degree with a tone off the key that no stack writes.
         const inKey = positions(key(bar.plan.key));
         const off = joinChord(chord.chord).some((h) => !inKey.includes(wrap(h, 12)));
-        expect(chord.raised).toBe(!numeral.of && off);
+        expect(chord.raised).toBe(!numeral.of && off && chord.slot.stack === undefined);
       }
     }
   });
