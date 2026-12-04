@@ -163,10 +163,11 @@ const CADENCE: Record<ComposerMode, number> = {
 };
 
 /**
- * The vamps each mode plays at low harmony: the prototype's VAMPS. On a
- * miss they are the generator's; where the composer finds vamps in the
- * repository (#425, `harmony-query.ts`), they are the order it draws them
- * in, so a seed vamp is drawn where `buildTheme` would draw it.
+ * The vamps each mode plays at low harmony on a miss: the prototype's
+ * VAMPS, the tables' as `TRANSITIONS` is, and the generator until #760
+ * rung 6. Where the composer finds vamps in the repository (#425,
+ * `harmony-query.ts`), it draws them in the order cells' ask gives them,
+ * not this one (#761); cells' five vamp seeds were lifted from it.
  */
 export const VAMPS: Record<ComposerMode, readonly (readonly number[])[]> = {
   aeolian: [[0], [0, 6], [0, 3], [0, 5]],
