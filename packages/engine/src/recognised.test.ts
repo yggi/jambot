@@ -5,7 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { type BandBar, type BandCarried, type BandEnv, band } from './band.ts';
 import { BASS_REPOSITORY, readLine } from './bass-lines.ts';
 import { chordsOn } from './chords.ts';
-import { HARMONY_REPOSITORY } from './progressions.ts';
+import { barsOf } from './harmony-query.ts';
+import { HARMONY_REPOSITORY, readProgression } from './progressions.ts';
 import { EMPTY_LAYER, type LearnedLayer } from './layer.ts';
 import { LEAD_REPOSITORY, MOTIF_LEADS, fromFirstNote, leadText } from './lead-lines.ts';
 import type { LeadNote } from './lead-query.ts';
@@ -166,6 +167,29 @@ describe('a bar recognised (recognisedBar)', () => {
     expect(variations).toBeGreaterThan(100);
   });
 
+  it('recognises every variation the harmony ladder may make of a seed progression, by its operator, or as a seed it plays (#761)', () => {
+    const options = recogniseOptionsOf('harmony', FOUR)!;
+    const seeds = libraryOf('harmony');
+    let variations = 0;
+    for (const fragment of seeds)
+      for (const { variation } of readVariations(fragment.text, options).variations) {
+        variations++;
+        const text = variation.apply(fragment.text);
+        const found = recogniser.recognise(text, seeds, options);
+        // (a variation that plays another seed, as a vamp's two chords swapped, is heard as that seed, with no operator)
+        expect(
+          found.some(
+            (r) =>
+              (r.fragment.id === fragment.id && r.path[0]?.by === variation.by) ||
+              (r.path.length === 0 && r.distance === 0),
+          ),
+          `${fragment.id}: ${variation.by}`,
+        ).toBe(true);
+        expect(recognisedBar(recogniser, { harmony: text }, FOUR).harmony).toBe(true);
+      }
+    expect(variations).toBeGreaterThan(100);
+  });
+
   it('does not recognise a seed rhythm two operators away, nor a lead line before the layer files it', () => {
     const techno = libraryOf('rhythm').find((f) => f.id === 'techno_drums')!;
     const options = recogniseOptionsOf('rhythm', FOUR)!;
@@ -257,12 +281,16 @@ describe('what each member played, as cells text (barTexts)', () => {
         .find((f) => f.id === 'ii_v_i')!
         .text.trim(),
     );
-    // (and a theme of the tables' that leads to a dominant, its B, no progression states)
+    // (and a theme of the tables' that leads to a dominant, its B, stated as a progression since #761, the dominant a
+    // stack as cells writes one, reading back as the theme's bars; no progression stated it before)
     const dominant = bossa.filter(({ plan }) =>
-      plan.theme.bars.some((b) => b.some((slot) => 'dominantOf' in slot)),
+      plan.theme.bars.some((b) => b.some((slot) => slot.stack !== undefined)),
     );
     expect(dominant.length).toBeGreaterThan(0);
-    for (const bar of dominant) expect(barTexts(bar).harmony).toBeUndefined();
+    for (const bar of dominant) {
+      const read = readProgression(barTexts(bar).harmony!, METERS['4/4'])!;
+      expect(barsOf(read.notes, read.bars)).toEqual(bar.plan.theme.bars);
+    }
     // (Blues shuffle's A is the twelve-bar blues, a lap of 12 a section of 8 plays part of: stated whole, in its words, #761)
     const blues = played('Blues shuffle', 1);
     expect(blues[0]!.plan.theme.bars).toHaveLength(12);

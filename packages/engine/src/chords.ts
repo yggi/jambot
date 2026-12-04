@@ -2,14 +2,17 @@
  * Chords: what a bar's theme slots sound as, in the section's key.
  *
  * A slot that carries a stack a progression wrote plays it as written, each
- * tone a degree of the key moved by its accidental, nothing added, where the
- * key makes it a chord with a name and a numeral (#539); else, and on any
+ * tone a degree of the key moved by its accidental, where the key makes it a
+ * chord with a name and a numeral (#539), but that a dominant seventh written
+ * takes its ninth as the band colours any seventh (below); else, and on any
  * other slot on a degree, stacked thirds on that degree of the key: a triad
  * at low harmony, a seventh as harmony rises past 0.25 (all of them from
  * 0.75), and above 0.75 sometimes a ninth, a tension over the seventh
- * (#38), where the key gives a major one. A slot toward a degree is its
- * secondary dominant, a dominant seventh a fifth above it, sometimes with
- * its ninth. In aeolian and dorian a dominant before the tonic is raised to
+ * (#38), where the key gives a major one. A secondary dominant is a stack
+ * written so (`secondaryDominant`, as cells' `dominant` writes one, #761),
+ * a dominant seventh, so it takes its ninth so too, named for the degree it
+ * leads to (`dominantTarget`).
+ * In aeolian and dorian a dominant before the tonic is raised to
  * major above harmony 0.4, as harmonic minor does.
  *
  * Whether a chord takes its seventh and ninth is drawn once per theme, bar
@@ -64,9 +67,12 @@ const smooth = (x: number) => {
   return u * u * (3 - 2 * u);
 };
 
+/** A chord's heights above its root. */
+const aboveRoot = ({ helix: { heights } }: Chord) => heights.map((x) => x - heights[0]!);
+
 /**
  * A stack a progression wrote, as written (#539): each tone the key's degree
- * moved by its accidental, nothing added; a fifth tone, a ninth (cells' `[0,2,4,6,8]`),
+ * moved by its accidental (`barChords` adds a ninth only over a dominant seventh, #761); a fifth tone, a ninth (cells' `[0,2,4,6,8]`),
  * the chord's tension over its four, as the band colours a seventh with one. Null where the key makes its
  * chord no chord with a name and a numeral, so the slot plays the triad on its root.
  */
@@ -76,6 +82,21 @@ function writtenChord(scale: Helix, stack: readonly StackTone[]): Chord | null {
   const quality = qualityOf(heights.map((x) => x - heights[0]!));
   if (!quality || !numeralOf(scale, { root: wrap(heights[0]!, 12), quality })) return null;
   return { helix: { cycle: 12, heights }, tensions: all.slice(4) };
+}
+
+/**
+ * The degree a slot leads to where it is a secondary dominant (#761): a stack written on a degree of the key, a major
+ * triad or a dominant seventh with a tone of it moved off the key; the degree a fifth below its root, but the tonic,
+ * whose dominant is V (E G♯ B in A minor). Undefined for any other slot: a dominant the key holds is the chord on its
+ * own degree (G7 in A minor is VII7, which the tables wrote toward III as `V7/III` before #761).
+ */
+export function dominantTarget(slot: Slot, scale: Helix): number | undefined {
+  const { stack } = slot;
+  if (!stack || stack[0]!.alter !== 0 || stack.every((t) => t.alter === 0)) return undefined;
+  const heights = stack.map((t) => heightOf(scale, t.degree) + t.alter);
+  const quality = qualityOf(heights.map((x) => x - heights[0]!));
+  const target = (slot.degree + 3) % 7;
+  return (quality === 'major' || quality === '7') && target !== 0 ? target : undefined;
 }
 
 /** The chords of one bar, one per slot of the theme's bar. */
@@ -98,21 +119,19 @@ export function barChords({
 
   return slots.map((slot, j) => {
     const withNinth = chance(color(j, 1), ninth);
-    if ('dominantOf' in slot) {
-      const target = heightOf(scale, slot.dominantOf);
-      const root = scale.heights[0]! + wrap(target + 7 - scale.heights[0]!, 12);
+    const d = slot.degree;
+    const written = slot.stack && writtenChord(scale, slot.stack);
+    if (written) {
+      // (a dominant seventh of four tones takes its ninth as the band colours a seventh: the tables' secondary dominant's,
+      // which it took as `dominantOf` before #761)
+      const [root] = written.helix.heights;
+      const dominant = written.tensions.length === 0 && qualityOf(aboveRoot(written)) === '7';
       return {
         slot,
         raised: false,
-        chord: {
-          helix: { cycle: 12, heights: [root, root + 4, root + 7, root + 10] },
-          tensions: withNinth ? [root + 14] : [],
-        },
+        chord: dominant && withNinth ? { ...written, tensions: [root! + 14] } : written,
       };
     }
-    const d = slot.degree;
-    const written = slot.stack && writtenChord(scale, slot.stack);
-    if (written) return { slot, raised: false, chord: written };
     const size = chance(color(j, 0), seventh) ? 4 : 3;
     const heights = compose(
       { cycle: 7, heights: [d, d + 2, d + 4, d + 6].slice(0, size) },
@@ -120,7 +139,9 @@ export function barChords({
     ).heights;
     const root = heights[0]!;
     const next = j + 1 < slots.length ? slots[j + 1]! : theme.bars[inLap + 1]?.[0];
-    const nextDegree = next === undefined ? 0 : 'degree' in next ? next.degree : null;
+    // (a secondary dominant on the tonic's degree, V7/IV, is no tonic)
+    const nextDegree =
+      next === undefined ? 0 : dominantTarget(next, scale) === undefined ? next.degree : null;
     const minor = key.mode === 'aeolian' || key.mode === 'dorian';
     if (minor && d === 4 && nextDegree === 0 && harm > 0.4) {
       const raised = [root, root + 4, root + 7, root + 10].slice(0, size);
@@ -173,18 +194,15 @@ const alteredBy = (note: Note, alter: number): Note =>
       };
 
 /**
- * A chord's root, spelled in the key: its degree's note, moved by the accidental a written stack gives it (♭II, #539),
- * or for a secondary dominant the fifth above the degree it leads to.
+ * A chord's root, spelled in the key: its degree's note, moved by the accidental a written stack gives it (♭II, #539).
  */
 function rootIn({ slot, chord }: BarChord, key: Key): Note {
   const scale = keyHelix(key);
   const notes = spell(spelledTonic(scale), scale.heights);
-  return 'degree' in slot
-    ? alteredBy(
-        notes[slot.degree]!,
-        wrap(joinChord(chord)[0]! - heightOf(scale, slot.degree) + 6, 12) - 6,
-      )
-    : spell(notes[slot.dominantOf]!, [0, 7])[1]!;
+  return alteredBy(
+    notes[slot.degree]!,
+    wrap(joinChord(chord)[0]! - heightOf(scale, slot.degree) + 6, 12) - 6,
+  );
 }
 
 /** A chord's lead-sheet symbol, its root spelled in the key: `Am`, `E7`, `B♭maj9`. */
@@ -206,14 +224,15 @@ export function chordNotes(bar: BarChord, key: Key): Note[] {
 export function chordNumeral({ slot, chord }: BarChord, key: Key): string {
   const scale = keyHelix(key);
   const { root, quality } = rootAndQuality(chord);
+  const leadsTo = dominantTarget(slot, scale);
   const target =
-    'dominantOf' in slot
-      ? {
-          degree: slot.dominantOf,
+    leadsTo === undefined
+      ? undefined
+      : {
+          degree: leadsTo,
           accidental: 0 as const,
-          minor: heightOf(scale, slot.dominantOf + 2) - heightOf(scale, slot.dominantOf) === 3,
-        }
-      : undefined;
+          minor: heightOf(scale, leadsTo + 2) - heightOf(scale, leadsTo) === 3,
+        };
   const numeral = numeralOf(scale, { root: wrap(root, 12), quality }, target);
   if (!numeral) throw new Error(`chordNumeral: no numeral for ${quality} on ${root}`);
   return formatNumeral(numeral);

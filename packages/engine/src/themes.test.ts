@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SECTION_TYPES } from './form.ts';
-import { COMPOSER_MODES, type Key } from './key.ts';
+import { heightOf, wrap } from '@jambot/theory';
+import { COMPOSER_MODES, type Key, keyHelix } from './key.ts';
 import { THEME_KINDS, type Theme, type ThemeEnv, buildTheme, themeKind } from './themes.ts';
 
 const range = (n: number) => [...Array(n).keys()];
@@ -31,15 +32,12 @@ const sweep: [ThemeEnv, Theme][] = COMPOSER_MODES.flatMap((mode) =>
   ),
 );
 
-const degreeOf = (bar: Theme['bars'][number]) => {
-  const first = bar[0]!;
-  return 'degree' in first ? first.degree : null;
-};
+const degreeOf = (bar: Theme['bars'][number]) => bar[0]?.degree ?? null;
 
-/** The degree a bar was walked to: a ii–V bar stands for the V it lands on. */
+/** The degree a bar was walked to: a ii–V bar stands for the V it lands on; a secondary dominant, a written stack, for none. */
 const walkedOf = (bar: Theme['bars'][number]) => {
   const second = bar[1];
-  return second && 'degree' in second ? second.degree : degreeOf(bar);
+  return second && !second.stack ? second.degree : degreeOf(bar);
 };
 
 describe('themes', () => {
@@ -71,7 +69,7 @@ describe('themes', () => {
       if (theme.bars.length !== 8) wrong.push(`${theme.bars.length} bars`);
       for (const bar of theme.bars) {
         const steps = bar.map((slot) => slot.step);
-        const degrees = bar.map((slot) => ('degree' in slot ? slot.degree : slot.dominantOf));
+        const degrees = bar.map((slot) => slot.degree);
         if (degreeOf(bar) === null || !(steps.join() === '0' || steps.join() === '0,8'))
           wrong.push(`bar ${JSON.stringify(bar)}`);
         if (!degrees.every((d) => Number.isInteger(d) && d >= 0 && d < 7))
@@ -111,7 +109,8 @@ describe('themes', () => {
       );
       if (each === 2) expect(played.slice(4)).toEqual(played.slice(0, 4));
       else expect(played.slice(4)).toEqual(range(4).map(() => chords[1 % chords.length]));
-      expect(theme.bars.flat().every((s) => 'degree' in s)).toBe(true);
+      // (a vamp leads through no secondary dominant: no slot writes a stack)
+      expect(theme.bars.flat().every((s) => s.stack === undefined)).toBe(true);
     }
   });
 
@@ -146,7 +145,7 @@ describe('themes', () => {
     for (const [, theme] of themes) expect(walkedOf(theme.bars[0]!)).toBe(0);
   });
 
-  it('lead into a bar only through its secondary dominant, and never toward a diminished chord', () => {
+  it('lead into a bar only through its secondary dominant, written as cells’ `dominant` writes it, and never toward a diminished chord (#761)', () => {
     // (phrygian's, lydian's and locrian's checked with music21 10.5.0 and tonal: B D F on E phrygian's 4, F lydian's 3, B locrian's 0)
     const DIMINISHED: Record<string, number> = {
       aeolian: 1,
@@ -161,11 +160,21 @@ describe('themes', () => {
     for (const [e, theme] of sweep) {
       theme.bars.slice(0, 4).forEach((bar, b) => {
         const slot = bar[1];
-        if (!slot || !('dominantOf' in slot)) return;
+        if (!slot?.stack) return;
         secondaries++;
-        const next = b < 3 ? walkedOf(theme.bars[b + 1]!) : 0;
-        expect(slot.dominantOf).toBe(next);
-        expect(slot.dominantOf).not.toBe(DIMINISHED[e.key.mode]);
+        const next = b < 3 ? walkedOf(theme.bars[b + 1]!)! : 0;
+        // (the stack on the degree a fifth above the next bar's, its tones a dominant seventh over the fifth above the
+        // next bar's root, each the stack's degree with one accidental at most: `[4,6#,8,10]` toward the tonic of A minor)
+        const scale = keyHelix(e.key);
+        const fifth = heightOf(scale, next) + 7;
+        expect(slot.step).toBe(8);
+        expect(slot.degree).toBe((next + 4) % 7);
+        expect(slot.stack.map((t) => t.degree - slot.degree)).toEqual([0, 2, 4, 6]);
+        expect(
+          slot.stack.map((t) => wrap(heightOf(scale, t.degree) + t.alter - fifth, 12)),
+        ).toEqual([0, 4, 7, 10]);
+        for (const t of slot.stack) expect(Math.abs(t.alter)).toBeLessThanOrEqual(1);
+        expect(next).not.toBe(DIMINISHED[e.key.mode]);
         expect(e.harm).toBeGreaterThan(0.7);
       });
     }
@@ -188,7 +197,7 @@ describe('themes', () => {
         const theme = buildTheme(env({ seed, key: { tonic: 0, mode }, harm: 1, entropy: 0 }));
         const dominant = CADENCE[mode]!;
         const last = theme.bars[3]!;
-        const iiV = last.length === 2 && 'degree' in last[1]! && last[1].degree === 4;
+        const iiV = last.length === 2 && !last[1]!.stack && last[1]!.degree === 4;
         const cadence = [dominant, (dominant + 3) % 7];
         expect(iiV || cadence.includes(degreeOf(last)!)).toBe(true);
       }

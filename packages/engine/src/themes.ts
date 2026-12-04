@@ -2,7 +2,7 @@
  * Themes: the harmony a section plays, as degrees of its key.
  *
  * A theme is eight bars of chord slots, or a progression's lap of its own (12, `Plan.lapBar`, #761). Each slot is a degree of the key,
- * or a secondary dominant toward a degree, and starts on step 0 or on the
+ * or a stack written on one, a secondary dominant among them (#761), and starts on step 0 or on the
  * bar's half, step 8. There are three kinds: A for the grooves and drops, B
  * for contrast (the bridge and the breakdown), and a fresh one for each
  * build.
@@ -25,7 +25,6 @@ import { chance, draw, pick } from './random.ts';
 export const THEME_KINDS = ['A', 'B', 'build'] as const;
 export type ThemeKind = (typeof THEME_KINDS)[number];
 
-/** A chord slot: a degree of the key, or a secondary dominant toward one. */
 /** A tone of a stack written in a progression (#539): a degree of the key, and its accidental in semitones. */
 export interface StackTone {
   readonly degree: number;
@@ -35,12 +34,31 @@ export interface StackTone {
 /**
  * A theme's slot: a chord on a degree of the key, the stacked thirds the
  * harmony colours (`barChords`), or the stack a progression wrote there as
- * written, its root's degree beside it (#539); or the secondary dominant of
- * a degree.
+ * written, its root's degree beside it (#539): a secondary dominant is one
+ * (`secondaryDominant`, #761).
  */
-export type Slot =
-  | { readonly step: number; readonly degree: number; readonly stack?: readonly StackTone[] }
-  | { readonly step: number; readonly dominantOf: number };
+export interface Slot {
+  readonly step: number;
+  readonly degree: number;
+  readonly stack?: readonly StackTone[];
+}
+
+/**
+ * The secondary dominant of a degree, as cells' `dominant` writes one (#761): the stack on the degree a fifth above it,
+ * each tone that degree with the accidental, at most one, that makes a dominant seventh over the fifth above the
+ * degree's root (`[4,6#,8,10]` toward A minor's tonic, `[5,7#,9,11]` toward C major's ii). The tables lead only toward a
+ * chord whose fifth is perfect, so the root needs none.
+ */
+export function secondaryDominant(key: Key, target: number, step: number): Slot {
+  const scale = keyHelix(key);
+  const degree = (target + 4) % 7;
+  const fifth = heightOf(scale, target) + 7;
+  const stack = [0, 4, 7, 10].map((above, k) => {
+    const d = degree + 2 * k;
+    return { degree: d, alter: wrap(fifth + above - heightOf(scale, d) + 6, 12) - 6 };
+  });
+  return { step, degree, stack };
+}
 
 export interface Theme {
   readonly kind: ThemeKind;
@@ -265,7 +283,7 @@ export function buildTheme({ seed, index, kind, key, harm, entropy, a }: ThemeEn
     const diminished = fifth! - root! === 6;
     const alreadyItsDominant = wrap(root! + 7, 12) === wrap(heightOf(keyHelix(key), here), 12);
     if (target !== here && !diminished && !alreadyItsDominant)
-      first[b] = [...first[b]!, { step: 8, dominantOf: target }];
+      first[b] = [...first[b]!, secondaryDominant(key, target, 8)];
   }
 
   const second = first.map((slots) => [...slots]);
