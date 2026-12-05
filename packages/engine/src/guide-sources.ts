@@ -5,8 +5,12 @@
  * never late. Each laid step gives:
  *
  * - `energy`: its bar's energy, as the scores state it, glided linearly
- *   across the bar to the next bar's, so nothing jumps; held across the bar
- *   where no score states the next, and none where none states the bar.
+ *   across the bar from the bar before's, so it reaches the bar's energy as
+ *   the bar ends and nothing jumps; held across the bar where no score states
+ *   the bar before, and none where none states the bar. It glides from the
+ *   bar before, not to the bar after, since a host states a bar a beat
+ *   before it plays at the latest (`SectionScore`): a score for the next bar
+ *   arriving mid-bar would turn a glide to it, and the guide would jump.
  * - `section`: the kind of section the next bar is in, by its index among
  *   `SECTION_TYPES` (0 … 11). It turns to a new section's kind at the start
  *   of the bar before that section, since a groovebox queues a pattern
@@ -40,7 +44,7 @@ export interface GuideSources {
   readonly step: number;
   /** When the step starts, on the clock the steps were laid on. */
   readonly seconds: number;
-  /** The energy, 0 … 1, glided across the bar; null where no score states the bar. */
+  /** The energy, 0 … 1, glided across the bar from the bar before's; null where no score states the bar. */
   readonly energy: number | null;
   /** The next bar's kind of section, its index among `SECTION_TYPES`; null where no score states the next bar. */
   readonly section: number | null;
@@ -67,13 +71,13 @@ export function guideSourcesOf(
   return steps.map(({ step, seconds }) => {
     const bar = clock.barAt(step);
     const here = energyOf(scores, bar);
-    const next = energyOf(scores, bar + 1);
+    const before = energyOf(scores, bar - 1);
     const across = clock.stepInBar(step) / clock.barSteps(bar);
     const coming = statingBar(scores, bar + 1);
     return {
       step,
       seconds,
-      energy: here === null ? null : here + ((next ?? here) - here) * across,
+      energy: here === null ? null : (before ?? here) + (here - (before ?? here)) * across,
       section: coming ? SECTION_TYPES.indexOf(coming.section) : null,
       bar,
       phrase: Math.floor(bar / PHRASE_BARS),

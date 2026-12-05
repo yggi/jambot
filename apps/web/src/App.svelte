@@ -55,6 +55,8 @@
   const metronome = new Metronome();
   /** The band, playing through cells (#399, #469). */
   const player = new Player(device.surroundings, metronome);
+  // The guides (#784): the panels driven by what the band knows, on the steps it lays.
+  player.guides = (sources) => device.panels.drive(sources);
   // The radio is on the air by default: left alone, the band drifts through style space (#313).
   player.tuneRadio(true);
   /** The screen stays awake while the band plays or counts in, so a tablet on a stand doesn't lock mid-jam. */

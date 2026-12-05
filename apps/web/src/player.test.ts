@@ -28,6 +28,7 @@ import {
   loopEnd,
   repeatSection,
   HARMONY_REPOSITORY,
+  type GuideSources,
 } from '@jambot/engine';
 import {
   type HostScore,
@@ -972,6 +973,27 @@ describe('the count-in', () => {
     };
     return { world, player, host, run };
   }
+
+  it('tells the guides every step it lays, on the times it plays them, with the energy the scores state (#784)', async () => {
+    const { world, player, run } = await begun();
+    const told: GuideSources[] = [];
+    player.guides = (sources) => void told.push(...sources);
+    run(START + 6);
+    expect(told.map((s) => s.step)).toEqual(world.steps.map((s) => s.step));
+    told.forEach((s, i) => expect(s.seconds).toBe(world.steps[i]!.seconds));
+    const stated = told.filter((s) => s.energy !== null);
+    expect(stated.length).toBeGreaterThan(0);
+    for (const s of stated) {
+      expect(s.energy).toBeGreaterThanOrEqual(0);
+      expect(s.energy).toBeLessThanOrEqual(1);
+    }
+    expect(told.some((s) => s.section !== null)).toBe(true);
+    // (halted, nothing is laid, so nothing is driven)
+    player.halt();
+    const after = told.length;
+    run(2);
+    expect(told.length).toBe(after);
+  });
 
   it('counts a bar in on the drums before the song, a click on each beat, the downbeat the strongest, whether the click is on or not (#646)', async () => {
     const { world, player } = await begun();

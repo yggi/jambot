@@ -162,6 +162,8 @@ import {
   writtenAt,
   type Loop,
   replayOf,
+  type GuideSources,
+  guideSourcesOf,
 } from '@jambot/engine';
 import {
   type BarConduct,
@@ -643,6 +645,12 @@ export class Player {
   /** Cells' harmonies, each progression filed warmed once it is (#425). */
   #harmonies: HarmonyRepository;
   #metronome: Metronome | null;
+  /**
+   * Where the guide sources go (#784): told, on each tick, the values the guide panels are driven by on the steps laid
+   * (`guideSourcesOf` over the scores in force), their times on the output's clock, as the metronome is told the
+   * steps. Stopped, no step is laid and nothing is told.
+   */
+  guides: ((sources: readonly GuideSources[]) => void) | null = null;
   #output: Output | null = null;
   #carried: TransportCarried | null = null;
   #seed = 0;
@@ -1946,6 +1954,14 @@ export class Player {
     return { carried: carried!, laid, newlySaid };
   }
 
+  /**
+   * The scores in force from a bar on (the guides ask from the bar before the first laid, whose energy they glide
+   * from): a client's, as its host gave them; the page's own, as its shadow told them.
+   */
+  #guideScores(bar: number) {
+    return this.#follow ? this.#follow.kept.scores : this.shadow.scoredFrom(bar);
+  }
+
   /** Play what the transport scheduled, count it, and keep its steps for what is heard. */
   #schedule(output: Output, now: number, scheduled: TransportOutput, clock: SongClock) {
     const skew = this.skew;
@@ -1989,6 +2005,14 @@ export class Player {
     );
     for (const { step, seconds } of scheduled.steps) this.#heard.push(seconds - skew, step);
     this.#metronome?.lay(output, scheduled.steps, skew, clock, this.shadow.clicks);
+    if (this.guides && scheduled.steps.length > 0) {
+      const sources = guideSourcesOf(
+        scheduled.steps,
+        clock,
+        this.#guideScores(clock.barAt(scheduled.steps[0]!.step) - 1),
+      );
+      this.guides(skew === 0 ? sources : sources.map((s) => ({ ...s, seconds: s.seconds - skew })));
+    }
     this.#laid = [
       ...this.#laid.filter((s) => s.seconds + s.length > now - LAID_KEPT),
       ...scheduled.steps,

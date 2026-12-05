@@ -35,22 +35,36 @@ describe('guideSourcesOf: the values a guide panel is driven by, read off the la
     }
   });
 
-  it("states a bar's energy on its downbeat and glides it linearly to the next bar's", () => {
+  it("glides a bar's energy linearly across it from the bar before's, so it reaches it as the bar ends", () => {
     const energy = [0.2, 0.8, 0.8, 0.1];
-    const sources = guideSourcesOf(laid(0, 3), SONG_CLOCK, [score(0, 'groove', energy)]);
+    const sources = guideSourcesOf(laid(1, 4), SONG_CLOCK, [score(0, 'groove', energy)]);
     for (const s of sources) {
       const at = (s.step % BAR_STEPS) / BAR_STEPS;
-      expect(s.energy).toBeCloseTo(energy[s.bar]! + (energy[s.bar + 1]! - energy[s.bar]!) * at, 12);
+      expect(s.energy).toBeCloseTo(
+        energy[s.bar - 1]! + (energy[s.bar]! - energy[s.bar - 1]!) * at,
+        12,
+      );
     }
     expect(sources[0]!.energy).toBe(0.2);
-    expect(sources[BAR_STEPS]!.energy).toBe(0.8);
+    expect(sources[2 * BAR_STEPS]!.energy).toBe(0.8);
   });
 
-  it('holds a bar’s energy across it where no score states the next bar, and gives none where none states the bar', () => {
+  it('holds a bar’s energy across it where no score states the bar before, and gives none where none states the bar', () => {
     const sources = guideSourcesOf(laid(0, 3), SONG_CLOCK, [score(1, 'groove', [0.6])]);
     expect(sources.filter((s) => s.bar === 0).every((s) => s.energy === null)).toBe(true);
     expect(sources.filter((s) => s.bar === 1).every((s) => s.energy === 0.6)).toBe(true);
     expect(sources.filter((s) => s.bar === 2).every((s) => s.energy === null)).toBe(true);
+  });
+
+  it('a score stating the next bar, arriving mid-bar, moves nothing in the bar playing (nothing jumps)', () => {
+    const first = [score(0, 'intro', [0.25, 0.25])];
+    const resent = [...first, score(2, 'drop', [1, 1])];
+    const restated = [...first, score(1, 'intro', [0.25, 0]), score(2, 'drop', [1])];
+    const bar1 = laid(1, 2);
+    const energies = (scores: GuideScore[]) =>
+      guideSourcesOf(bar1, SONG_CLOCK, scores).map((s) => s.energy);
+    expect(energies(resent)).toEqual(energies(first));
+    expect(energies(restated).slice(0, 1)).toEqual(energies(first).slice(0, 1));
   });
 
   it('nothing jumps: from step to step the energy moves at most a step’s share of a bar’s change, over a meter change too', () => {
@@ -62,7 +76,7 @@ describe('guideSourcesOf: the values a guide panel is driven by, read off the la
     const sources = guideSourcesOf(laid(0, 4, clock), clock, [score(0, 'build', energy)]);
     for (let i = 1; i < sources.length; i++) {
       const bar = sources[i - 1]!.bar;
-      const most = Math.abs(energy[bar + 1]! - energy[bar]!) / clock.barSteps(bar);
+      const most = bar === 0 ? 0 : Math.abs(energy[bar]! - energy[bar - 1]!) / clock.barSteps(bar);
       expect(Math.abs(sources[i]!.energy! - sources[i - 1]!.energy!)).toBeLessThanOrEqual(
         most + 1e-12,
       );
@@ -91,7 +105,7 @@ describe('guideSourcesOf: the values a guide panel is driven by, read off the la
     const sources = guideSourcesOf(laid(0, 2), SONG_CLOCK, scores);
     expect(sources[0]!.energy).toBe(0.2);
     expect(sources[0]!.section).toBe(SECTION_TYPES.indexOf('breakdown'));
-    expect(sources[BAR_STEPS]!.energy).toBe(0.9);
+    expect(sources[BAR_STEPS + BAR_STEPS / 2]!.energy).toBeCloseTo(0.2 + (0.9 - 0.2) / 2, 12);
     const resent = [score(1, 'breakdown', [0.9, 0.9]), score(0, 'groove', [0.2, 0.2, 0.2])];
     expect(guideSourcesOf(laid(1, 2), SONG_CLOCK, resent)[0]!.energy).toBe(0.2);
   });
