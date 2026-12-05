@@ -15,6 +15,15 @@
  *
  * A panel taken out of the setup, or edited, is silenced first, its note-offs
  * sent by the book of before the change, so a held note ends where it began.
+ *
+ * A panel's control may be driven by a guide source (yggi/jambot#784,
+ * webmidi decision 014): `drive` gives the rack the engine's `guideSourcesOf`,
+ * once for each laid step, and what a driven control sends goes out where its
+ * row crosses an output, stamped at the step's time (`sendAt`), as the band's
+ * notes are. Driven messages go to outputs only: a panel crossed by another
+ * panel's row, and what a panel plays, take touches, which happen now, not
+ * messages scheduled ahead. Driving once a step is the rate bound: at most one
+ * message per binding per step, so the rack bounds nothing more (`interval` 0).
  */
 import {
   type Forward,
@@ -27,8 +36,11 @@ import {
   withPanelActive,
 } from '@yggi/webmidi/core';
 import {
+  type DriveSource,
+  EXAMPLE_ENERGY,
   EXAMPLE_MIXER,
   EXAMPLE_PLAY,
+  EXAMPLE_SECTION,
   type Panel,
   type PanelLibrary,
   type PanelRuntime,
@@ -40,10 +52,26 @@ import {
   withPanel,
 } from '@yggi/webmidi/panels';
 import { localPanelStore } from '@yggi/webmidi/web';
+import { type GuideSources, SECTION_TYPES } from '@jambot/engine';
 import { BAND } from './patch.ts';
 
 /** Where the panels' library is kept. */
 export const PANELS_KEY = 'jambot:midi-panels';
+
+/**
+ * The sources a panel can be driven by (webmidi decision 014), each a value of `guideSourcesOf` and its range, the
+ * value at a control's 0 and its 1: the energy, 0 … 1; the next bar's kind of section by its index; the bar and the
+ * phrase from the song's start, over 0 … 127, so a control bound to a number sends the position (held at 127 past it).
+ */
+export const GUIDE_SOURCES: readonly DriveSource[] = [
+  { name: 'energy', range: [0, 1] },
+  { name: 'section', range: [0, SECTION_TYPES.length - 1] },
+  { name: 'bar', range: [0, 127] },
+  { name: 'phrase', range: [0, 127] },
+];
+
+/** The sources' names, as `GuideSources` keys them. */
+type SourceName = 'energy' | 'section' | 'bar' | 'phrase';
 
 export interface PanelDeckOptions {
   /**
@@ -53,6 +81,8 @@ export interface PanelDeckOptions {
   readonly settings: { book: SetupBook };
   /** Send each message to its output, by key. */
   readonly send: (forwards: readonly Forward[]) => void;
+  /** Send each message to its output, by key, stamped at a time on the band's clock: what a driven control sends. */
+  readonly sendAt?: (forwards: readonly Forward[], seconds: number) => void;
   /**
    * What a panel's message plays (`Device`: the path an input's note takes to the keys and the instruments, by
    * `panelPartPlayed`), given with the book it is routed by: the panel's own choice decides, none by default.
@@ -70,24 +100,35 @@ export class PanelDeck {
   #racked = $state(0);
   /** The book as the rack last took it up: a panel taken out is released by it. */
   #synced: SetupBook;
-  readonly #rack = new PanelRack();
+  readonly #rack = new PanelRack({ sources: GUIDE_SOURCES, interval: 0 });
   readonly #store: PanelStore;
   readonly #settings: { book: SetupBook };
   readonly #send: (forwards: readonly Forward[]) => void;
+  readonly #sendAt: PanelDeckOptions['sendAt'];
   readonly #plays: PanelDeckOptions['plays'];
 
-  constructor({ settings, send, plays, store = localPanelStore(PANELS_KEY) }: PanelDeckOptions) {
+  constructor({
+    settings,
+    send,
+    sendAt,
+    plays,
+    store = localPanelStore(PANELS_KEY),
+  }: PanelDeckOptions) {
     this.#settings = settings;
     this.#send = send;
+    this.#sendAt = sendAt;
     this.#plays = plays;
     this.#store = store;
     this.#synced = settings.book;
     const kept = loadLibrary(store);
-    // (a first visit has the two examples to start from; a library emptied by a person stays empty)
+    // (a first visit has the examples to start from, the two guides among them; a library emptied by a person stays empty)
     this.library =
       kept.panels.length || store.load() !== null
         ? kept
-        : { version: 1, panels: [EXAMPLE_MIXER, EXAMPLE_PLAY] };
+        : {
+            version: 1,
+            panels: [EXAMPLE_MIXER, EXAMPLE_PLAY, EXAMPLE_ENERGY, EXAMPLE_SECTION],
+          };
     this.adopt();
   }
 
@@ -127,6 +168,22 @@ export class PanelDeck {
   /** A message a panel made, by a touch: sent on its row. */
   played(id: string, data: ArrayLike<number>): void {
     this.#route(id, data);
+  }
+
+  /**
+   * The guide sources on the steps laid (`guideSourcesOf`), their times on the band's clock: each source given to the
+   * active panels, and what a driven control sends stamped at its step's time where its row crosses an output. A
+   * source with no value on a step (no score states its bar) leaves its controls where they are.
+   */
+  drive(sources: readonly GuideSources[]): void {
+    const book = this.#settings.book;
+    for (const step of sources)
+      for (const name of ['energy', 'section', 'bar', 'phrase'] as const satisfies SourceName[]) {
+        const value = step[name];
+        if (value === null) continue;
+        for (const { panel, data, time } of this.#rack.drive(name, value, step.seconds))
+          this.#sendAt?.(forwardsOf(book, BAND, panelKey(panel), data), time);
+      }
   }
 
   /** A raw message from an input, by its port's name: handed to the panels its row crosses. */

@@ -11,15 +11,19 @@ import {
   withPanelActive,
 } from '@yggi/webmidi/core';
 import {
+  EXAMPLE_ENERGY,
   EXAMPLE_MIXER,
   EXAMPLE_PLAY,
+  EXAMPLE_SECTION,
+  SECTION_PROGRAMS,
   type PanelRuntime,
   memoryPanelStore,
   panelOf,
   readLibrary,
 } from '@yggi/webmidi/panels';
+import { type GuideSources, SECTION_TYPES } from '@jambot/engine';
 import { BAND } from './patch.ts';
-import { PanelDeck } from './panels.svelte.ts';
+import { GUIDE_SOURCES, PanelDeck } from './panels.svelte.ts';
 import { MidiSettings } from './settings.svelte.ts';
 
 beforeEach(() => localStorage.clear());
@@ -30,13 +34,15 @@ function deck(kept: unknown = null) {
   const settings = new MidiSettings({ onchange: () => made.panels?.adopt() });
   settings.book = chooseDevice(settings.book, 'o1', { id: 'out-1', name: 'Juno' });
   const sent: Forward[] = [];
+  const stamped: (Forward & { seconds: number })[] = [];
   const store = memoryPanelStore(kept);
   const panels = (made.panels = new PanelDeck({
     settings,
     store,
     send: (f) => void sent.push(...f),
+    sendAt: (f, seconds) => void stamped.push(...f.map((one) => ({ ...one, seconds }))),
   }));
-  return { settings, sent, store, panels };
+  return { settings, sent, stamped, store, panels };
 }
 
 /** Panel `id` active in the setup and its row sent to o1 on channel 3. */
@@ -55,9 +61,14 @@ const keysOf = (runtime: PanelRuntime) =>
   runtime.panel.controls.find((c) => c.type === 'keyboard')!.key;
 
 describe('the panels of the MIDI page', () => {
-  it('starts a first visit with the two examples in the library, none of them active', () => {
+  it('starts a first visit with the examples in the library, the two guides among them, none of them active', () => {
     const { panels, settings } = deck();
-    expect(panels.library.panels.map((p) => p.id)).toEqual([EXAMPLE_MIXER.id, EXAMPLE_PLAY.id]);
+    expect(panels.library.panels.map((p) => p.id)).toEqual([
+      EXAMPLE_MIXER.id,
+      EXAMPLE_PLAY.id,
+      EXAMPLE_ENERGY.id,
+      EXAMPLE_SECTION.id,
+    ]);
     expect(panelsOf(settings.setup)).toEqual([]);
     expect(panels.runtimeOf(EXAMPLE_PLAY.id)).toBeUndefined();
   });
@@ -201,5 +212,77 @@ describe('the panels of the MIDI page', () => {
     expect(played).toEqual([{ id: EXAMPLE_MIXER.id, data: [0xb0, 40, 9] }]);
     again.heard('Keys', new Uint8Array([0xb0, 40, 1]));
     expect(played).toHaveLength(1);
+  });
+});
+
+/** A laid step's guide sources: bar 0, at `seconds`. */
+const sourcesAt = (
+  seconds: number,
+  energy: number | null,
+  section: number | null,
+): GuideSources => ({
+  step: Math.round(seconds * 10),
+  seconds,
+  energy,
+  section,
+  bar: 0,
+  phrase: 0,
+});
+
+describe('the guides: panels driven by what the band knows (#784, webmidi decision 014)', () => {
+  it('offers every source guideSourcesOf gives, the section over every kind', () => {
+    expect(GUIDE_SOURCES.map((s) => s.name)).toEqual(['energy', 'section', 'bar', 'phrase']);
+    expect(GUIDE_SOURCES[1]!.range).toEqual([0, SECTION_TYPES.length - 1]);
+    for (const panel of [EXAMPLE_ENERGY, EXAMPLE_SECTION]) {
+      const d = deck();
+      routed(d, panel.id);
+      // (a source the deck didn't offer would be said here: “nothing here drives …”)
+      expect(d.panels.runtimeOf(panel.id)!.panel.errors).toEqual([]);
+    }
+  });
+
+  it('sends the energy as CC 74 where the guide is crossed, stamped at its step, only when the number changes', () => {
+    const d = deck();
+    routed(d, EXAMPLE_ENERGY.id);
+    d.panels.drive([sourcesAt(1, 0.5, 0), sourcesAt(1.1, 0.5, 0), sourcesAt(1.2, 1, 0)]);
+    expect(d.stamped).toEqual([
+      { output: 'o1', data: [0xb2, 74, 64], seconds: 1 },
+      { output: 'o1', data: [0xb2, 74, 127], seconds: 1.2 },
+    ]);
+    expect(d.sent).toEqual([]);
+  });
+
+  it("sends the next section's program once as it turns, each kind its own, through the table", () => {
+    const d = deck();
+    routed(d, EXAMPLE_SECTION.id);
+    const kinds = [1, 1, 1, 4, 4, 7, 1];
+    d.panels.drive(kinds.map((kind, i) => sourcesAt(i / 10, null, kind)));
+    expect(d.stamped).toEqual(
+      [0, 3, 5, 6].map((i) => ({
+        output: 'o1',
+        data: [0xc2, SECTION_PROGRAMS[kinds[i]!]!],
+        seconds: i / 10,
+      })),
+    );
+  });
+
+  it('drives every kind to its own program', () => {
+    const d = deck();
+    routed(d, EXAMPLE_SECTION.id);
+    d.panels.drive(SECTION_TYPES.map((_, kind) => sourcesAt(kind / 10, null, kind)));
+    expect(d.stamped.map((s) => s.data[1])).toEqual([...SECTION_PROGRAMS]);
+  });
+
+  it('leaves a control where it is on a step no score states', () => {
+    const d = deck();
+    routed(d, EXAMPLE_ENERGY.id);
+    d.panels.drive([sourcesAt(1, null, null)]);
+    expect(d.stamped).toEqual([]);
+  });
+
+  it('sends nothing from a guide the setup has not active', () => {
+    const idle = deck();
+    idle.panels.drive([sourcesAt(1, 0.5, 3)]);
+    expect(idle.stamped).toEqual([]);
   });
 });

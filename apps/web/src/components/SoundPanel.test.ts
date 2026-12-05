@@ -388,12 +388,14 @@ describe('SoundPanel', () => {
     it('edits the shown panel, makes a new one and deletes it', async () => {
       const { settings, deck } = withPanels();
       panel({ settings, deck });
+      const examples = deck.library.panels.map((p) => p.id);
+      const made = `p${examples.length + 1}`;
       await fireEvent.click(screen.getByRole('button', { name: 'New panel' }));
-      expect(deck.library.panels.map((p) => p.id)).toContain('p3');
-      expect(deck.shown).toBe('p3');
+      expect(deck.library.panels.map((p) => p.id)).toContain(made);
+      expect(deck.shown).toBe(made);
       expect(screen.getByRole('button', { name: 'Done editing' })).toBeInTheDocument();
       await fireEvent.click(screen.getByRole('button', { name: 'Delete this panel' }));
-      expect(deck.library.panels.map((p) => p.id)).toEqual([EXAMPLE_MIXER.id, EXAMPLE_PLAY.id]);
+      expect(deck.library.panels.map((p) => p.id)).toEqual(examples);
       expect(settings.setup.panels ?? []).toEqual([]);
     });
 

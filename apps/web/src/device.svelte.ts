@@ -110,6 +110,7 @@ export class Device {
   readonly panels: PanelDeck = new PanelDeck({
     settings: this.settings,
     send: (forwards) => this.#send(forwards),
+    sendAt: (forwards, seconds) => this.#sendAt(forwards, seconds),
     plays: (panel, data, book) => this.#panelPlays(panel, data, book),
   });
   /**
@@ -369,6 +370,23 @@ export class Device {
       } catch (error) {
         // A port can vanish mid-send (unplugged, revoked): said, and the rest still sent.
         this.report('A note couldn’t be passed on', error);
+      }
+    }
+  }
+
+  /**
+   * Send each message to its output stamped at a time on the band's clock, less the output's latency, as the band's
+   * notes are (`bandOutput`): what a guide panel's driven control sends, scheduled ahead with the steps (#784).
+   */
+  #sendAt(forwards: readonly Forward[], seconds: number) {
+    if (forwards.length === 0) return;
+    const { offset } = this.clockOf();
+    for (const { output, data } of forwards) {
+      const latency = this.#routes.find((route) => route.key === output)?.latency ?? 0;
+      try {
+        this.#portOf(output)?.send(data, Math.max(0, offset.toDeviceMs(seconds) - latency));
+      } catch (error) {
+        this.report('A guide’s message couldn’t be sent', error);
       }
     }
   }

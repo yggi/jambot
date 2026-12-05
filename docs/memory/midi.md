@@ -64,6 +64,9 @@ Facts about MIDI in and out of the app.
   Its touches go out through the outputs its row crosses, on the channel the crossing says (`forwardsOf` on `panel:<id>`, through `Device`'s sender), and to the panels its row crosses (`panelForwardsOf`).
   An input's raw messages (`MidiAccess`'s `onMessage`) go to the panels its row crosses, so a panel follows a controller whether or not a view shows it.
   The panels' notes are released on All notes off (`PanelDeck.silence`), and where a panel is taken out or edited, by the book of before the change.
+- The guides (#784, webmidi decision 014) are panels driven by what the band knows: the player tells `PanelDeck.drive` the engine's `guideSourcesOf` on each tick's laid steps (`energy`, `section`, `bar`, `phrase`, the deck's `GUIDE_SOURCES`), and what a driven control sends goes out where its row crosses an output, stamped at its step's time less the output's latency (`Device`'s `sendAt`), as the band's notes are.
+  Driven once a laid step, so at most one message per binding per step (the rack's interval is 0); to outputs only, not to panels crossed by its row nor to the instruments.
+  The examples `EXAMPLE_ENERGY` (CC 74) and `EXAMPLE_SECTION` (a program per kind, one bar before the section) are in a first visit's library; `e2e/guides.e2e.ts` plays them to a fake output.
 - The panel editor's Try (webmidi v0.9.0) is offered: `SoundPanel` gives `PanelEditor` the same send `PanelView` has (`PanelDeck.played`), so a tried control's bytes go where a played one's do, to the outputs the panel's row crosses and to the instruments where its Plays says, to real hardware.
   Turning Try off releases the held notes (the deck sees the note-offs).
   A panel the setup does not have active has no row, so nothing is routed and Try is silent: the panel is neither shown to play nor to edit until it is added from the chips over the patch.
