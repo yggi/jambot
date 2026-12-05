@@ -17,6 +17,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BAND } from '../midi/patch.ts';
 import { MidiSettings } from '../midi/settings.svelte.ts';
 import { PanelDeck } from '../midi/panels.svelte.ts';
+import { GuideDeck, memoryGuideStore } from '../midi/guides.svelte.ts';
+import { guideRow } from '../midi/channels.ts';
 import SoundPanel from './SoundPanel.svelte';
 
 beforeEach(() => localStorage.clear());
@@ -96,6 +98,27 @@ describe('SoundPanel', () => {
     await fireEvent.click(jack('Stab', 'Synth'));
     expect(settings.synth).toEqual(['lead', 'bass', 'pad', 'drums']);
     expect(settings.setup.name).toBe('Jambot - custom');
+  });
+
+  it('patches a row for each guide the setup has active, after the keys, sent nowhere until crossed; a guide removed takes its crossing (#784)', async () => {
+    const settings = onJuno();
+    const guides = new GuideDeck({ settings, store: memoryGuideStore() });
+    panel({ settings, guides });
+    const names = () =>
+      within(screen.getByRole('table'))
+        .getAllByRole('rowheader')
+        .map((h) => h.querySelector('.label')?.textContent);
+    expect(names()).not.toContain('Tonic');
+    await fireEvent.click(screen.getByRole('checkbox', { name: 'Tonic in this setup' }));
+    expect(names().slice(names().indexOf('Keys'), names().indexOf('Keys') + 2)).toEqual([
+      'Keys',
+      'Tonic',
+    ]);
+    expect(jack('Tonic', 'Juno')).toHaveAccessibleName('Tonic to Juno: not sent');
+    settings.book = withCrossing(settings.book, BAND, guideRow('g1'), 'o1', 5);
+    await fireEvent.click(screen.getByRole('button', { name: 'Remove Tonic' }));
+    expect(names()).not.toContain('Tonic');
+    expect(settings.setup.routes[BAND]?.[guideRow('g1')]).toBeUndefined();
   });
 
   it('patches the clock, the five parts, the click (#765), the keys, then each input with what it plays (a kit’s members are no rows: webmidi v0.5.0)', () => {

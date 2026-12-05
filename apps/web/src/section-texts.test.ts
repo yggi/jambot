@@ -8,7 +8,7 @@ import {
   band,
   presetSwing,
 } from '@jambot/engine';
-import { playSection, withClick } from '@jambot/score';
+import { type Guide, playSection, withClick } from '@jambot/score';
 import { hostScoreOf, scoreFor } from '@jambot/session';
 import { describe, expect, it } from 'vitest';
 import {
@@ -188,6 +188,26 @@ describe('a section’s score on the wire, host to client (#446, #553)', () => {
     expect(Math.max(...sizes.map((s) => s.events / s.text))).toBeGreaterThan(29);
   });
 
+  it('plays the guides a page passes its band, and sends none: two clients with different guides play the same parts (#784)', () => {
+    const bars = section('Synth-pop', SECTION_BARS);
+    const tonic: Guide = { name: 'g1', id: 'tonic_guide', over: 'key' };
+    const root: Guide = { name: 'g2', id: 'root_guide', over: 'harm' };
+    const host = stateSection(bars, undefined, undefined, [tonic]);
+    // (the host's own guides are in no score it sends)
+    expect(host.source).toBe(stateSection(bars).source);
+    expect(host.played!.bars.every((b) => b.guides.some((g) => g.guide === 'g1'))).toBe(true);
+    const given: GivenScore = JSON.parse(JSON.stringify(givenOf(bars, host)));
+    expect(JSON.stringify(given)).not.toMatch(/tonic_guide/);
+    const one = playScore(given, undefined, [tonic]).played!;
+    const other = playScore(given, undefined, [root]).played!;
+    expect(one.bars.map((b) => b.notes)).toEqual(other.bars.map((b) => b.notes));
+    expect(one.bars.map((b) => b.members)).toEqual(other.bars.map((b) => b.members));
+    expect(new Set(one.bars.flatMap((b) => b.guides.map((g) => g.guide)))).toEqual(new Set(['g1']));
+    expect(new Set(other.bars.flatMap((b) => b.guides.map((g) => g.guide)))).toEqual(
+      new Set(['g2']),
+    );
+  });
+
   it('says where no text states the bars, and a client given that score plays nothing, for the same reason', () => {
     const bars = section('Funk');
     const moved = bars.map((b, i) =>
@@ -276,7 +296,7 @@ describe('WorkerTexts', () => {
     texts.score(given, (s) => answers.push(s));
     expect(answers).toEqual([]);
     await Promise.resolve();
-    expect(worker.received.at(-1)).toEqual({ id: 2, score: given });
+    expect(worker.received.at(-1)).toEqual({ id: 2, score: given, guides: [] });
     expect(answers.map(timeless)).toEqual([timeless(playScore(given))]);
     const none = new WorkerTexts(() => {
       throw new Error('no workers here');

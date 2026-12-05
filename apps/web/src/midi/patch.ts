@@ -39,7 +39,14 @@ import {
   withProfile,
 } from '@yggi/webmidi/core';
 import type { MatrixRow } from '@yggi/webmidi/ui';
-import { type BandRow, type DrumNotes, MEMBERS, type PartChannels } from './channels.ts';
+import {
+  type BandRow,
+  type DrumNotes,
+  MEMBERS,
+  type PartChannels,
+  guideRow,
+  isGuideRow,
+} from './channels.ts';
 import { partOf } from './routing.ts';
 
 /** A part a person plays along on: any of the band's, as the player takes them (#564). */
@@ -114,6 +121,42 @@ export const BAND_ROWS: readonly MatrixRow[] = [
   },
 ];
 
+/** A guide as its row shows it: its id and name. */
+export interface GuideRowOf {
+  readonly id: string;
+  readonly name: string;
+}
+
+/**
+ * The band's rows and, after the keys', a row for each guide the setup has active (#784): to MIDI by its crossings,
+ * as the click is; no input plays it, and the built-in synth never sounds it (a guide is for hardware).
+ */
+export const bandRows = (guides: readonly GuideRowOf[]): MatrixRow[] => [
+  ...BAND_ROWS,
+  ...guides.map((g): MatrixRow => ({
+    id: guideRow(g.id),
+    label: g.name,
+    sub: 'guide',
+    kind: 'voice',
+    playable: false,
+    builtIn: false,
+  })),
+];
+
+/** The book with a guide's row crossed nowhere, in every setup: a guide removed leaves no crossing for a new one of its id. */
+export function withoutGuide(book: SetupBook, id: string): SetupBook {
+  const row = guideRow(id);
+  return {
+    ...book,
+    setups: book.setups.map((setup) => {
+      const band = own(setup.routes, BAND);
+      if (!band || !Object.hasOwn(band, row)) return setup;
+      const rest = Object.fromEntries(Object.entries(band).filter(([key]) => key !== row));
+      return { ...setup, routes: { ...setup.routes, [BAND]: rest } };
+    }),
+  };
+}
+
 /** The parts an input can play along on: each of the band's, as the player takes them (`AlongPart`, #564). */
 const ALONG: readonly { id: AlongPart; role: AlongPart }[] = BAND_PARTS.map((part) => ({
   id: part,
@@ -181,7 +224,8 @@ export function bandRoutes(
   // (the built-in synth is no output the band sends MIDI to: `synthPlays` is its)
   return hardwareOutputs(setup).map((output) => {
     const channels: Partial<Record<BandRow, number | readonly number[]>> = {};
-    for (const part of [...BAND_PARTS, ...MEMBERS]) {
+    // (the parts, the members, and every guide the routes cross: a guide not active plays no note to send)
+    for (const part of [...BAND_PARTS, ...MEMBERS, ...Object.keys(routes).filter(isGuideRow)]) {
       const crossing = own(routes, part);
       const crossed = crossing && own(crossing, output.key);
       if (crossed === undefined) continue;

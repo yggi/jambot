@@ -57,6 +57,7 @@ import {
   wantsInputs,
 } from './midi/patch.ts';
 import { PanelDeck } from './midi/panels.svelte.ts';
+import { GuideDeck } from './midi/guides.svelte.ts';
 import { MidiSettings } from './midi/settings.svelte.ts';
 import { type Surroundings, browserSurroundings } from './player.svelte.ts';
 import type { DeviceClocks } from './session/clocks.ts';
@@ -113,6 +114,8 @@ export class Device {
     sendAt: (forwards, seconds) => this.#sendAt(forwards, seconds),
     plays: (panel, data, book) => this.#panelPlays(panel, data, book),
   });
+  /** The guides of this device and the ones each setup has active (`midi/guides.svelte.ts`, #784). */
+  readonly guides: GuideDeck = new GuideDeck({ settings: this.settings });
   /**
    * A link measurement is out (`measureLink`): the probes heard back on its
    * loop's input are the measurement's, and go nowhere else.

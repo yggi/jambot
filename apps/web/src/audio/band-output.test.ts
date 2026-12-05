@@ -158,6 +158,37 @@ describe('bandOutput', () => {
       expect(base.plays).toEqual([]);
     });
 
+    it('sends a guide’s notes where its row is crossed, on its channel, never the synth, and silences a guide row it leaves (#784)', () => {
+      const base = fakeBase();
+      const crossed = fakePort();
+      const at = base.output as { currentTime: number };
+      let channels: Record<string, number> = { 'guide:g1': 5 };
+      const guided = bandOutput(
+        { internal: () => true, outputs: () => [route({ port: crossed.port, channels })] },
+        base.output,
+        clockOffset(base.output, () => at.currentTime * 1000),
+      );
+      void guided.currentTime;
+      guided.member?.('guide:g1', 57, 90, 0.1, 0.05);
+      guided.member?.('guide:g2', 64, 90, 0.1, 0.05);
+      at.currentTime = 0.25;
+      guided.tick?.([step(0.25, 0.5)]);
+      expect(crossed.sent.map((m) => [m.data, Math.round(m.timestamp)])).toEqual([
+        [[NOTE_ON | 4, 57, 90], 100],
+        [[0x80 | 4, 57, 0], 150],
+      ]);
+      expect(base.plays).toEqual([]);
+      // (the guide's row uncrossed: what it held on its channel is released)
+      guided.member?.('guide:g1', 57, 90, 0.3, 1);
+      channels = {};
+      at.currentTime = 0.5;
+      // (the routes are adopted as the clock is read, once a tick)
+      void guided.currentTime;
+      // (released as the row leaves, at 0.5 s, not at the note's own end, 1.3 s)
+      const after = crossed.sent.filter((m) => m.timestamp >= 400 && m.timestamp < 1000);
+      expect(after.some((m) => m.data[0] === (0x80 | 4) || m.data[0] === (0xb0 | 4))).toBe(true);
+    });
+
     it('sends a drum hit on each channel through the device’s drum notes', () => {
       const { output, sent } = layered();
       output.play('drums', DRUM_NOTES.kick, 100, 0.1, 0.05, timbre);
