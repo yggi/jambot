@@ -18,6 +18,7 @@ export * from './fading.ts';
 export * from './genre.ts';
 export * from './groove.ts';
 export * from './form.ts';
+export * from './guide-sources.ts';
 export * from './melodic.ts';
 export * from './section-kinds.ts';
 export * from './hand.ts';
