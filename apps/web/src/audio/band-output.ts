@@ -31,7 +31,7 @@ import {
   MidiOut,
   clockOffset,
 } from '@yggi/webmidi/core';
-import { type BandRow, MEMBERS, channelsOfPart } from '../midi/channels.ts';
+import { type BandRow, MEMBERS, channelsOfPart, isGuideRow } from '../midi/channels.ts';
 import { drumMapOf } from '../midi/drums.ts';
 import type { BandRoute } from '../midi/patch.ts';
 import { type Output, webAudioOutput } from './output.ts';
@@ -117,7 +117,15 @@ export function bandOutput(
         out.toDeviceMs,
       );
       // (the channels it leaves are silenced first)
-      if (![...PARTS, ...MEMBERS].every((part) => sameChannels(out.channels, route.channels, part)))
+      // (a guide's row is any the routes cross: those of both the old and the new)
+      const guides = [...Object.keys(out.channels), ...Object.keys(route.channels)].filter(
+        isGuideRow,
+      );
+      if (
+        ![...PARTS, ...MEMBERS, ...guides].every((part) =>
+          sameChannels(out.channels, route.channels, part),
+        )
+      )
         out.notes.panic(at, out.toDeviceMs);
       out.channels = route.channels;
       if (out.clockOn && !route.clock) out.clock.stop(at, out.toDeviceMs);

@@ -9,7 +9,10 @@
  * `midiNote`), as Jambot's own MIDI out would hear them: 1 the lead, 2 the
  * bass, 3 the pad and the stab, 10 the drums, and 16 the click, a member of
  * the band outside the feel (yggi/cells decision 110), read apart from the
- * parts (`members`). Two lines of the reading's own go beside the text, on
+ * parts (`members`), and the guides a client passes (yggi/cells decision
+ * 112, #784): lines beside the score, each on a MIDI card of its own, read
+ * back by their card (`guideOf`) as `guides`, held where a guide holds
+ * (`holdGuides`). Two lines of the reading's own go beside the text, on
  * channels no band line uses: each bar's lap (13), which says where cells
  * holds each bar, and the harmony (14), so each chord is read back too. A note's step, and a chord's, is read off cells' time
  * through the band's swing undone (`leanMap`'s `written`), and a note's
@@ -71,7 +74,7 @@ import {
   scoreStyle,
 } from '@yggi/cells/library';
 import { readerOf, channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
-import type { Resolve } from '@yggi/cells';
+import { type Guide, type Resolve, guideOf, holdGuides } from '@yggi/cells';
 import { heldAt } from '@yggi/cells/inspect';
 import {
   type NotePart,
@@ -103,6 +106,20 @@ const HARMONY_CHANNEL = 14;
 /** A member's note read back: its step and length in the bar as written (the swing undone), its pitch and velocity. */
 export interface MemberNote {
   readonly member: Member;
+  readonly step: number;
+  readonly note: number;
+  readonly velocity: number;
+  readonly length: number;
+}
+
+/** A guide a client passes its band (yggi/cells decision 112): which fragment, over which cell of the score, and its card. */
+export type { Guide } from '@yggi/cells';
+/** A score with a client's guides after it (yggi/cells' `withGuides`): what a client compiles, locally, never sent. */
+export { withGuides } from '@yggi/cells';
+
+/** A guide's note read back: the guide it comes from, its step and length in the bar as written (the swing undone), its pitch and velocity. */
+export interface GuideNote {
+  readonly guide: string;
   readonly step: number;
   readonly note: number;
   readonly velocity: number;
@@ -145,6 +162,8 @@ export interface PlayedBar {
   readonly sounds: (VoiceSound | undefined)[];
   /** The notes of the band's members outside the feel (the click), by onset; none where the score passes them no line. */
   readonly members: MemberNote[];
+  /** The notes of the guides the client passed (`playSection`'s `guides`), by onset; none where it passed none. */
+  readonly guides: GuideNote[];
 }
 
 /** What a section's text plays through cells: its notes and chords bar by bar, each bar's length, and what cells said. */
@@ -342,6 +361,7 @@ export function playSection(
   text: string,
   bars: readonly SectionFrame[],
   plan: Plan = compileSection(text),
+  guides: readonly Guide[] = [],
 ): PlayedSection {
   const steps = stepsOf(bars[0]!.meter);
   const estimate = bars.length * steps * stepSeconds(bars[0]!.style.bpm, bars[0]!.meter);
@@ -349,7 +369,8 @@ export function playSection(
   const lineAt = lineReader(plan.result);
   // (a voice's sound is its own where the text writes the voice, or the band found its instrument at the style)
   const written = ownSounds(text);
-  const out = windowAt(plan, 0, estimate * 1.25).events.flatMap((e) =>
+  const window = windowAt(plan, 0, estimate * 1.25).events;
+  const out = holdGuides(plan, window, guides).flatMap((e) =>
     routesOf(route(e)).flatMap((r) => {
       const n = midiNote(e, r);
       const read = lineAt(e.output);
@@ -357,6 +378,7 @@ export function playSection(
         ? [
             {
               ...n,
+              guide: guideOf(e, guides),
               share: shareOf(plan, e.output, e.at),
               line: read?.line,
               role: read?.role,
@@ -382,7 +404,11 @@ export function playSection(
     role: FeelRole | undefined;
     sound: VoiceSound | undefined;
   };
-  const read = bars.map(() => ({ timed: [] as Timed[], members: [] as MemberNote[] }));
+  const read = bars.map(() => ({
+    timed: [] as Timed[],
+    members: [] as MemberNote[],
+    guides: [] as GuideNote[],
+  }));
   const memberOf = (channel: number) =>
     (Object.keys(MEMBER_CHANNEL) as Member[]).find((m) => MEMBER_CHANNEL[m] === channel);
   const harmony = bars.map(() => new Map<number, number[]>());
@@ -394,6 +420,17 @@ export function playSection(
     const step = (laps[i + 1]! - from) / steps;
     const unswung = leanMap(leansOf(bar.swing), bar.meter);
     const stepOf = (seconds: number) => unswung.written((seconds - from) / step);
+    if (n.guide !== null) {
+      const onset = stepOf(n.at);
+      read[i]!.guides.push({
+        guide: n.guide,
+        step: onset,
+        note: n.note,
+        velocity: n.velocity,
+        length: stepOf(n.end) - onset,
+      });
+      continue;
+    }
     if (n.channel === HARMONY_CHANNEL) {
       const s = Math.round(stepOf(n.at));
       harmony[i]!.set(s, [...(harmony[i]!.get(s) ?? []), n.note]);
@@ -433,9 +470,10 @@ export function playSection(
     });
   }
   return {
-    bars: read.map(({ timed, members }) => {
+    bars: read.map(({ timed, members, guides: guided }) => {
       timed.sort((a, b) => noteOrder(a.note, b.note));
       members.sort((a, b) => a.step - b.step || a.note - b.note);
+      guided.sort((a, b) => a.step - b.step || a.guide.localeCompare(b.guide) || a.note - b.note);
       return {
         notes: timed.map((t) => t.note),
         at: timed.map((t) => t.at),
@@ -446,6 +484,7 @@ export function playSection(
         roles: timed.map((t) => t.role),
         sounds: timed.map((t) => t.sound),
         members,
+        guides: guided,
       };
     }),
     chords: harmony.map((h, i) =>

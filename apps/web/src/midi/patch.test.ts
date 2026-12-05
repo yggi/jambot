@@ -21,12 +21,14 @@ import {
   type SetupBook,
 } from '@yggi/webmidi/core';
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_CHANNELS, DEFAULT_DRUM_NOTES } from './channels.ts';
+import { DEFAULT_CHANNELS, DEFAULT_DRUM_NOTES, channelsOfPart, guideRow } from './channels.ts';
 import { drumNotesOf } from './drums.ts';
 import {
   BAND,
   BAND_ROWS,
   bandRoutes,
+  bandRows,
+  withoutGuide,
   channelsTo,
   drumsTo,
   wantsInputs,
@@ -94,6 +96,73 @@ describe('what the band sends to each output', () => {
     expect(route!.channels.click).toBeUndefined();
     const crossed = withCrossing(book, BAND, 'click', route!.key, 16);
     expect(bandRoutes(crossed, () => port())[0]!.channels.click).toBe(16);
+  });
+
+  it('sends a guide to no output until its row is crossed, then on the crossing’s channels, each guide its own (#784)', () => {
+    const book = fromJambot(stored({ outPortId: 'out-1' }), PORTS);
+    const [route] = bandRoutes(book, () => port());
+    expect(route!.channels[guideRow('g1')]).toBeUndefined();
+    const crossed = withCrossing(
+      withCrossing(book, BAND, guideRow('g1'), route!.key, 5),
+      BAND,
+      guideRow('g2'),
+      route!.key,
+      [6, 7],
+    );
+    const channels = bandRoutes(crossed, () => port())[0]!.channels;
+    expect(channelsOfPart(channels, guideRow('g1'))).toEqual([5]);
+    expect(channelsOfPart(channels, guideRow('g2'))).toEqual([6, 7]);
+    // (a row that is no guide's, nor a part's, sends nothing)
+    expect(
+      Object.keys(channels)
+        .filter((k) => k.startsWith('guide:'))
+        .sort(),
+    ).toEqual(['guide:g1', 'guide:g2']);
+  });
+
+  it('crosses a removed guide’s row nowhere, in every setup, and leaves the rest as they were (#784)', () => {
+    const book = fromJambot(stored({ outPortId: 'out-1' }), PORTS);
+    const [route] = bandRoutes(book, () => port());
+    const crossed = withCrossing(
+      withCrossing(book, BAND, guideRow('g1'), route!.key, 5),
+      BAND,
+      guideRow('g2'),
+      route!.key,
+      6,
+    );
+    const removed = withoutGuide(crossed, 'g1');
+    const channels = bandRoutes(removed, () => port())[0]!.channels;
+    expect(channelsOfPart(channels, guideRow('g1'))).toEqual([]);
+    expect(channelsOfPart(channels, guideRow('g2'))).toEqual([6]);
+    expect(channels.lead).toEqual(bandRoutes(book, () => port())[0]!.channels.lead);
+    expect(withoutGuide(book, 'g1')).toEqual(book);
+  });
+
+  it('gives each guide a row after the keys, played by no input and heard on no built-in synth (#784)', () => {
+    const rows = bandRows([
+      { id: 'g1', name: 'Tonic' },
+      { id: 'g2', name: 'Chord' },
+    ]);
+    expect(rows.slice(0, BAND_ROWS.length)).toEqual([...BAND_ROWS]);
+    expect(rows.slice(BAND_ROWS.length)).toEqual([
+      {
+        id: 'guide:g1',
+        label: 'Tonic',
+        sub: 'guide',
+        kind: 'voice',
+        playable: false,
+        builtIn: false,
+      },
+      {
+        id: 'guide:g2',
+        label: 'Chord',
+        sub: 'guide',
+        kind: 'voice',
+        playable: false,
+        builtIn: false,
+      },
+    ]);
+    expect(bandRows([])).toEqual([...BAND_ROWS]);
   });
 
   it('sends a migrated store’s five parts on their channels, in the order it kept them, to its one output', () => {

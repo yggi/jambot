@@ -241,6 +241,8 @@ import { PATTERN_BARS, Pattern, type PatternBar, patternBarOf } from './pattern.
 import { Sounding, type SoundingNotes, performerOf } from './sounding.ts';
 import type { Metronome } from './metronome.svelte.ts';
 import { startTicker } from './ticker.ts';
+import type { Guide } from '@jambot/score';
+import { guideRow } from './midi/channels.ts';
 
 /** The swing the band opens with: the one the repository finds at the opening style's point (#459), straight on a miss. */
 const OPENING_SWING: MeterSwing = presetSwing({ style: INITIAL_STYLE }) ?? STRAIGHT;
@@ -651,6 +653,11 @@ export class Player {
    * steps. Stopped, no step is laid and nothing is told.
    */
   guides: ((sources: readonly GuideSources[]) => void) | null = null;
+  /**
+   * The guides that are notes this page plays (#784): each cells guide it passes its band, and how far its notes move
+   * to the reference of the device it goes to. Read for each score the shadow reads, and as their notes are laid.
+   */
+  guideLines: () => readonly { readonly guide: Guide; readonly shift: number }[] = () => [];
   #output: Output | null = null;
   #carried: TransportCarried | null = null;
   #seed = 0;
@@ -754,6 +761,7 @@ export class Player {
     this.shadow = new Shadow(() => surroundings.page() * 1000, surroundings.texts?.());
     // A host's band through cells tells its session each section's score as it takes it (#446, #553).
     this.shadow.told = (score) => this.hosting?.section(score);
+    this.shadow.guides = () => this.guideLines().map((g) => g.guide);
     // What each score states, as it is read, reaches the player that lays it on its next tick: a client's (#553), or
     // alone and hosting, the page's own (#711).
     this.shadow.stated = (stated) =>
@@ -1954,6 +1962,21 @@ export class Player {
     return { carried: carried!, laid, newlySaid };
   }
 
+  /** The guides' notes the shadow laid this tick, to the outputs their rows cross, moved to each guide's reference. */
+  #layGuides(output: Output, skew: number) {
+    const notes = this.shadow.guideNotes;
+    if (notes.length === 0) return;
+    const lines = this.guideLines();
+    for (const g of notes) {
+      const shift = lines.find((line) => line.guide.name === g.guide)?.shift;
+      // (a guide turned off since its score was read plays nothing more)
+      if (shift === undefined) continue;
+      const note = g.note + shift;
+      if (note < 0 || note > 127) continue;
+      output.member?.(guideRow(g.guide), note, g.velocity, g.seconds - skew, g.duration);
+    }
+  }
+
   /**
    * The scores in force from a bar on (the guides ask from the bar before the first laid, whose energy they glide
    * from): a client's, as its host gave them; the page's own, as its shadow told them.
@@ -2005,6 +2028,7 @@ export class Player {
     );
     for (const { step, seconds } of scheduled.steps) this.#heard.push(seconds - skew, step);
     this.#metronome?.lay(output, scheduled.steps, skew, clock, this.shadow.clicks);
+    this.#layGuides(output, skew);
     if (this.guides && scheduled.steps.length > 0) {
       const sources = guideSourcesOf(
         scheduled.steps,

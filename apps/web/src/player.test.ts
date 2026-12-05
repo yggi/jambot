@@ -69,6 +69,7 @@ function surroundings() {
     seeds: [] as number[],
     steps: [] as ScheduledStep[],
     clicks: [] as { weight: string; seconds: number }[],
+    members: [] as { row: string; note: number; seconds: number; duration: number }[],
   };
   const output: Output = {
     get currentTime() {
@@ -89,6 +90,8 @@ function surroundings() {
     panic: () => void world.panics++,
     tick: (steps) => world.steps.push(...steps),
     click: (weight, seconds) => void world.clicks.push({ weight, seconds }),
+    member: (row, note, _velocity, seconds, duration) =>
+      void world.members.push({ row, note, seconds, duration }),
   };
   const s: Surroundings = {
     output: () => output,
@@ -993,6 +996,38 @@ describe('the count-in', () => {
     const after = told.length;
     run(2);
     expect(told.length).toBe(after);
+  });
+
+  it('sends an active tonic guide once a bar, on its first step, a bar long, moved to its reference, and stops when it is off (#784)', async () => {
+    const { world, player } = await begun();
+    let on = true;
+    player.guideLines = () =>
+      on ? [{ guide: { name: 'g1', id: 'tonic_guide', over: 'key' }, shift: -12 }] : [];
+    /** The clocks run on, the page's too, which the shadow reads its scores against. */
+    const playOn = (seconds: number) => {
+      for (let t = 0; t < seconds - 1e-9; t += 0.025) {
+        world.currentTime += 0.025;
+        world.page += 0.025;
+        world.tickers[0]!.tick();
+        world.frames[0]!.follow();
+      }
+    };
+    // (turned on as the band starts, after its first section's score was read: it plays from the next score read)
+    playOn(START + 40);
+    const guided = world.members.filter((m) => m.row === 'guide:g1');
+    expect(guided.length).toBeGreaterThan(2);
+    const downbeats = world.steps.filter((s) => s.step % 16 === 0);
+    for (const g of guided) {
+      expect(g.note).toBeGreaterThanOrEqual(48);
+      expect(g.note).toBeLessThanOrEqual(59);
+      const bar = downbeats.find((s) => Math.abs(s.seconds - g.seconds) < 1e-6);
+      expect(bar, `a guide note at ${g.seconds}`).toBeDefined();
+      expect(g.duration).toBeCloseTo(bar!.length * 16, 6);
+    }
+    on = false;
+    const sent = guided.length;
+    playOn(8);
+    expect(world.members.filter((m) => m.row === 'guide:g1')).toHaveLength(sent);
   });
 
   it('counts a bar in on the drums before the song, a click on each beat, the downbeat the strongest, whether the click is on or not (#646)', async () => {

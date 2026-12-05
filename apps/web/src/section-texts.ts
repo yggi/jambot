@@ -47,6 +47,8 @@ import {
   statedChords,
   swingText,
   withClick,
+  withGuides,
+  type Guide,
   writtenNotes,
 } from '@jambot/score';
 import { stepsOf } from '@jambot/theory';
@@ -136,6 +138,7 @@ export function stateSection(
   bars: readonly BandBar[],
   edit: (text: string) => string = (text) => text,
   clock: () => number = () => performance.now(),
+  guides: readonly Guide[] = [],
 ): SectionStated {
   const t0 = clock();
   const foreseen = bars.map(foreseenOf);
@@ -166,7 +169,12 @@ export function stateSection(
   const { lock, filed } = scoreLock(source);
   const built = clock() - t0;
   // (played as a client plays the score, with the fragments it locks: what the page's own player sounds, #711)
-  const read = readScore({ text: source, unstated: null, lock, foreseen, cut }, filed, clock);
+  const read = readScore(
+    { text: source, unstated: null, lock, foreseen, cut },
+    filed,
+    clock,
+    guides,
+  );
   return { ...read, filed, cost: { ...read.cost, build: built } };
 }
 
@@ -186,13 +194,15 @@ export interface GivenScore {
 export const playScore = (
   { score, fragments }: GivenScore,
   clock: () => number = () => performance.now(),
-): SectionStated => readScore(score, fragments, clock);
+  guides: readonly Guide[] = [],
+): SectionStated => readScore(score, fragments, clock, guides);
 
 /** `playScore` over what of a score it reads, so the page that builds a score plays it as its clients do (#711). */
 function readScore(
   score: Pick<SectionScore, 'text' | 'unstated' | 'lock' | 'foreseen' | 'cut'>,
   fragments: readonly FragmentText[],
   clock: () => number,
+  guides: readonly Guide[],
 ): SectionStated {
   const { text: source, foreseen, cut, unstated } = score;
   const none = {
@@ -219,8 +229,8 @@ function readScore(
   const t1 = clock();
   try {
     const resolve = scoreResolve(source, fragments);
-    // (the click this page passes its band, never sent: #765)
-    const clicked = withClick(source, resolve);
+    // (the click and the guides this page passes its band, never sent: #765, #784)
+    const clicked = withGuides(withClick(source, resolve), guides, resolve);
     const plan = compileSection(clicked, resolve);
     const read = scoreFrame(source, plan, foreseen.length, resolve);
     const t2 = clock();
@@ -230,7 +240,7 @@ function readScore(
         read: { lacks: 'cells reads no meter, tempo or key in its score' },
         cost: { build: 0, compile: t2 - t1, play: 0 },
       };
-    const played = playSection(clicked, framesOf(read, foreseen.length), plan);
+    const played = playSection(clicked, framesOf(read, foreseen.length), plan, guides);
     const outline = sectionOutline(plan);
     const t3 = clock();
     return {
@@ -276,10 +286,21 @@ export function warmSection(): readonly unknown[] {
 export interface SectionTexts {
   /** A song starts. */
   begin(): void;
-  /** Build, compile and play the bars as one text, and `answer` with what cells plays, once. */
-  ask(bars: readonly BandBar[], answer: (stated: SectionStated) => void): void;
-  /** Read, compile and play a score a host gave (#553), and `answer` with what cells plays, once. */
-  score(given: GivenScore, answer: (stated: SectionStated) => void): void;
+  /**
+   * Build, compile and play the bars as one text, and `answer` with what cells plays, once; with this page's `guides`
+   * passed to its band (#784), never in the text that is sent.
+   */
+  ask(
+    bars: readonly BandBar[],
+    answer: (stated: SectionStated) => void,
+    guides?: readonly Guide[],
+  ): void;
+  /** Read, compile and play a score a host gave (#553), and `answer` with what cells plays, once; with this page's `guides`. */
+  score(
+    given: GivenScore,
+    answer: (stated: SectionStated) => void,
+    guides?: readonly Guide[],
+  ): void;
   /** The song ended: nothing asked is answered any more. */
   end(): void;
 }
@@ -288,16 +309,18 @@ export interface SectionTexts {
 export function inlineTexts(edit?: (text: string) => string): SectionTexts {
   return {
     begin() {},
-    ask: (bars, answer) => answer(stateSection(bars, edit)),
-    score: (given, answer) => answer(playScore(given)),
+    ask: (bars, answer, guides = []) =>
+      answer(stateSection(bars, edit, () => performance.now(), guides)),
+    score: (given, answer, guides = []) =>
+      answer(playScore(given, () => performance.now(), guides)),
     end() {},
   };
 }
 
 /** What the page asks the worker: a section's bars to state, a score a host gave to play, or to warm up. */
 export type Ask =
-  | { readonly id: number; readonly bars: readonly BandBar[] }
-  | { readonly id: number; readonly score: GivenScore }
+  | { readonly id: number; readonly bars: readonly BandBar[]; readonly guides?: readonly Guide[] }
+  | { readonly id: number; readonly score: GivenScore; readonly guides?: readonly Guide[] }
   | { readonly id: number; readonly warm: true };
 
 /** What the worker answers, under the ask's id: what the bars state, or nothing to a warm-up. */
@@ -312,8 +335,9 @@ export function answerAsk(ask: Ask): Answer {
     warmSection();
     return { id: ask.id, stated: null };
   }
-  if ('score' in ask) return { id: ask.id, stated: playScore(ask.score) };
-  return { id: ask.id, stated: stateSection(ask.bars) };
+  const now = () => performance.now();
+  if ('score' in ask) return { id: ask.id, stated: playScore(ask.score, now, ask.guides) };
+  return { id: ask.id, stated: stateSection(ask.bars, undefined, now, ask.guides) };
 }
 
 /** The part of a `Worker` this needs, so a test can stand in for one. */
@@ -336,18 +360,26 @@ export class WorkerTexts implements SectionTexts {
     this.#jobs.begin((id) => ({ id, warm: true }));
   }
 
-  ask(bars: readonly BandBar[], answer: (stated: SectionStated) => void): void {
+  ask(
+    bars: readonly BandBar[],
+    answer: (stated: SectionStated) => void,
+    guides: readonly Guide[] = [],
+  ): void {
     this.#jobs.post(
-      (id) => ({ id, bars }),
-      () => stateSection(bars),
+      (id) => ({ id, bars, guides }),
+      () => stateSection(bars, undefined, () => performance.now(), guides),
       answer,
     );
   }
 
-  score(given: GivenScore, answer: (stated: SectionStated) => void): void {
+  score(
+    given: GivenScore,
+    answer: (stated: SectionStated) => void,
+    guides: readonly Guide[] = [],
+  ): void {
     this.#jobs.post(
-      (id) => ({ id, score: given }),
-      () => playScore(given),
+      (id) => ({ id, score: given, guides }),
+      () => playScore(given, () => performance.now(), guides),
       answer,
     );
   }

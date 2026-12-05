@@ -99,6 +99,7 @@ import {
   withMeter,
 } from '@jambot/engine';
 import {
+  type Guide,
   type HeardChord,
   type Outline,
   type PlayedBar,
@@ -230,6 +231,17 @@ export interface ShadowClick {
   readonly duration: number;
   /** Whether it starts its bar. */
   readonly downbeat: boolean;
+}
+
+/** A note of a guide as a tick lays it (#784): the guide's id, its step from the song's start, when it sounds, its pitch, velocity and length. */
+export interface ShadowGuideNote {
+  readonly guide: string;
+  readonly step: number;
+  readonly seconds: number;
+  readonly note: number;
+  readonly velocity: number;
+  /** How long it is held, in seconds. */
+  readonly duration: number;
 }
 
 /** The click a tick laid: its notes, and the steps whose bars cells states. */
@@ -422,6 +434,15 @@ export class Shadow {
   clicks: ShadowClicks = { stated: new Set(), notes: [] };
 
   /**
+   * The guides this page passes its band (#784), asked for each score it reads: a guide turned on or off plays from the
+   * next score read. Never in a score it tells.
+   */
+  guides: () => readonly Guide[] = () => [];
+
+  /** The guides' notes the latest tick laid, where cells states the bar, each at the moment it sounds. */
+  guideNotes: readonly ShadowGuideNote[] = [];
+
+  /**
    * `clock` is the page's, in milliseconds, which the cost is timed on;
    * `texts` builds, compiles and plays each section's text: a worker in
    * the app, on this thread where none is given.
@@ -525,7 +546,7 @@ export class Shadow {
     const bars = score.foreseen.map((_, i) => score.bar + i);
     this.stated?.(statedBars(score, 'reading'));
     this.#ask({ asked, bars, forecast: [], textStart: score.step, main: null, score }, (answer) =>
-      this.#texts.score(given, answer),
+      this.#texts.score(given, answer, this.guides()),
     );
   }
 
@@ -697,7 +718,7 @@ export class Shadow {
       // (its bars are being read until the answer comes: a bar laid meanwhile is lacked, as on a client; its digest unread)
       this.stated?.(run.map((b) => ({ bar: b.bar, foreseen: '', kind: 'reading' })));
       try {
-        this.#ask(pending, (answer) => this.#texts.ask(run, answer));
+        this.#ask(pending, (answer) => this.#texts.ask(run, answer, this.guides()));
       } catch (error) {
         // (an ask that throws is answered by no one: its bars are lacked, and why said)
         const why = `its score could not be written: ${String(error)}`;
@@ -839,6 +860,7 @@ export class Shadow {
     const late: LateEvent[] = [];
     const stated = new Set<number>();
     const clicks: ShadowClick[] = [];
+    const guided: ShadowGuideNote[] = [];
     const theirsLate = (bar: number, inBar: number) =>
       output.lateEvents.filter((e) => e.bar === bar && e.event.step === inBar);
     for (const step of output.steps) {
@@ -879,8 +901,19 @@ export class Shadow {
             duration: Math.max(m.length, 0.5) * step.length,
             downbeat: inBar === 0,
           });
+      for (const g of this.#bars.get(bar)!.played!.guides)
+        if (Math.round(g.step) === inBar)
+          guided.push({
+            guide: g.guide,
+            step: step.step,
+            seconds: soundsAt(step),
+            note: g.note,
+            velocity: g.velocity,
+            duration: g.length * step.length,
+          });
     }
     this.clicks = { stated, notes: clicks };
+    this.guideNotes = guided;
     for (const step of output.passedSteps) {
       const bar = clock.barAt(step);
       const inBar = step - clock.barStart(bar);

@@ -6,6 +6,7 @@
 
 import type { Part, PitchedPart, ScheduledStep, TimbreFor } from '@jambot/engine';
 import type { Weight } from '@jambot/theory';
+import type { MemberRow } from '../midi/channels.ts';
 import { drumKit } from './drums.ts';
 import { clickVoice } from './metronome-click.ts';
 import { voices } from './voices.ts';
@@ -48,10 +49,17 @@ export interface Output {
    */
   click?(weight: Weight, seconds: number, gain: number): void;
   /**
-   * A note of a member of the band outside the feel (the click, #765), to MIDI alone: where the setup's row for it
-   * crosses an output, on that crossing's channel. The built-in synth sounds the click through `click`.
+   * A note of a member of the band outside the feel (the click, #765) or of a guide (`guide:<id>`, #784), to MIDI alone:
+   * where the setup's row for it crosses an output, on that crossing's channel. The built-in synth sounds the click
+   * through `click`, and never a guide.
    */
-  member?(member: 'click', note: number, velocity: number, seconds: number, duration: number): void;
+  member?(
+    member: MemberRow,
+    note: number,
+    velocity: number,
+    seconds: number,
+    duration: number,
+  ): void;
   /** Fade out everything scheduled so far, and play on afresh. */
   silence(): void;
   /** Silence anything MIDI might still be holding, without stopping playback. */

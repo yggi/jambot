@@ -15,6 +15,8 @@
   a new book (`MidiSettings.book`), applied at once: `band-output.ts`
   silences what an old route held before adopting the new.
 
+  Guides (`GuideDeck`, `midi/guides.svelte.ts`, #784) are listed under the
+  panels (`GuideList`); each the setup has active is a row after the keys'.
   Control panels (`PanelDeck`, `midi/panels.svelte.ts`; webmidi decisions 005
   and 007): the library's panels are chips over the patch that add them to the
   setup; an active panel is a row (what it sends, routed to outputs like an
@@ -46,13 +48,17 @@
   import { PanelEditor, PanelView } from '@yggi/webmidi/ui/panels';
   import { panelOf } from '@yggi/webmidi/panels';
   import type { PanelDeck } from '../midi/panels.svelte.ts';
+  import type { GuideDeck } from '../midi/guides.svelte.ts';
+  import GuideList from './GuideList.svelte';
   import {
     BAND,
     BAND_PARTS,
     BAND_ROWS,
+    bandRows,
     channelsTo,
     missingOutputs,
     synthPlays,
+    withoutGuide,
   } from '../midi/patch.ts';
   import type { MidiSettings } from '../midi/settings.svelte.ts';
   import Fader from './Fader.svelte';
@@ -90,6 +96,8 @@
     onvolume?: (volume: number) => void;
     /** The control panels: the library and the ones playing. None: no panels here. */
     deck?: PanelDeck;
+    /** The guides of this device (#784): the library, and the ones the setup has active, each a row. None: no guides here. */
+    guides?: GuideDeck;
   }
 
   let {
@@ -109,7 +117,11 @@
     volume = 1,
     onvolume,
     deck,
+    guides,
   }: Props = $props();
+
+  /** The band's rows, and a row for each guide the setup has active. */
+  const rows = $derived(guides ? bandRows(guides.active) : BAND_ROWS);
 
   const setup = $derived(settings.setup);
   const missing = $derived(missingOutputs(setup, ports.outputs));
@@ -206,7 +218,7 @@
         <PatchMatrix
           book={settings.book}
           context={BAND}
-          rows={BAND_ROWS}
+          {rows}
           inputs={ports.inputs}
           outputs={ports.outputs}
           heardBy="the Muse"
@@ -280,6 +292,9 @@
             </p>
           {/if}
         </section>
+      {/if}
+      {#if guides}
+        <GuideList {guides} onremove={(id) => change(withoutGuide(settings.book, id))} />
       {/if}
       {#if output}
         <div class="devices" role="group" aria-label="Device settings">

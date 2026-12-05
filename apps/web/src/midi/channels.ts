@@ -27,8 +27,23 @@ export type PartChannels = Readonly<Partial<Record<BandRow, number | readonly nu
 export const MEMBERS = ['click'] as const;
 export type Member = (typeof MEMBERS)[number];
 
-/** A row of the band's patch that sends notes: a part, or a member outside the feel. */
-export type BandRow = Part | Member;
+/**
+ * A guide's row (#784, yggi/cells decision 112): one for each guide a setup has active, by the guide's id, routed to MIDI
+ * by its crossings as the click is, on no output until crossed. A guide is the client's own, never the score's.
+ */
+export type GuideRow = `guide:${string}`;
+
+/** A guide's row by its id. */
+export const guideRow = (id: string): GuideRow => `guide:${id}`;
+
+/** Whether a row of the band's routes is a guide's. */
+export const isGuideRow = (row: string): row is GuideRow => row.startsWith('guide:');
+
+/** A row of the band's patch that sends notes beside the parts, played as written: a member outside the feel, or a guide. */
+export type MemberRow = Member | GuideRow;
+
+/** A row of the band's patch that sends notes: a part, a member outside the feel, or a guide. */
+export type BandRow = Part | MemberRow;
 
 /** The channels a part or a member is on, ascending: none for one not routed. */
 export const channelsOfPart = (channels: PartChannels, part: BandRow): readonly number[] => {
