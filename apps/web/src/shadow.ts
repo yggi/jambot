@@ -89,6 +89,7 @@ import {
   type TransportEnv,
   type TransportOutput,
   band,
+  soundsAt,
   bandEnvAt,
   clockOf,
   clockOfTransport,
@@ -219,6 +220,24 @@ export interface ShadowTick {
 }
 
 /** What cells plays in one bar, from the latest text that states it. */
+/** A note of the click member as a tick lays it: its step from the song's start, when it sounds, its pitch and velocity. */
+export interface ShadowClick {
+  readonly step: number;
+  readonly seconds: number;
+  readonly note: number;
+  readonly velocity: number;
+  /** How long it is held, in seconds. */
+  readonly duration: number;
+  /** Whether it starts its bar. */
+  readonly downbeat: boolean;
+}
+
+/** The click a tick laid: its notes, and the steps whose bars cells states. */
+export interface ShadowClicks {
+  readonly stated: ReadonlySet<number>;
+  readonly notes: readonly ShadowClick[];
+}
+
 interface StatedBar {
   readonly bar: number;
   /** The ask whose answer it is, and how it came. */
@@ -394,6 +413,13 @@ export class Shadow {
     given: null,
   };
   #late = 0;
+
+  /**
+   * The click the latest tick laid (#765): the click member's notes where cells states the bar, each at the moment it
+   * sounds on the transport's clock, and the steps of those bars, which the metronome clicks from the score; a step
+   * of a gap is none of them, and clicked from the grid as before.
+   */
+  clicks: ShadowClicks = { stated: new Set(), notes: [] };
 
   /**
    * `clock` is the page's, in milliseconds, which the cost is timed on;
@@ -811,6 +837,8 @@ export class Shadow {
     const clock = clockOfTransport(carried);
     const played: TimedEvent[] = [];
     const late: LateEvent[] = [];
+    const stated = new Set<number>();
+    const clicks: ShadowClick[] = [];
     const theirsLate = (bar: number, inBar: number) =>
       output.lateEvents.filter((e) => e.bar === bar && e.event.step === inBar);
     for (const step of output.steps) {
@@ -840,7 +868,19 @@ export class Shadow {
       );
       played.push(...mine);
       this.#played.cells += mine.length;
+      stated.add(step.step);
+      for (const m of this.#bars.get(bar)!.played!.members)
+        if (m.member === 'click' && Math.round(m.step) === inBar)
+          clicks.push({
+            step: step.step,
+            seconds: soundsAt(step),
+            note: m.note,
+            velocity: m.velocity,
+            duration: Math.max(m.length, 0.5) * step.length,
+            downbeat: inBar === 0,
+          });
     }
+    this.clicks = { stated, notes: clicks };
     for (const step of output.passedSteps) {
       const bar = clock.barAt(step);
       const inBar = step - clock.barStart(bar);

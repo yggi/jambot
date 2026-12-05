@@ -46,6 +46,7 @@ import {
   sectionTextOf,
   statedChords,
   swingText,
+  withClick,
   writtenNotes,
 } from '@jambot/score';
 import { stepsOf } from '@jambot/theory';
@@ -218,7 +219,9 @@ function readScore(
   const t1 = clock();
   try {
     const resolve = scoreResolve(source, fragments);
-    const plan = compileSection(source, resolve);
+    // (the click this page passes its band, never sent: #765)
+    const clicked = withClick(source, resolve);
+    const plan = compileSection(clicked, resolve);
     const read = scoreFrame(source, plan, foreseen.length, resolve);
     const t2 = clock();
     if (!read)
@@ -227,7 +230,7 @@ function readScore(
         read: { lacks: 'cells reads no meter, tempo or key in its score' },
         cost: { build: 0, compile: t2 - t1, play: 0 },
       };
-    const played = playSection(source, framesOf(read, foreseen.length), plan);
+    const played = playSection(clicked, framesOf(read, foreseen.length), plan);
     const outline = sectionOutline(plan);
     const t3 = clock();
     return {

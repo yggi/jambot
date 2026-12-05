@@ -68,7 +68,7 @@ const stored = (over: Record<string, unknown> = {}) => ({
 const port = (): MidiPort => ({ send: () => {} });
 
 describe('the band’s rows', () => {
-  it('are the five parts, the drums a kit with its sounds, then the keys; an input plays any part (#564), not the keys', () => {
+  it('are the five parts, the drums a kit with its sounds, the click (#765), then the keys; an input plays any part (#564), not the click or the keys', () => {
     expect(BAND_ROWS.map((r) => [r.id, r.kind, r.playable ?? true])).toEqual([
       ['lead', 'voice', true],
       ['bass', 'voice', true],
@@ -78,6 +78,7 @@ describe('the band’s rows', () => {
       ...(
         ['kick', 'rim', 'snare', 'clap', 'closedHat', 'pedalHat', 'openHat', 'ride'] as const
       ).map((sound) => [`drum:${sound}`, 'member', true]),
+      ['click', 'voice', false],
       [KEYS, 'voice', false],
     ]);
     expect(BAND_ROWS.filter((r) => r.kind === 'member').map((r) => r.note)).toEqual([
@@ -87,6 +88,14 @@ describe('the band’s rows', () => {
 });
 
 describe('what the band sends to each output', () => {
+  it('sends the click to no output until its row is crossed, then on the crossing’s channel (#765)', () => {
+    const book = fromJambot(stored({ outPortId: 'out-1' }), PORTS);
+    const [route] = bandRoutes(book, () => port());
+    expect(route!.channels.click).toBeUndefined();
+    const crossed = withCrossing(book, BAND, 'click', route!.key, 16);
+    expect(bandRoutes(crossed, () => port())[0]!.channels.click).toBe(16);
+  });
+
   it('sends a migrated store’s five parts on their channels, in the order it kept them, to its one output', () => {
     const book = fromJambot(stored({ outPortId: 'out-1', clock: true }), PORTS);
     const p = port();

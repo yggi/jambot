@@ -49,8 +49,21 @@ describe('a track pill', () => {
     expect(screen.getByText('the lane')).toBeInTheDocument();
   });
 
+  it('has no solo where it is given none: the click (#765)', () => {
+    render(TrackPill, { label: 'Click', fader: true, children });
+    expect(screen.getByRole('button', { name: 'Mute Click' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Solo Click' })).toBeNull();
+  });
+
   it('shows the pressed mute and solo', () => {
-    render(TrackPill, { label: 'Lead', fader: true, muted: true, soloed: false, children });
+    render(TrackPill, {
+      label: 'Lead',
+      fader: true,
+      muted: true,
+      soloed: false,
+      onsolo: () => {},
+      children,
+    });
     expect(screen.getByRole('button', { name: 'Mute Lead' })).toHaveAttribute(
       'aria-pressed',
       'true',

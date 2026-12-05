@@ -8,7 +8,7 @@ import {
   band,
   presetSwing,
 } from '@jambot/engine';
-import { playSection } from '@jambot/score';
+import { playSection, withClick } from '@jambot/score';
 import { hostScoreOf, scoreFor } from '@jambot/session';
 import { describe, expect, it } from 'vitest';
 import {
@@ -154,8 +154,9 @@ describe('a section’s score on the wire, host to client (#446, #553)', () => {
       // (what the score files is the host's to send: a score given files none of its own)
       expect(timeless(client)).toEqual({ ...timeless(host), filed: [] });
       expect(host.lock.length).toBeGreaterThan(0);
-      // One frame, read off the score, stands for every bar of it: each bar's own reads the same.
-      expect(client.played).toEqual(playSection(host.source, bars));
+      // One frame, read off the score, stands for every bar of it: each bar's own reads the same; the client passes
+      // its band the click, as the host's page does (#765).
+      expect(client.played).toEqual(playSection(withClick(host.source), bars));
     },
   );
 

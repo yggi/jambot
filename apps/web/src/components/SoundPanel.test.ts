@@ -98,13 +98,25 @@ describe('SoundPanel', () => {
     expect(settings.setup.name).toBe('Jambot - custom');
   });
 
-  it('patches the clock, the five parts, the keys, then each input with what it plays (a kit’s members are no rows: webmidi v0.5.0)', () => {
+  it('patches the clock, the five parts, the click (#765), the keys, then each input with what it plays (a kit’s members are no rows: webmidi v0.5.0)', () => {
     panel();
     const rows = within(screen.getByRole('table'))
       .getAllByRole('rowheader')
       .map((h) => h.querySelector('.label')?.textContent);
-    expect(rows).toEqual(['Clock', 'Lead', 'Bass', 'Pad', 'Stab', 'Drums', 'Keys', 'KeyStep']);
+    expect(rows).toEqual([
+      'Clock',
+      'Lead',
+      'Bass',
+      'Pad',
+      'Stab',
+      'Drums',
+      'Click',
+      'Keys',
+      'KeyStep',
+    ]);
     expect(jack('Lead', 'No device')).toHaveAccessibleName('Lead to No device: channel 1');
+    // (the click goes to no output until a person crosses it)
+    expect(jack('Click', 'No device')).toHaveAccessibleName('Click to No device: not sent');
     expect(jack('Drums', 'No device')).toHaveAccessibleName('Drums to No device: channel 10');
     expect(jack('Keys', 'No device')).toHaveAccessibleName('Keys to No device: not sent');
     expect(

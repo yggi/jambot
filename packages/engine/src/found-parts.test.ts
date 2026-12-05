@@ -4,7 +4,7 @@
 import { METERS, type MeterName } from '@jambot/theory';
 import { describe, expect, it } from 'vitest';
 import { BASSIST } from './muse-line.ts';
-import { COUNT_FRAGMENTS, DEFAULT_COUNT, countAt, countHits } from './counts.ts';
+import { COUNT_FRAGMENTS, DEFAULT_COUNT, countAt, countHits, countSound } from './counts.ts';
 import { DRUMMER } from './band.ts';
 import { ENDING_FRAGMENTS, endingRead, sectionEnding } from './endings.ts';
 import { BAND_SOURCES, COMPOSER, OFFER, OFFER_FLOOR, drawnOnOffer, onOffer } from './facet.ts';
@@ -248,6 +248,16 @@ describe('the count-in from cells (#646)', () => {
     expect(countAt(stylePoint(named('Salsa').style), METERS['4/4'])).toBe('clave_count');
     expect(countAt(stylePoint(named('Swing jazz').style), METERS['4/4'])).toBe('hat_count');
     expect(countAt(stylePoint(named('Ambient').style), METERS['4/4'])).toBe(DEFAULT_COUNT);
+  });
+
+  it('names the sound each count clicks on, the kit member it takes, so a piece can pass it under a name of its own (#765)', () => {
+    expect(Object.fromEntries(COUNT_FRAGMENTS.map((f) => [f.id, countSound(f.id)]))).toEqual({
+      click: 'lowwoodblock',
+      stick_count: 'rim',
+      hat_count: 'ph',
+      clave_count: 'claves',
+    });
+    expect(countSound('no_such_count')).toBeNull();
   });
 });
 

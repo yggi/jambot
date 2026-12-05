@@ -1,4 +1,11 @@
-import { INITIAL_STYLE, PRESETS, countInSeconds, holding } from '@jambot/engine';
+import {
+  INITIAL_STYLE,
+  PRESETS,
+  STRAIGHT,
+  type ScheduledStep,
+  countInSeconds,
+  holding,
+} from '@jambot/engine';
 import { METERS, type Meter, type Weight, stepsOf } from '@jambot/theory';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Output } from './audio/output.ts';
@@ -236,5 +243,42 @@ describe('the metronome', () => {
       );
       expect([name, metronome.pulses]).toEqual([name, meter.heights.length]);
     }
+  });
+});
+
+describe('the click member (#765)', () => {
+  it('clicks a bar cells states from the score’s click notes, sends each to MIDI at its velocity times the volume, and the grid’s pulses only where cells states none', () => {
+    const metronome = new Metronome();
+    metronome.on = true;
+    const clicks: [Weight, number][] = [];
+    const members: { note: number; velocity: number; seconds: number }[] = [];
+    const out: Output = {
+      currentTime: 0,
+      latency: 0,
+      resume: () => Promise.resolve(),
+      play: () => {},
+      silence: () => {},
+      click: (weight, seconds) => void clicks.push([weight, seconds]),
+      member: (_m, note, velocity, seconds) => void members.push({ note, velocity, seconds }),
+    };
+    const steps = [0, 4, 8].map((step) => ({
+      step,
+      seconds: 1 + step * 0.125,
+      length: 0.125,
+      swing: STRAIGHT,
+      pulse: { start: step, length: 4 },
+    })) as unknown as ScheduledStep[];
+    // (steps 0 and 4 in a bar cells states, its click a note on step 0 alone; step 8 clicked from the grid)
+    metronome.lay(out, steps, 0, undefined, {
+      stated: new Set([0, 4]),
+      notes: [{ step: 0, seconds: 1, note: 37, velocity: 100, duration: 0.1, downbeat: true }],
+    });
+    expect(members).toEqual([
+      { note: 37, velocity: Math.round(100 * metronome.volume), seconds: 1 },
+    ]);
+    expect(clicks).toEqual([
+      ['downbeat', 1],
+      ['pulse', 2],
+    ]);
   });
 });

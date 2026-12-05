@@ -7,10 +7,11 @@
  * #531), its notes worked out over the section
  * (`windowAt`) and sent through cells' MIDI out (`channelTable`, `router`,
  * `midiNote`), as Jambot's own MIDI out would hear them: 1 the lead, 2 the
- * bass, 3 the pad and the stab, 10 the drums. Two lines of the reading's own
- * go beside the text, on channels of their own: each bar's lap (15), which
- * says where cells holds each bar, and the harmony (16), so each chord is
- * read back too. A note's step, and a chord's, is read off cells' time
+ * bass, 3 the pad and the stab, 10 the drums, and 16 the click, a member of
+ * the band outside the feel (yggi/cells decision 110), read apart from the
+ * parts (`members`). Two lines of the reading's own go beside the text, on
+ * channels no band line uses: each bar's lap (13), which says where cells
+ * holds each bar, and the harmony (14), so each chord is read back too. A note's step, and a chord's, is read off cells' time
  * through the band's swing undone (`leanMap`'s `written`), and a note's
  * written length as its sounding length in those steps over the share its
  * line reads at its onset (cells' own `legato=` tracks), since cells sounds a
@@ -37,11 +38,20 @@ import {
   type Key,
   type MeterSwing,
   type VoiceSound,
+  countAt,
+  countSound,
   leanMap,
   leansOf,
   stepSeconds,
 } from '@jambot/engine';
-import { type Meter, formatNumeral, joinChord, stepsOf } from '@jambot/theory';
+import {
+  METERS,
+  type Meter,
+  type MeterName,
+  formatNumeral,
+  joinChord,
+  stepsOf,
+} from '@jambot/theory';
 import {
   type CompileResult,
   type DrumRole as FeelRole,
@@ -75,6 +85,29 @@ import {
 } from './section-text.ts';
 
 const CHANNEL_OF: Readonly<Record<NotePart, number>> = { lead: 1, bass: 2, comp: 3, drums: 10 };
+
+/**
+ * The band's members outside the feel, by the channel cells' MIDI card gives each: the click on 16 (yggi/cells
+ * decision 110, `&clickOut`). A member is no part: it plays as written, no performer's feel reads it, and no
+ * form's who-plays list silences it.
+ */
+export const MEMBER_CHANNEL = { click: 16 } as const;
+
+/** A member of the band outside the feel (`MEMBER_CHANNEL`). */
+export type Member = keyof typeof MEMBER_CHANNEL;
+
+/** The reading's own channels: each bar's lap and the harmony, past the band's parts and below its members. */
+const LAP_CHANNEL = 13;
+const HARMONY_CHANNEL = 14;
+
+/** A member's note read back: its step and length in the bar as written (the swing undone), its pitch and velocity. */
+export interface MemberNote {
+  readonly member: Member;
+  readonly step: number;
+  readonly note: number;
+  readonly velocity: number;
+  readonly length: number;
+}
 
 /** A chord as the harmony states it: its step, its numeral, and its notes as pitch classes, low to high. */
 export interface HeardChord extends StatedChord {
@@ -110,6 +143,8 @@ export interface PlayedBar {
   readonly roles: (FeelRole | undefined)[];
   /** Each note's voice's own sound, where the text gives it one (`soundOf`); none where its voice holds only a register. */
   readonly sounds: (VoiceSound | undefined)[];
+  /** The notes of the band's members outside the feel (the click), by onset; none where the score passes them no line. */
+  readonly members: MemberNote[];
 }
 
 /** What a section's text plays through cells: its notes and chords bar by bar, each bar's length, and what cells said. */
@@ -122,13 +157,14 @@ export interface PlayedSection {
 }
 
 /**
- * The reading's own lines, not counted: each bar's lap and the harmony, each on a channel of its own (15 and 16).
+ * The reading's own lines, not counted: each bar's lap and the harmony, each on a channel of its own (13 and 14), so
+ * that neither is read as a part or a member.
  * The harmony heard is `&harm` itself: a played table turns for the lines read through it (cells v0.6.0, yggi/cells#167).
  */
 const READING = [
   '&lap step=1m 0',
   '&readV loop=C4',
-  '&read map=midi ~!14 [&lap * &readV] [&harm * &readV]',
+  `&read map=midi ~!${LAP_CHANNEL - 1} [&lap * &readV] [&harm * &readV]`,
 ].join('\n');
 
 /** The share of its held length a note sounds, as cells reads its line's `legato=` at its onset. */
@@ -242,6 +278,32 @@ export const compileSection = (
   resolve: Resolve = resolveBand(text, resolveSeed),
 ): Plan => planOf(`${text}\n${READING}`, undefined, { resolve });
 
+/**
+ * A section's score as this client plays it, with the click passed to its band (#765, yggi/cells decision 110): the
+ * count found at the score's style and meter (`countAt`), the count-in's own, as the band's `&clickline`, played every
+ * bar: cells' `click` on the count's sound (`countSound`), passed under the click's own name. Like the band it is passed to, it is the client's, added here and never sent (decision 063 §1), so a score
+ * travels as it was written; one that passes a click of its own keeps it. The click is a member of the band outside
+ * the feel (`MEMBER_CHANNEL`): no part's notes move with it, and whether it is heard is this device's mix.
+ */
+export function withClick(text: string, resolve: Resolve = resolveBand(text, resolveSeed)): string {
+  if (/\bclickline=/.test(text) || !/\n\* from band\(/.test(text)) return text;
+  // (the score's meter as `meterLine` writes it: named where it isn't 4/4, the template's default)
+  const bar = /^&bar\b.*$/m.exec(text)?.[0];
+  if (bar === undefined) return text;
+  const name = (/\bmeter\s*=\s*"([^"]+)"|\bmeter\("([^"]+)"\)/.exec(bar)?.slice(1).find(Boolean) ??
+    '4/4') as MeterName;
+  const meter: Meter | undefined = METERS[name];
+  if (!meter) return text;
+  const count = countAt(scoreStyle(text, resolve) ?? CENTRE, meter);
+  // (the count's sound under the click's own name: a count's default takes the piece's line of its name, `&hat`)
+  const sound = countSound(count);
+  const line =
+    sound === null
+      ? `&clickline=count from ${count} &bar`
+      : `&clickTick=${sound} from gm_kit\n&clickline=count from click(tick=&clickTick) &bar`;
+  return text.replace(/\n\* from band\(/, `\n${line}\n* from band(clickline=&clickline, `);
+}
+
 export type { Outline, OutlineNode, OutlinePart } from '@yggi/cells';
 
 /**
@@ -305,7 +367,7 @@ export function playSection(
         : [];
     }),
   );
-  const laps = [...new Set(out.filter((n) => n.channel === 15).map((n) => n.at))]
+  const laps = [...new Set(out.filter((n) => n.channel === LAP_CHANNEL).map((n) => n.at))]
     .sort((a, b) => a - b)
     .slice(0, bars.length + 1);
   const end = laps[bars.length]!;
@@ -320,7 +382,9 @@ export function playSection(
     role: FeelRole | undefined;
     sound: VoiceSound | undefined;
   };
-  const read = bars.map(() => ({ timed: [] as Timed[] }));
+  const read = bars.map(() => ({ timed: [] as Timed[], members: [] as MemberNote[] }));
+  const memberOf = (channel: number) =>
+    (Object.keys(MEMBER_CHANNEL) as Member[]).find((m) => MEMBER_CHANNEL[m] === channel);
   const harmony = bars.map(() => new Map<number, number[]>());
   for (const n of out) {
     if (n.at >= end - 1e-9) continue;
@@ -330,9 +394,21 @@ export function playSection(
     const step = (laps[i + 1]! - from) / steps;
     const unswung = leanMap(leansOf(bar.swing), bar.meter);
     const stepOf = (seconds: number) => unswung.written((seconds - from) / step);
-    if (n.channel === 16) {
+    if (n.channel === HARMONY_CHANNEL) {
       const s = Math.round(stepOf(n.at));
       harmony[i]!.set(s, [...(harmony[i]!.get(s) ?? []), n.note]);
+      continue;
+    }
+    const member = memberOf(n.channel);
+    if (member) {
+      const onset = stepOf(n.at);
+      read[i]!.members.push({
+        member,
+        step: onset,
+        note: n.note,
+        velocity: n.velocity,
+        length: stepOf(n.end) - onset,
+      });
       continue;
     }
     const part = (Object.keys(CHANNEL_OF) as NotePart[]).find((p) => CHANNEL_OF[p] === n.channel);
@@ -357,8 +433,9 @@ export function playSection(
     });
   }
   return {
-    bars: read.map(({ timed }) => {
+    bars: read.map(({ timed, members }) => {
       timed.sort((a, b) => noteOrder(a.note, b.note));
+      members.sort((a, b) => a.step - b.step || a.note - b.note);
       return {
         notes: timed.map((t) => t.note),
         at: timed.map((t) => t.at),
@@ -368,6 +445,7 @@ export function playSection(
         lines: timed.map((t) => t.line),
         roles: timed.map((t) => t.role),
         sounds: timed.map((t) => t.sound),
+        members,
       };
     }),
     chords: harmony.map((h, i) =>
