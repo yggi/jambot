@@ -40,6 +40,8 @@ import {
   type SectionScore,
   codeOf,
   countLacked,
+  dropsFrom,
+  isChannelVoice,
   heardFrom,
   lackedIn,
   playerOf,
@@ -279,6 +281,89 @@ describe('the session protocol', () => {
     expect(readHostMessage(lacked)).toBeNull();
   });
 
+  it('reads a channel voice message of every status byte, its data bytes each of every value, and refuses every other (minor 4)', () => {
+    // Every status byte, 0x00 to 0xFF: a channel voice message's is 0x80 to 0xEF, one data byte after 0xC and 0xD.
+    for (let status = 0; status <= 0xff; status++) {
+      const voice = status >= 0x80 && status <= 0xef;
+      const one = status >> 4 === 0xc || status >> 4 === 0xd;
+      const hex = status.toString(16);
+      expect(isChannelVoice([status, 0]), hex).toBe(voice && one);
+      expect(isChannelVoice([status, 0, 127]), hex).toBe(voice && !one);
+      expect(isChannelVoice([status]), hex).toBe(false);
+      expect(isChannelVoice([status, 0, 0, 0]), hex).toBe(false);
+    }
+    // Every data byte's value from -1 to 128, in either place.
+    for (let data = -1; data <= 128; data++) {
+      const fits = data >= 0 && data <= 127;
+      expect(isChannelVoice([0x90, data, 64]), String(data)).toBe(fits);
+      expect(isChannelVoice([0x90, 60, data]), String(data)).toBe(fits);
+      expect(isChannelVoice([0xc0, data]), String(data)).toBe(fits);
+    }
+    for (const junk of [[0x90, 60.5, 64], ['144', 60, 64], '904064', null, [], {}])
+      expect(isChannelVoice(junk), JSON.stringify(junk)).toBe(false);
+  });
+
+  it('reads a bridge’s window of up to a played bar’s bound of messages, from a client and relayed, and none past it (minor 4)', () => {
+    const messages = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        time: 3 + i / 100,
+        bytes: [0x90 + (i % 16), 60, 100],
+      }));
+    for (const n of [0, 1, PLAYED_MOST]) {
+      const midi = { kind: 'midi', id: 'keys', messages: messages(n) };
+      expect(readClientMessage(midi), String(n)).toBe(midi);
+      expect(readHostMessage(midi), String(n)).toBe(midi);
+    }
+    const over = { kind: 'midi', id: 'keys', messages: messages(PLAYED_MOST + 1) };
+    expect([readClientMessage(over), readHostMessage(over)]).toEqual([null, null]);
+    // The rest of a client's bridge kinds go one way: a host's reader drops them.
+    for (const m of [
+      { kind: 'bridge', id: 'keys', name: 'Ada’s keys' },
+      { kind: 'bridge', id: 'keys', name: null },
+      { kind: 'take', id: 'c0/keys' },
+      { kind: 'untake', id: 'c0/keys' },
+    ]) {
+      expect(readClientMessage(m), m.kind).toBe(m);
+      expect(readHostMessage(m), m.kind).toBeNull();
+    }
+    const bridges = {
+      kind: 'bridges',
+      bridges: [{ id: 'c0/keys', name: 'Ada’s keys', player: 'c0' }],
+    };
+    expect([readHostMessage(bridges), readClientMessage(bridges)]).toEqual([bridges, null]);
+  });
+
+  it('drops from a listener what it plays, judges, forgets, nudges or offers, and nothing from a player, every kind a client sends', () => {
+    const kinds = [
+      'join',
+      'judged',
+      'played',
+      'forget',
+      'nudge',
+      'ping',
+      'lacked',
+      'leave',
+      'bridge',
+      'take',
+      'untake',
+      'midi',
+      'lost',
+    ] as const;
+    expect(kinds.filter((k) => dropsFrom('listener', k))).toEqual([
+      'judged',
+      'played',
+      'forget',
+      'nudge',
+      'bridge',
+      'midi',
+    ]);
+    for (const role of ROLES.filter((r) => r !== 'listener'))
+      expect(
+        kinds.filter((k) => dropsFrom(role, k)),
+        role,
+      ).toEqual([]);
+  });
+
   it('counts the bars each client lacked by why, every why, and the total a soak reads', () => {
     let counts = {};
     for (const why of LACKED_WHYS) counts = countLacked(counts, 'c0', why);
@@ -405,7 +490,7 @@ describe('the session protocol', () => {
   });
 
   it('admits a client of any minor of version 2, 30 on, and refuses one before it, every protocol from 0 to 40, and one without a name (#460, #553)', () => {
-    expect([PROTOCOL, FIRST_PROTOCOL]).toEqual([33, 30]);
+    expect([PROTOCOL, FIRST_PROTOCOL]).toEqual([34, 30]);
     for (let protocol = 0; protocol <= 40; protocol++) {
       expect(sameMajor(protocol), String(protocol)).toBe(protocol >= 30);
       const join = { kind: 'join', protocol, name: 'Ada' } as const;
@@ -510,7 +595,7 @@ describe('the session protocol', () => {
       played: shapeOf(playedBars()),
     }).toEqual(SHAPES);
     // The session contract (yggi/music-commons `contracts/session`) states the shapes of a
-    // judgement, the Muse's log and memory and a played bar as protocol 33 has them.
+    // judgement, the Muse's log and memory and a played bar as protocol 34 has them.
     const { judgement, log: hubLog, memory: hubMemory, played } = hub.shapes;
     expect({ judgement, log: hubLog, memory: hubMemory, played }).toEqual({
       judgement: SHAPES.judgement,
@@ -552,7 +637,7 @@ function playedJunk(): unknown[] {
 }
 
 const SHAPES = {
-  protocol: 33,
+  protocol: 34,
   conduct: [
     'bar: number',
     'entropy: number',

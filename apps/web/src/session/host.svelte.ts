@@ -70,6 +70,7 @@ import {
   type SentBar,
   conductOf,
   countLacked,
+  dropsFrom,
   fragmentsLacked,
   ledgerOf,
   scoreFor,
@@ -443,6 +444,8 @@ export class HostSession {
     const member = memberAt(this.#roster, from);
     if (!member) return;
     this.#lastHeard[from] = this.#wallNow();
+    // A listener, seated without the code of a session by code, reaches no Muse (#461), nor any player.
+    if (dropsFrom(member.role, message.kind)) return;
     switch (message.kind) {
       case 'ping': {
         const heard = this.#clocks.heardOffset();
@@ -452,12 +455,8 @@ export class HostSession {
       case 'judged':
       case 'played':
       case 'forget':
-        // A listener, seated without the code of a session by code, reaches no Muse (#461).
-        if (member.role === 'listener') return;
         return this.#contribute(message, member);
       case 'nudge':
-        // A listener's nudge reaches nothing, as what it plays doesn't.
-        if (member.role === 'listener') return;
         this.#player.nudgeFrom(message.target, message.by, this.#players());
         return this.#say(
           nudgedLine(this.#bar(), member.id, member.name, message.target, message.by),
