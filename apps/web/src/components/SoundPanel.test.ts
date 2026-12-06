@@ -6,6 +6,7 @@ import {
   BUILT_IN,
   HEARD,
   addOutput,
+  bridgesOf,
   chooseDevice,
   inputRow,
   panelKey,
@@ -19,6 +20,7 @@ import { MidiSettings } from '../midi/settings.svelte.ts';
 import { PanelDeck } from '../midi/panels.svelte.ts';
 import { GuideDeck, memoryGuideStore } from '../midi/guides.svelte.ts';
 import { guideRow } from '../midi/channels.ts';
+import { BridgeDeck, type BridgeWire } from '../session/bridges.svelte.ts';
 import SoundPanel from './SoundPanel.svelte';
 
 beforeEach(() => localStorage.clear());
@@ -499,5 +501,59 @@ describe('SoundPanel', () => {
       panel({ settings: onJuno() });
       expect(screen.queryByRole('button', { name: 'New panel' })).toBeNull();
     });
+  });
+});
+
+/** A session that carries bridges, Ada's keys offered in it, and this device's bridges riding it. */
+function bridged(carries = true) {
+  const wire: BridgeWire = {
+    carries,
+    offers: true,
+    bridges: [{ id: 'c0/keys', name: 'Ada’s keys', player: 'c0' }],
+    link: 1,
+    bridged: null,
+    mine: () => false,
+    offer: vi.fn(),
+    take: vi.fn(),
+    untake: vi.fn(),
+    send: vi.fn(),
+    offset: () => 0,
+  };
+  const settings = onJuno();
+  const bridges = new BridgeDeck([wire], {
+    book: () => settings.book,
+    now: () => 0,
+    sendAt: () => {},
+  });
+  return { settings, bridges, wire };
+}
+
+describe('the bridges in the patch (#785 step 5)', () => {
+  it('draws the bridges others offer as chips that take them, and offers an output by its name', async () => {
+    const { settings, bridges } = bridged();
+    panel({ settings, bridges });
+    await fireEvent.click(screen.getByRole('button', { name: '+ Ada’s keys' }));
+    expect(bridgesOf(settings.setup, 'in')).toEqual(['Ada’s keys']);
+    // Taken, it is a row of the patch and listed with how it plays, stamped by default.
+    const plays = screen.getByRole('combobox', { name: 'How Ada’s keys plays' });
+    expect(plays).toHaveValue('stamped');
+    await fireEvent.change(plays, { target: { value: 'heard' } });
+    expect(bridges.timing).toEqual({ 'Ada’s keys': 'heard' });
+    await fireEvent.click(screen.getByRole('button', { name: 'Offer an output…' }));
+    await fireEvent.input(screen.getByRole('textbox', { name: 'The bridge’s name' }), {
+      target: { value: 'Bo’s pads' },
+    });
+    await fireEvent.click(screen.getByRole('button', { name: 'Offer' }));
+    expect(bridgesOf(settings.setup, 'out')).toEqual(['Bo’s pads']);
+  });
+
+  it('draws no bridge while no session carries them, and none where the app gives none', () => {
+    const { settings, bridges } = bridged(false);
+    panel({ settings, bridges });
+    expect(screen.queryByRole('button', { name: 'Offer an output…' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Bridges' })).toBeNull();
+    cleanup();
+    panel({ settings: bridged().settings });
+    expect(screen.queryByRole('button', { name: 'Offer an output…' })).toBeNull();
   });
 });

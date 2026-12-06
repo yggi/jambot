@@ -92,6 +92,15 @@ describe('this device’s bridges in a session (#785 step 4)', () => {
     expect(wire.told).toEqual([]);
   });
 
+  it('names the bridges others offer for the patch to draw, and none where no session carries bridges', () => {
+    const { wire, deck } = rig();
+    expect(deck.offered).toEqual([]);
+    wire.list({ id: 'me/Bo’s pads', name: 'Bo’s pads', player: 'me' }, ADA);
+    expect(deck.offered).toEqual(['Ada’s keys']);
+    wire.carries = false;
+    expect(deck.offered).toBeNull();
+  });
+
   it('offers nothing as a listener, and nothing to a session that carries no bridges', () => {
     const { wire, deck } = rig();
     wire.offers = false;

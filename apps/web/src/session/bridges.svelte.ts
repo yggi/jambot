@@ -105,6 +105,16 @@ export class BridgeDeck {
     for (const wire of wires) wire.bridged = listener;
   }
 
+  /**
+   * The names of the bridges other players offer in the session open, as
+   * the patch draws them (webmidi's `PatchMatrix` `bridges.offered`), or
+   * null where no session carries bridges: none drawn.
+   */
+  get offered(): readonly string[] | null {
+    const wire = this.#wire();
+    return wire && wire.bridges.filter((b) => !wire.mine(b)).map((b) => b.name);
+  }
+
   /** The bridges taken now. */
   get taken(): readonly Bridge[] {
     return this.#taken;

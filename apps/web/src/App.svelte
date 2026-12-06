@@ -400,6 +400,7 @@
       onmeasure={(key, run) => device.measureLink(key, run)}
       deck={device.panels}
       guides={device.guides}
+      {...device.bridges ? { bridges: device.bridges } : {}}
       volume={device.volume}
       onvolume={(volume) => (device.volume = volume)}
     />
