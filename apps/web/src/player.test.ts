@@ -2247,7 +2247,7 @@ describe('the player learns, as a host keeps what its band learned (#398)', () =
         },
       ]);
       expect(progressions[0]!.fragment.text, part).toMatch(
-        /^&harm from &key\n&harm over=&key step=1m cycle=8 /,
+        /^&harm from &key\n&harm over=&key step=1m%8 /,
       );
       expect(leads, part).toEqual([]);
     }

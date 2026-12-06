@@ -171,7 +171,7 @@ const roleOf = ({ line, note, step }: Hit, meter: Meter): DrumRole | null =>
 
 /**
  * A fragment's hits under a meter played straight, over its lap (the most
- * bars a line of it laps, `cycle=`): cells' `hitsOf`, its lines read from one
+ * bars a line of it laps, its `%`): cells' `hitsOf`, its lines read from one
  * compile in their union with the meter, through cells' MIDI out on channel
  * 10, each hit on its role (`roleOf`). Null where the meter has no name in
  * cells, the fragment no mix of its lines, a hit falls off the steps, or one

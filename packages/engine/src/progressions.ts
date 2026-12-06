@@ -7,7 +7,7 @@
  * compiler into the chord slots a theme plays (`readProgression`).
  *
  * A progression is eight bars of triads over the key, `&harm over=&key
- * step=1m cycle=8`, as cells' seeds write them: each bar a stack on a degree
+ * step=1m%8`, as cells' seeds write them: each bar a stack on a degree
  * of the key, `[d,d+2,d+4]`, or two, a bar's halves, `[[0,2,4] [3,5,7]]`; a
  * run of one chord as `!n`, so a vamp the Muse hears is stated as the seed
  * that plays it, and filing it adds to the seed (identity). It is read on a
@@ -93,7 +93,7 @@ export function progressionText(notes: readonly HarmonySlot[]): string {
     runs.push(n > 1 ? `${bars[b]}!${n}` : bars[b]!);
     b += n;
   }
-  return `&harm from &key\n&harm over=&key step=1m cycle=${lap} ${runs.join(' ')}`;
+  return `&harm from &key\n&harm over=&key step=1m%${lap} ${runs.join(' ')}`;
 }
 
 /**
@@ -163,9 +163,9 @@ export function readProgression(text: string, meter: Meter): HarmonyRead | null 
 
 /**
  * A section's progression stated as the seed that reads as it, in the seed's own words, else as `progressionText`
- * writes it: a seed of a shorter lap read again (`[0,2,4] [5,7,9] [2,4,6] [6,8,10]` at `cycle=4`) and one whose held
- * chords are written out (Korobeiniki's changes, `[0,2,4] [0,2,4]` at `cycle=8`, which cells' `sameText` keeps apart
- * from `[0,2,4]!2` in a cell with `cycle=`, yggi/cells#710) are each known as that seed, by what they play.
+ * writes it: a seed of a shorter lap read again (`[0,2,4] [5,7,9] [2,4,6] [6,8,10]` at `step=1m%4`) and one whose held
+ * chords are written out (Korobeiniki's changes, `[0,2,4] [0,2,4]` at `step=1m%8`, which cells' `sameText` keeps apart
+ * from `[0,2,4]!2` in a cell with a lap (`%`), yggi/cells#710) are each known as that seed, by what they play.
  * A progression reads the same in every named meter, so 4/4's reading is the key.
  */
 export function seedTextOf(
