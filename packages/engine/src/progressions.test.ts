@@ -40,7 +40,7 @@ const VAMP_SEEDS = READ_SEEDS.filter(
 describe("cells' harmonies read into a theme's slots (#425)", () => {
   it('reads a lap that fills a section a whole number of times read again to its end: four bars twice, two bars four times; none of twelve (#517, yggi/cells#540)', () => {
     const cadence = HARMONY_FRAGMENTS.find((f) => f.id === 'dark_cadence')!;
-    expect(cadence.text).toMatch(/ cycle=4 /);
+    expect(cadence.text).toMatch(/ step=1m%4 /);
     // (i VI iv V, a bar each, twice)
     expect(
       readProgression(cadence.text, METERS['4/4'])!.notes.map((n) => [n.step / 16, n.degree]),
@@ -67,7 +67,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       expect(readProgression(progressionText(read.notes), METERS[name])).toEqual(read);
     }
     expect(progressionText(readProgression(blues.text, METERS['4/4'])!.notes)).toBe(
-      '&harm from &key\n&harm over=&key step=1m cycle=12 [0,2,4,6]!4 [3,5,7,9]!2 [0,2,4,6]!2 [4,6,8,10] [3,5,7,9] [0,2,4,6] [4,6,8,10]',
+      '&harm from &key\n&harm over=&key step=1m%12 [0,2,4,6]!4 [3,5,7,9]!2 [0,2,4,6]!2 [4,6,8,10] [3,5,7,9] [0,2,4,6] [4,6,8,10]',
     );
   });
 
@@ -117,7 +117,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
     for (const f of READ_SEEDS)
       expect(stated(readProgression(f.text, METERS['4/4'])!.notes), f.id).toBe(f.text.trim());
     // (`progressionText` alone spells some otherwise: Korobeiniki's changes write a chord held two bars twice,
-    // `[0,2,4] [0,2,4]`, where it writes `[0,2,4]!2`, which cells' `sameText` keeps apart in a cell with `cycle=`,
+    // `[0,2,4] [0,2,4]`, where it writes `[0,2,4]!2`, which cells' `sameText` keeps apart in a cell with a lap (`step=1m%8`),
     // yggi/cells#710; a lap read again it writes out to eight bars, a lap of 12 as its 12; and two chords to the bar, `step=2n`, it writes a
     // bar's two halves, `[[0,2,4,6,8] [5,7,9,11,13]]`; and, since cells v0.26.0 writes a seed's style on its
     // declaration line, #436, the eight whose `&harm from &key style=…` it leaves out)
@@ -175,7 +175,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
   it('reads a stack beyond the triad on its root as written: its tones as degrees of the key, each with its accidental (#539)', () => {
     // (the minor line cliché, the Neapolitan, the augmented third, the raised dominant and the diminished seventh)
     const text =
-      '&harm over=&key step=1m cycle=8 [0,2,4] [0,2,4,6#] [0,2,4,6] [0,2,4,5#] [1b,3,5] [2,4,6#] [6#,8,10,12] [4,6#,8]';
+      '&harm over=&key step=1m%8 [0,2,4] [0,2,4,6#] [0,2,4,6] [0,2,4,5#] [1b,3,5] [2,4,6#] [6#,8,10,12] [4,6#,8]';
     const tone = (degree: number, alter = 0) => ({ degree, alter });
     const read = readProgression(text, METERS['4/4'])!;
     expect(read.notes).toEqual([
@@ -197,12 +197,12 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
   it('reads no text that isn’t a lap of whole bars, of stacks of 3 to 5 tones on the key’s degrees, each altered a semitone at most, on a bar’s start or its half', () => {
     for (const text of [
       // (a lap of a bar and a half)
-      '&harm over=&key step=2n cycle=3 [0,2,4]!3',
-      '&harm over=&key step=1m cycle=8 [0,2,4]!4 [0,4]!4',
-      '&harm over=&key step=1m cycle=8 [0,2,4]!4 [0,2,4,6,8,10]!4',
-      '&harm over=&key step=1m cycle=8 [0,2,4]!4 [0,2bb,4]!4',
-      '&harm over=&key step=4n cycle=32 [0,2,4]!32',
-      '&harm over=&key step=1m cycle=8 [[0,2,4] [3,5,7] [4,6,8]] [0,2,4]!7',
+      '&harm over=&key step=2n%3 [0,2,4]!3',
+      '&harm over=&key step=1m%8 [0,2,4]!4 [0,4]!4',
+      '&harm over=&key step=1m%8 [0,2,4]!4 [0,2,4,6,8,10]!4',
+      '&harm over=&key step=1m%8 [0,2,4]!4 [0,2bb,4]!4',
+      '&harm over=&key step=4n%32 [0,2,4]!32',
+      '&harm over=&key step=1m%8 [[0,2,4] [3,5,7] [4,6,8]] [0,2,4]!7',
       'not cells',
     ])
       expect(readProgression(text, METERS['4/4']), text).toBeNull();

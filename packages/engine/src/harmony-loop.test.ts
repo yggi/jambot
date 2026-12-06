@@ -391,7 +391,7 @@ describe('the Muse files a player’s progression, and it comes back in a later 
     expect(ada.fragment.text).toBe(progressionText(ADA));
     // (a template, as a seed progression is: its signature, the key its main parameter, #562)
     expect(ada.fragment.text).toBe(
-      '&harm from &key\n&harm over=&key step=1m cycle=8 [0,2,4] [5,7,9] [6,8,10] [4,6,8] [0,2,4] [5,7,9] [6,8,10] [4,6,8]',
+      '&harm from &key\n&harm over=&key step=1m%8 [0,2,4] [5,7,9] [6,8,10] [4,6,8] [0,2,4] [5,7,9] [6,8,10] [4,6,8]',
     );
     expect(ada.fragment.association[0]).toEqual({
       point: stylePoint(writtenStyle({ ...SYNTH_POP.style, entropy: 0.3 })),

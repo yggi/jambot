@@ -11,7 +11,7 @@ The plan that brings the two together is the [eternal jam brief](../briefs/etern
 - It is a browser app (Svelte 5, TypeScript, Tone.js, npm, not pnpm) whose code editor and graph are two views of one text.
 - A piece is a set of cells, one per line: `&name`, attributes, and a braid of steps in Strudel's mini-notation.
   A cell reads through a table (`over=&key`), has its own clock (`step=16n`), and mixes with `+` and `*`.
-- The language itself, with its engine, examples and docs, is [yggi/cells](https://github.com/yggi/cells), which Cell studio and Jambot both depend on at a tag, Jambot at `v0.34.0`; it is pure TypeScript, held so by a typecheck with no host types.
+- The language itself, with its engine, examples and docs, is [yggi/cells](https://github.com/yggi/cells), which Cell studio and Jambot both depend on at a tag, Jambot at `v0.35.0`; it is pure TypeScript, held so by a typecheck with no host types.
 - Jambot imports cells by its entry points alone (`@yggi/cells`, `/edit`, `/inspect`, `/library`, `/midi`, `/repository`, `/time`; #709), never a module path under `engine/`, `theory/` or `repository/`: lint refuses one (`CELLS_INTERNALS`, `eslint.config.js`), and cells' ledger (`tools/api.ledger.json`) records what Jambot reaches at each pin.
   Its `engine/host.ts` takes code and answers with timed events a window at a time, in a worker or in node; a script that imports the package runs under vitest, not node (yggi/cells#11).
 - Cell studio and cells are MIT, as Jambot is (D4 on #309).
@@ -53,7 +53,7 @@ Each is open until the handshake (#309) settles it; the [brief](../briefs/eterna
 - `_` is "no onset here" in #275, and in cells it holds the note before, as in Strudel.
 - `^` is an octave here, and `^n` is n degrees in cells.
 - `shift` transposes here, and `shift=` walks the modes in cells.
-- `cycle=` is a cell's period here, and in cells the turns before a table comes round.
+- A cycle is a helix's period here (`Helix.cycle`); cells says where a thing comes round with `%` (`step=1m%8`, since v0.35.0, which retired `cycle=`), and its `helix=` is how much higher each lap plays.
 - A cell is named by a number here (#287), and by a word in cells.
 - Accent grades are `* + - .` here, and `* + .` in cells.
 - The clock is one song clock here, and each cell's own in cells.

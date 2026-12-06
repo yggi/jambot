@@ -35,7 +35,7 @@ pnpm pages deploy # publish main to GitHub Pages, and check the live site
 - The music projects (Cell studio, cells, webmidi, quintenzirkel, play-aeiou, lib-aeiou, flow3r-aeiou, KO-Multitool, ep133-sysex and this one) share a hub, [yggi/music-commons](https://github.com/yggi/music-commons): an atlas, a charter, a glossary and contracts with vectors.
   Jambot runs their vectors (and passes session, meter, swing and feel), each by a `contracts.test.ts` over the package's `fixtures/contracts/`: meter, euclid and notes (`packages/theory`), swing at version 1 and feel at version 3 (`packages/engine`, the reading in `packages/score`, 11 of its 11 lines, a line that declares none of the feel's read as none, #506; `feel` is its performer's own playing, lifted, #474) and session at version 2, minor 4, the one version it speaks (`packages/session`, #553).
 - The handshake is ruled (#309; yggi/cells decision 037): a new score form (#287, #306, #275, #265) is said in cells, its meaning kept and no spelling of its own grown here.
-- Its words and Jambot's part in places (`^`, `_`, `shift`, `cycle=`, Euclid's rotation): read [`cell-studio`](memory/cell-studio.md) before porting a form either way.
+- Its words and Jambot's part in places (`^`, `_`, `shift`, `cycle`, `helix`, Euclid's rotation): read [`cell-studio`](memory/cell-studio.md) before porting a form either way.
 
 ## Topics
 
