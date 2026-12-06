@@ -25,6 +25,10 @@ import { HostSession, SILENT } from './host.svelte.ts';
 import { compareSession, sessionBreaks } from '../played.ts';
 import { inlineEar } from '../ear.ts';
 import { inlineTexts, playScore } from '../section-texts.ts';
+import { bridgeInKey, chooseDevice, withBridge, withCrossing } from '@yggi/webmidi/core';
+import { BAND } from '../midi/patch.ts';
+import { MidiSettings } from '../midi/settings.svelte.ts';
+import { BridgeDeck, type BridgeWire } from './bridges.svelte.ts';
 
 /** A note played, as a key: on the host's clock, a device `offset` seconds behind it. */
 const playedKey =
@@ -1151,5 +1155,95 @@ describe('the lobby between tabs', () => {
     await new Promise((r) => setTimeout(r, CLAIM_WAIT));
     const again = await lobby.host('tab jam', () => {});
     again.close();
+  });
+});
+
+describe('MIDI bridges between a session’s players (#785, minor 4)', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  /** A device's bridges over its own book, which offers `out` and takes `taken` into its output on channel 1, and what it sent. */
+  function bridging(wire: BridgeWire, now: () => number, out: string[], taken: string[]) {
+    // Each device keeps its own book: none read from another's.
+    localStorage.clear();
+    const settings = new MidiSettings();
+    let book = chooseDevice(settings.book, 'o1', { id: 'out-1', name: 'Juno' });
+    for (const name of out) book = withBridge(book, 'out', name, true);
+    for (const name of taken) {
+      book = withBridge(book, 'in', name, true);
+      book = withCrossing(book, BAND, bridgeInKey(name), 'o1', 1);
+    }
+    settings.book = book;
+    const sent: number[][] = [];
+    const deck = new BridgeDeck([wire], {
+      book: () => settings.book,
+      now,
+      sendAt: (forwards) => void sent.push(...forwards.map((f) => [...f.data])),
+    });
+    deck.sync();
+    return { deck, sent };
+  }
+
+  it('carry Ada’s notes to Bo, who took her bridge, and not to Cy, who didn’t; and let go what Bo holds when the link drops', async () => {
+    const lobby = memoryLobby();
+    const host = device(10);
+    const peers = [device(3), device(5), device(7)];
+    const hosting = new HostSession(host.player, host.clocks, () => host.world.currentTime);
+    await hosting.open(lobby, 'jam', 'Dee');
+    const [ada, bo, cy] = peers.map((p) => new ClientSession(p.player, p.clocks));
+    await ada!.join(lobby, 'jam', 'Ada');
+    await bo!.join(lobby, 'jam', 'Bo');
+    await cy!.join(lobby, 'jam', 'Cy');
+    const now = (i: number) => () => peers[i]!.world.currentTime;
+    const a = bridging(ada!, now(0), ['Ada’s keys'], []);
+    const b = bridging(bo!, now(1), [], ['Ada’s keys']);
+    const c = bridging(cy!, now(2), [], []);
+    await run([host, ...peers], 1);
+    expect(hosting.bridges).toEqual([
+      { id: 'client-0/Ada’s keys', name: 'Ada’s keys', player: 'client-0' },
+    ]);
+    expect(b.deck.taken.map((t) => t.name)).toEqual(['Ada’s keys']);
+    expect(ada!.timing?.skew).not.toBeNull();
+    a.deck.played('Ada’s keys', [0x90, 60, 100]);
+    await run([host, ...peers], 0.1);
+    expect(b.sent).toEqual([[0x90, 60, 100]]);
+    expect(c.sent).toEqual([]);
+    expect(a.sent).toEqual([]);
+    // Every link drops: Bo lets go the note Ada left held, at once, and nothing else.
+    lobby.cut('jam');
+    expect([bo!.status, bo!.bridges]).toEqual(['reconnecting', []]);
+    expect(b.sent).toEqual([
+      [0x90, 60, 100],
+      [0x80, 60, 0],
+    ]);
+  });
+
+  it('end Ada’s bridge when she leaves, and Bo lets go what it held; a listener takes and offers nothing', async () => {
+    const lobby = memoryLobby();
+    const host = device(10);
+    const peers = [device(3), device(5)];
+    const hosting = new HostSession(host.player, host.clocks, () => host.world.currentTime);
+    await hosting.open(lobby, 'jam', 'Dee');
+    const [ada, bo] = peers.map((p) => new ClientSession(p.player, p.clocks));
+    await ada!.join(lobby, 'jam', 'Ada');
+    await bo!.join(lobby, 'jam', 'Bo');
+    const a = bridging(ada!, () => peers[0]!.world.currentTime, ['Ada’s keys'], []);
+    const b = bridging(bo!, () => peers[1]!.world.currentTime, ['Bo’s pads'], ['Ada’s keys']);
+    await run([host, ...peers], 1);
+    a.deck.played('Ada’s keys', [0x90, 60, 100]);
+    await run([host, ...peers], 0.1);
+    ada!.leave();
+    expect(hosting.bridges.map((x) => x.name)).toEqual(['Bo’s pads']);
+    expect(b.sent).toEqual([
+      [0x90, 60, 100],
+      [0x80, 60, 0],
+    ]);
+    // Bo seated to listen: its bridge is withdrawn, and what it sends goes nowhere.
+    hosting.cast(hosting.guests.find((g) => g.name === 'Bo')!.id, 'listener');
+    expect(bo!.role).toBe('listener');
+    expect(hosting.bridges).toEqual([]);
+    // Let play again, it offers its bridge again.
+    hosting.cast(hosting.guests.find((g) => g.name === 'Bo')!.id, 'player');
+    expect(hosting.bridges.map((x) => x.name)).toEqual(['Bo’s pads']);
   });
 });

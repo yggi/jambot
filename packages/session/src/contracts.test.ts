@@ -1,6 +1,6 @@
 /**
  * The family's session contract (yggi/music-commons `contracts/session`,
- * version 2, minor 3: protocol 33, the version Jambot speaks) run against
+ * version 2, minor 4: protocol 34, the version Jambot speaks) run against
  * this package's readers, as yggi/webmidi and yggi/cells run theirs: the
  * hub's `vectors.json` is copied into `fixtures/contracts/session.json` with
  * a first field, `lifted`, naming the hub's path and the commit it came from,
@@ -21,6 +21,8 @@
  * `admits` is met by the client's check, `sameMajor` (`client.svelte.ts`).
  * Both readers drop a kind they don't know as they drop one malformed, and
  * keep the link, so `ignored` is met by `reads` alone, as the contract allows.
+ * A client's message to a host that seated it to listen (`listener`) is
+ * dropped, or kept, as `drops` says, by the host's `dropsFrom`.
  *
  * Every vector runs. One Jambot doesn't meet is recorded below with its
  * reason, and its run then shows it still differs, so a record that has gone
@@ -30,6 +32,7 @@ import { PARTS } from '@jambot/engine';
 import { describe, expect, it } from 'vitest';
 import hub from '../fixtures/contracts/session.json';
 import { CLOCK } from './clock.ts';
+import { BRIDGE } from './bridges.ts';
 import { EAR_AFTER } from './ear.ts';
 import { SESSION_NAME_MAX, readFromLobby, readToLobby } from './lobby.ts';
 import {
@@ -40,6 +43,7 @@ import {
   PROTOCOL,
   type Role,
   WRONG_CODES,
+  dropsFrom,
   readClientMessage,
   readHostMessage,
   sameMajor,
@@ -62,6 +66,8 @@ interface Vector {
   readonly wrongCodes?: readonly number[];
   readonly at?: number;
   readonly listens?: boolean;
+  readonly listener?: boolean;
+  readonly drops?: boolean;
 }
 
 interface Contract {
@@ -73,10 +79,14 @@ interface Contract {
   readonly firstProtocol: number;
   readonly parts: readonly string[];
   readonly limits: Readonly<Record<string, number>>;
+  readonly bridge: { readonly windowMs: number; readonly share: number };
   readonly vectors: readonly Vector[];
 }
 
 type Readers = Record<Vector['reader'], (data: unknown) => unknown>;
+
+/** Whether a host drops a client's message of a kind, from one seated as a role. */
+type Drops = (role: Role, kind: ClientMessage['kind']) => boolean;
 
 const contract = hub as unknown as Contract;
 
@@ -140,13 +150,16 @@ function rosterFor(v: Vector, join: ClientMessage & { kind: 'join' }): Roster {
  * How Jambot meets a vector, read by `readers`: null where it does, or what
  * differs. A reader reads the message as it is or not at all, and a peer
  * admits exactly the joins and welcomes the vector admits, for the reason it
- * names, a join seated to listen where it says so.
+ * names, a join seated to listen where it says so, and a host drops exactly
+ * the listener's messages the vector drops.
  */
-function differs(v: Vector, readers: Readers = READERS): string | null {
+function differs(v: Vector, readers: Readers = READERS, drops: Drops = dropsFrom): string | null {
   const message = delivered(v);
   const read = readers[v.reader](message);
   if (v.reads && read !== message) return `${v.reader} doesn't read it`;
   if (!v.reads && read !== null) return `${v.reader} reads it`;
+  if (v.listener && drops('listener', (read as ClientMessage).kind) !== v.drops)
+    return v.drops ? "host keeps a listener's" : "host drops a listener's";
   if (v.admits === undefined) return null;
   if (v.reader === 'host') {
     const join = read as ClientMessage & { kind: 'join' };
@@ -192,19 +205,19 @@ const strays = (names: readonly string[], recorded: readonly string[]) =>
 const names = contract.vectors.map((v) => v.name);
 const named = (name: string) => contract.vectors.find((v) => v.name === name)!;
 
-describe('the session contract, version 2 (yggi/music-commons contracts/session, minor 3)', () => {
+describe('the session contract, version 2 (yggi/music-commons contracts/session, minor 4)', () => {
   it('is lifted with its source named, each vector named once, every record of a vector', () => {
     expect(contract.lifted).toMatch(
       /^Lifted from yggi\/music-commons contracts\/session\/vectors\.json @ [0-9a-f]{7,40}( \(.+\))?$/,
     );
-    expect([contract.contract, contract.version, contract.minor]).toEqual(['session', 2, 3]);
+    expect([contract.contract, contract.version, contract.minor]).toEqual(['session', 2, 4]);
     expect(new Set(names).size).toBe(names.length);
     expect(strays(names, Object.keys(RECORDED))).toEqual([]);
-    expect(names).toHaveLength(381);
+    expect(names).toHaveLength(453);
   });
 
   it("is the version Jambot speaks: its protocol and its first are Jambot's", () => {
-    // (minor 3, protocol 33: a score's section a kind of a song form, #655, yggi/music-commons#76)
+    // (minor 4, protocol 34: MIDI bridges between players through the host, #785, yggi/music-commons#81)
     expect([contract.protocol, contract.firstProtocol]).toEqual([PROTOCOL, FIRST_PROTOCOL]);
   });
 
@@ -239,6 +252,9 @@ describe('the session contract, version 2 (yggi/music-commons contracts/session,
       wrongCodes: WRONG_CODES.count,
       wrongCodesSeconds: WRONG_CODES.seconds,
     });
+    // A bridge's window keeps one `midi` a window within its share of the lobby's rate.
+    expect(contract.bridge).toEqual(BRIDGE);
+    expect(1000 / (contract.limits.lobbyRate! * BRIDGE.share)).toBe(BRIDGE.windowMs);
   });
 
   it.each(contract.vectors.map((v) => [v.reader, v.name, v] as const))(
@@ -279,7 +295,7 @@ describe('the session contract, version 2 (yggi/music-commons contracts/session,
     expect(differs({ ...joinAt29, refusedFor: 'name' })).toBe('host refuses for version');
     const welcomeAt29 = named('handshake: a welcome at protocol 29, a version before');
     expect(differs({ ...welcomeAt29, admits: true })).toBe('client leaves');
-    const own = named('handshake: a join at protocol 33, its own');
+    const own = named('handshake: a join at protocol 34, its own');
     expect(differs({ ...own, admits: false })).toBe('host admits');
     // Cell studio's follower joins at 31, two minors before, and is admitted.
     const before = named('handshake: a join at protocol 31, a minor before');
@@ -306,6 +322,24 @@ describe('the session contract, version 2 (yggi/music-commons contracts/session,
     expect(differs({ ...lacked, reads: false })).toBe('host reads it');
     const muted = named('lacked, silent: why = "muted"');
     expect(differs({ ...muted, reads: true })).toBe("host doesn't read it");
+    // A bridge's MIDI with a clock in it, or a 65th message, is refused; read by a credulous reader.
+    for (const name of [
+      'midi, from its offerer: messages.0.bytes = [248]',
+      'midi, from its offerer: messages.0.bytes = [144,60,100.5]',
+      'midi, from its offerer: messages.0.bytes = [192,5,0]',
+      'midi, 65 messages',
+    ]) {
+      expect(differs(named(name)), name).toBeNull();
+      expect(differs(named(name), credulous), name).toBe('host reads it');
+    }
+    expect(differs(named('bridges: bridges.0.name = null'), credulous)).toBe('client reads it');
+    // A host that keeps a listener's bridge, or drops its take, is caught; so is one that drops a player's.
+    const offered = named('bridge, offered, from a listener');
+    const taken = named('take, from a listener');
+    expect([differs(offered), differs(taken)]).toEqual([null, null]);
+    expect(differs(offered, READERS, () => false)).toBe("host keeps a listener's");
+    expect(differs(taken, READERS, () => true)).toBe("host drops a listener's");
+    expect(dropsFrom('player', 'bridge')).toBe(false);
     expect(strays(['a', 'b'], ['a', 'gone'])).toEqual(['gone']);
   });
 });

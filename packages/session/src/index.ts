@@ -1,4 +1,6 @@
 // The session package's barrel: everything in `src/` re-exported, but `fields.ts`, the readers' own checks.
+export * from './bridge-timing.ts';
+export * from './bridges.ts';
 export * from './clock.ts';
 export * from './ear.ts';
 export * from './faults.ts';

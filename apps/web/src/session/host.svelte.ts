@@ -42,6 +42,17 @@
 import { type BandBar, type ForecastBar, SECTION_BARS } from '@jambot/engine';
 import { DEFAULT_BAND } from '@jambot/score';
 import {
+  type Bridge,
+  type BridgeLedger,
+  type BridgeMidi,
+  NO_BRIDGES,
+  hostOffsetOf,
+  listed,
+  offer,
+  relay,
+  seatedBridges,
+  take,
+  untake,
   CODE_WRONG,
   type ClientMessage,
   type FragmentLedger,
@@ -70,6 +81,7 @@ import {
   type SentBar,
   conductOf,
   countLacked,
+  dropsFrom,
   fragmentsLacked,
   ledgerOf,
   scoreFor,
@@ -78,6 +90,7 @@ import {
   wrongCodesWithin,
 } from '@jambot/session';
 import type { Hosting, Player } from '../player.svelte.ts';
+import type { BridgeListener, BridgeWire } from './bridges.svelte.ts';
 import { foreseenOf } from '../section-texts.ts';
 import type { DeviceClocks } from './clocks.ts';
 import {
@@ -120,7 +133,7 @@ export interface HostOptions {
 /** A code drawn from the browser's randomness, as a resume token is. */
 const drawCode = () => codeOf(() => crypto.getRandomValues(new Uint32Array(1))[0]!);
 
-export class HostSession {
+export class HostSession implements BridgeWire {
   /** The session's name, while it is open. */
   session: string | null = $state(null);
   guests: readonly Guest[] = $state.raw([]);
@@ -132,6 +145,14 @@ export class HostSession {
   log: readonly SessionEvent[] = $state.raw([]);
   /** The bars each client told it it didn't play, by why, by the client's seat (`lacked`, #553). */
   lacked: LackedBy = $state.raw({});
+  /** Every bridge offered in the session (#785), as it tells its clients. */
+  bridges: readonly Bridge[] = $state.raw([]);
+  /** Counts the sessions opened: the host's own bridges are offered again in each (`BridgeWire.link`). */
+  link = $state(0);
+  /** Where a bridge's news goes: the device's bridges (`BridgeDeck`). */
+  bridged: BridgeListener | null = null;
+  /** Who offers which bridge and who took it (`bridges.ts`). */
+  #bridges: BridgeLedger = NO_BRIDGES;
 
   #player: Player;
   #clocks: DeviceClocks;
@@ -250,6 +271,8 @@ export class HostSession {
     this.#player.session = this.session;
     this.#sweep = setInterval(() => this.#dropSilent(), 1000);
     this.persist();
+    this.link++;
+    this.bridged?.changed();
   }
 
   /**
@@ -365,10 +388,13 @@ export class HostSession {
     this.#ledger = {};
     this.#wrongCodes = [];
     this.#lastHeard = {};
+    this.#bridged(NO_BRIDGES);
   }
 
   #seat(roster: Roster) {
     this.#roster = roster;
+    // A seat gone leaves its bridges; one away or listening withdraws its offers.
+    this.#bridged(seatedBridges(this.#bridges, roster));
     this.#ledger = ledgerOf(
       this.#ledger,
       roster.map((m) => m.id),
@@ -379,6 +405,64 @@ export class HostSession {
 
   #send(message: HostMessage, to?: string) {
     this.#link?.send(message, to);
+  }
+
+  /** The ledger as it stands now: where its listing changed, told to every client and to the deck. */
+  #bridged(ledger: BridgeLedger) {
+    this.#bridges = ledger;
+    const now = listed(ledger);
+    if (JSON.stringify(now) === JSON.stringify(this.bridges)) return;
+    this.bridges = now;
+    this.#send({ kind: 'bridges', bridges: now });
+    this.bridged?.changed();
+  }
+
+  /** A window of a bridge `from` offers, to each seat that took it: a client by its link, the host's own player by its deck. */
+  #relay(from: string, midi: ClientMessage & { kind: 'midi' }) {
+    const relayed = relay(this.#bridges, from, midi);
+    if (!relayed) return;
+    for (const seat of relayed.to) {
+      if (seat === HOST_PLAYER) this.bridged?.midi(relayed.message.id, relayed.message.messages);
+      else {
+        const link = this.#roster.find((m) => m.id === seat)?.link;
+        if (link) this.#send(relayed.message, link);
+      }
+    }
+  }
+
+  /** Whether bridges travel: while the session is open. */
+  get carries(): boolean {
+    return this.session !== null;
+  }
+
+  /** The host offers as any player does. */
+  get offers(): boolean {
+    return this.carries;
+  }
+
+  mine(bridge: Bridge): boolean {
+    return bridge.player === HOST_PLAYER;
+  }
+
+  offer(own: string, name: string | null) {
+    if (this.carries) this.#bridged(offer(this.#bridges, HOST_PLAYER, own, name));
+  }
+
+  take(id: string) {
+    if (this.carries) this.#bridged(take(this.#bridges, HOST_PLAYER, id));
+  }
+
+  untake(id: string) {
+    if (this.carries) this.#bridged(untake(this.#bridges, HOST_PLAYER, id));
+  }
+
+  send(own: string, messages: readonly BridgeMidi[]) {
+    if (this.carries) this.#relay(HOST_PLAYER, { kind: 'midi', id: own, messages });
+  }
+
+  /** The host's clock less this page's: its output's offset from the page, with no skew. */
+  offset(): number | null {
+    return hostOffsetOf(0, this.#clocks.heardOffset());
   }
 
   /** A bar's conduct, from the bar composed with where it starts, and the bar as the band composed it. */
@@ -443,6 +527,8 @@ export class HostSession {
     const member = memberAt(this.#roster, from);
     if (!member) return;
     this.#lastHeard[from] = this.#wallNow();
+    // A listener, seated without the code of a session by code, reaches no Muse (#461), nor any player.
+    if (dropsFrom(member.role, message.kind)) return;
     switch (message.kind) {
       case 'ping': {
         const heard = this.#clocks.heardOffset();
@@ -452,12 +538,8 @@ export class HostSession {
       case 'judged':
       case 'played':
       case 'forget':
-        // A listener, seated without the code of a session by code, reaches no Muse (#461).
-        if (member.role === 'listener') return;
         return this.#contribute(message, member);
       case 'nudge':
-        // A listener's nudge reaches nothing, as what it plays doesn't.
-        if (member.role === 'listener') return;
         this.#player.nudgeFrom(message.target, message.by, this.#players());
         return this.#say(
           nudgedLine(this.#bar(), member.id, member.name, message.target, message.by),
@@ -466,6 +548,14 @@ export class HostSession {
         // Counted for a player and a listener alike: what a bar lacked says is the session's, not the Muse's.
         this.lacked = countLacked(this.lacked, member.id, message.why);
         return;
+      case 'bridge':
+        return this.#bridged(offer(this.#bridges, member.id, message.id, message.name));
+      case 'take':
+        return this.#bridged(take(this.#bridges, member.id, message.id));
+      case 'untake':
+        return this.#bridged(untake(this.#bridges, member.id, message.id));
+      case 'midi':
+        return this.#relay(member.id, message);
       case 'leave':
         this.#seat(leave(this.#roster, from));
         return this.#say(leftLine(this.#bar(), member.id, member.name));
@@ -566,6 +656,7 @@ export class HostSession {
       band: DEFAULT_BAND,
       ...(member.role === 'listener' ? { listening: true as const } : {}),
       events: tailOf(this.log),
+      bridges: this.bridges,
     };
   }
 

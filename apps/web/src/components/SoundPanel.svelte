@@ -15,6 +15,10 @@
   a new book (`MidiSettings.book`), applied at once: `band-output.ts`
   silences what an old route held before adopting the new.
 
+  Bridges (`BridgeDeck`, `session/bridges.svelte.ts`, #785) are drawn by the patch while a session carries them:
+  another player's bridge is a chip that takes it, a bridge taken a row, a bridge offered a column, and "Offer an
+  output…" names one (webmidi decision 013); each bridge taken is listed under the patch with how it plays
+  (`BridgeList`). No bridge has a Plays choice: no Muse hears one.
   Guides (`GuideDeck`, `midi/guides.svelte.ts`, #784) are listed under the
   panels (`GuideList`); each the setup has active is a row after the keys'.
   Control panels (`PanelDeck`, `midi/panels.svelte.ts`; webmidi decisions 005
@@ -35,6 +39,7 @@
   import type { ComponentProps } from 'svelte';
   import {
     BUILT_IN,
+    bridgesOf,
     DEFAULT_PRESET,
     HEARD,
     type LinkReport,
@@ -61,6 +66,8 @@
     withoutGuide,
   } from '../midi/patch.ts';
   import type { MidiSettings } from '../midi/settings.svelte.ts';
+  import type { BridgeDeck } from '../session/bridges.svelte.ts';
+  import BridgeList from './BridgeList.svelte';
   import Fader from './Fader.svelte';
   import Group from './Group.svelte';
 
@@ -98,6 +105,8 @@
     deck?: PanelDeck;
     /** The guides of this device (#784): the library, and the ones the setup has active, each a row. None: no guides here. */
     guides?: GuideDeck;
+    /** This device's MIDI bridges (#785): drawn in the patch while a session carries them. None: no bridges here. */
+    bridges?: BridgeDeck;
   }
 
   let {
@@ -118,7 +127,11 @@
     onvolume,
     deck,
     guides,
+    bridges,
   }: Props = $props();
+
+  /** The bridges others offer in the session open, for the patch to draw; none while no session carries them. */
+  const offered = $derived(bridges?.offered ?? null);
 
   /** The band's rows, and a row for each guide the setup has active. */
   const rows = $derived(guides ? bandRows(guides.active) : BAND_ROWS);
@@ -225,6 +238,7 @@
           preset={DEFAULT_PRESET}
           builtIn={{ label: SYNTH }}
           {...deck ? { panels: deck.library.panels } : {}}
+          {...offered ? { bridges: { offered } } : {}}
           onpanel={(id) => deck && (deck.shown = id)}
           onchange={change}
           {...ontest && connected ? { ontest: testOn } : {}}
@@ -292,6 +306,9 @@
             </p>
           {/if}
         </section>
+      {/if}
+      {#if bridges && offered}
+        <BridgeList {bridges} taken={bridgesOf(setup, 'in')} />
       {/if}
       {#if guides}
         <GuideList {guides} onremove={(id) => change(withoutGuide(settings.book, id))} />

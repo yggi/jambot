@@ -35,6 +35,7 @@ import {
 import type { Meter } from '@jambot/theory';
 import {
   type FieldChecks,
+  type Fields,
   each,
   isEvent,
   isForecast,
@@ -42,7 +43,6 @@ import {
   isObject,
   isSong,
   isString,
-  kindOf,
   orNull,
   readByKind,
 } from './fields.ts';
@@ -50,7 +50,7 @@ import type { ForecastDelta } from './forecast.ts';
 
 /**
  * The protocol a peer carries in its join or welcome: version 2 of the
- * session contract at minor 3. Version 2 takes protocols 30 on
+ * session contract at minor 4. Version 2 takes protocols 30 on
  * (`FIRST_PROTOCOL`, the owner's ruling of 2026-11-06), and each is a minor
  * of it: 30 is minor 0, which sends a section's score and each bar's
  * conduct; 31 minor 1, which has a player nudge the key and the meter
@@ -58,9 +58,11 @@ import type { ForecastDelta } from './forecast.ts';
  * welcome's `events`), a judgement carry its `origin` (#580 rung 3) and a
  * style its `mood` (cells' style axis, decision 076); 32 minor 2, which has
  * a client tell its host each bar it didn't play (`lacked`,
- * yggi/music-commons#74); and 33 minor 3, which lets a score's section be a
+ * yggi/music-commons#74); 33 minor 3, which lets a score's section be a
  * kind of a song form, `verse`, `chorus` or `outro` (#655,
- * yggi/music-commons#76). A host admits a join of any of them, and a client
+ * yggi/music-commons#76); and 34 minor 4, which carries MIDI between
+ * players through the host (`bridge`, `bridges`, `take`, `untake`, `midi`,
+ * #785, yggi/music-commons#81, `bridges.ts`). A host admits a join of any of them, and a client
  * stays with a host of any (`sameMajor`), each ignoring a kind it doesn't
  * know, so a minor that adds a kind deploys without every client in lockstep.
  *
@@ -70,7 +72,7 @@ import type { ForecastDelta } from './forecast.ts';
  * protocol, and bumps it (`protocol.test.ts` holds the shapes). So does a
  * change to what they mean.
  */
-export const PROTOCOL = 33;
+export const PROTOCOL = 34;
 
 /**
  * What a client may be seated as (docs/briefs/session-roles.md): a
@@ -129,6 +131,27 @@ export interface PlayedBar {
  * passes on the earliest, and a host reads no message with more.
  */
 export const PLAYED_MOST = 64;
+
+/**
+ * One MIDI message a bridge carries (minor 4, #785): a channel voice
+ * message, its whole status byte and its data bytes, at its time on the
+ * host's clock, in seconds, as the sender's skew maps its own onto it.
+ */
+export interface BridgeMidi {
+  readonly time: number;
+  readonly bytes: readonly number[];
+}
+
+/**
+ * A bridge as the host lists it: the session's id for it, its name for
+ * people, and the id the host seated its player as, never a name the
+ * client gives itself.
+ */
+export interface Bridge {
+  readonly id: string;
+  readonly name: string;
+  readonly player: string;
+}
 
 /** A song a host is playing: what a client needs to lay its steps. */
 export interface Song {
@@ -252,6 +275,8 @@ export type HostMessage =
       readonly listening?: true;
       /** The session's log, its tail as the host keeps it. */
       readonly events?: readonly SessionEvent[];
+      /** Every bridge offered in the session (minor 4). */
+      readonly bridges?: readonly Bridge[];
     }
   | { readonly kind: 'refused'; readonly reason: string }
   | { readonly kind: 'start'; readonly song: Song }
@@ -300,6 +325,10 @@ export type HostMessage =
   | { readonly kind: 'role'; readonly role: Role }
   /** A line of the session's log, as the host says it to every client. */
   | ({ readonly kind: 'event' } & SessionEvent)
+  /** Every bridge offered in the session, all of them each time one is offered, renamed or withdrawn (minor 4). */
+  | { readonly kind: 'bridges'; readonly bridges: readonly Bridge[] }
+  /** A bridge's messages, relayed to a client that took it, by the session's id for it (minor 4). */
+  | { readonly kind: 'midi'; readonly id: string; readonly messages: readonly BridgeMidi[] }
   /**
    * Said by a lobby, never by a host: the host's link dropped, and the
    * session waits for it to come back (`away`), or it has (`back`), when a
@@ -344,6 +373,16 @@ export type ClientMessage =
       readonly why: LackedWhy;
       readonly text: string;
     }
+  /**
+   * A bridge offered by its client's own id, unique among its offers, or
+   * renamed; withdrawn where its name is null (minor 4).
+   */
+  | { readonly kind: 'bridge'; readonly id: string; readonly name: string | null }
+  /** A bridge taken as an input, or left, by the session's id for it (minor 4). */
+  | { readonly kind: 'take'; readonly id: string }
+  | { readonly kind: 'untake'; readonly id: string }
+  /** A window's messages of a bridge the client offers, by its own id for it (minor 4). */
+  | { readonly kind: 'midi'; readonly id: string; readonly messages: readonly BridgeMidi[] }
   | { readonly kind: 'leave' }
   /** Said by a lobby, never by a client: its link dropped without a `leave`. */
   | { readonly kind: 'lost' };
@@ -356,16 +395,60 @@ export type ClientMessage =
 export const LACKED_WHYS = ['silent', 'digest', 'lock', 'late'] as const;
 export type LackedWhy = (typeof LACKED_WHYS)[number];
 
-const CLIENT_KINDS: ReadonlySet<string> = new Set([
-  'join',
-  'judged',
+/**
+ * The kinds a host drops from a client it seated to listen (#461, the
+ * owner's ruling of 2026-12-05 on yggi/music-commons#81): what it plays,
+ * judges, forgets or nudges reaches no Muse, and offering a bridge is
+ * playing. It still takes and leaves a bridge, pings, says what it lacked
+ * and leaves.
+ */
+export const LISTENER_DROPS: readonly ClientMessage['kind'][] = [
   'played',
+  'judged',
   'forget',
   'nudge',
-  'ping',
-  'leave',
-  'lacked',
-]);
+  'bridge',
+  'midi',
+];
+
+/** Whether a host drops a message of this kind from a client it seated as `role`. */
+export const dropsFrom = (role: Role, kind: ClientMessage['kind']): boolean =>
+  role === 'listener' && LISTENER_DROPS.includes(kind);
+
+/**
+ * How many data bytes follow a channel voice message's status byte, by its
+ * high nibble: one after a program change (0xC) or a channel pressure
+ * (0xD), two after a note off or on, a polyphonic pressure, a control
+ * change or a pitch bend.
+ */
+const dataBytes = (status: number): number => (status >> 4 === 0xc || status >> 4 === 0xd ? 1 : 2);
+
+/**
+ * Whether a message's bytes are one whole channel voice message (minor 4):
+ * a status byte from 0x80 to 0xEF and its data bytes, each from 0 to 127.
+ * No running status, no clock, no SysEx, no other system message.
+ */
+export function isChannelVoice(bytes: unknown): boolean {
+  if (!Array.isArray(bytes) || !bytes.every((b) => Number.isInteger(b))) return false;
+  const [status, ...data] = bytes as number[];
+  return (
+    status !== undefined &&
+    status >= 0x80 &&
+    status <= 0xef &&
+    data.length === dataBytes(status) &&
+    data.every((b) => b >= 0 && b <= 127)
+  );
+}
+
+/** A bridge's window of messages: at most `PLAYED_MOST`, each a channel voice message at a finite time. */
+const isBridgeMidi = (m: Fields): boolean =>
+  isString(m.id) &&
+  Array.isArray(m.messages) &&
+  m.messages.length <= PLAYED_MOST &&
+  m.messages.every((x) => isObject(x) && Number.isFinite(x.time) && isChannelVoice(x.bytes));
+
+const isBridge = (b: unknown): boolean =>
+  isObject(b) && isString(b.id) && isString(b.name) && isString(b.player);
 const PART_NAMES: ReadonlySet<unknown> = new Set(PARTS);
 
 const isMidi = (value: unknown, least: number): boolean =>
@@ -435,6 +518,7 @@ const HOST_FIELDS: FieldChecks = {
     isString(m.resume) &&
     (m.listening === undefined || m.listening === true) &&
     (m.events === undefined || each(m.events, isEvent)) &&
+    (m.bridges === undefined || each(m.bridges, isBridge)) &&
     orNull(m.song, isPlaying) &&
     isForecast(m.forecast) &&
     isMuse(m.muse) &&
@@ -454,6 +538,8 @@ const HOST_FIELDS: FieldChecks = {
   closed: () => true,
   role: (m) => (ROLES as readonly unknown[]).includes(m.role),
   event: isEvent,
+  bridges: (m) => each(m.bridges, isBridge),
+  midi: isBridgeMidi,
 };
 
 /**
@@ -502,39 +588,43 @@ export function lackedIn(counts: LackedBy): LackedCount & { readonly bars: numbe
  * host's Muse, which knows the bar's key (`admissible`).
  */
 export function readClientMessage(data: unknown): ClientMessage | null {
-  const kind = kindOf(data);
-  if (kind === null || !CLIENT_KINDS.has(kind)) return null;
-  const m = data as Partial<Record<string, unknown>>;
-  const judgement = m.judgement as Partial<Record<string, unknown>> | null | undefined;
-  const fits =
-    kind === 'join'
-      ? Number.isInteger(m.protocol) &&
-        typeof m.name === 'string' &&
-        (m.resume === undefined || typeof m.resume === 'string') &&
-        (m.code === undefined || typeof m.code === 'string')
-      : kind === 'judged'
-        ? Number.isInteger(m.bar) &&
-          typeof judgement === 'object' &&
-          judgement !== null &&
-          typeof judgement.kind === 'string' &&
-          typeof judgement.source === 'string'
-        : kind === 'played'
-          ? PART_NAMES.has(m.part) &&
-            Number.isInteger(m.bar) &&
-            Array.isArray(m.notes) &&
-            m.notes.length <= PLAYED_MOST &&
-            m.notes.every(isHeard)
-          : kind === 'ping'
-            ? Number.isFinite(m.sent)
-            : kind === 'nudge'
-              ? (NUDGED as readonly unknown[]).includes(m.target) && (m.by === 1 || m.by === -1)
-              : kind === 'lacked'
-                ? Number.isInteger(m.bar) &&
-                  (LACKED_WHYS as readonly unknown[]).includes(m.why) &&
-                  typeof m.text === 'string'
-                : true;
-  return fits ? (data as ClientMessage) : null;
+  return readByKind<ClientMessage>(CLIENT_FIELDS, data);
 }
+
+/**
+ * Each kind a client sends, and whether a message of it carries that kind's
+ * fields, of their types (`contracts/session`'s table of client messages).
+ */
+const CLIENT_FIELDS: FieldChecks = {
+  join: (m) =>
+    Number.isInteger(m.protocol) &&
+    isString(m.name) &&
+    (m.resume === undefined || isString(m.resume)) &&
+    (m.code === undefined || isString(m.code)),
+  judged: (m) =>
+    Number.isInteger(m.bar) &&
+    isObject(m.judgement) &&
+    isString(m.judgement.kind) &&
+    isString(m.judgement.source),
+  played: (m) =>
+    PART_NAMES.has(m.part) &&
+    Number.isInteger(m.bar) &&
+    Array.isArray(m.notes) &&
+    m.notes.length <= PLAYED_MOST &&
+    m.notes.every(isHeard),
+  forget: () => true,
+  nudge: (m) => (NUDGED as readonly unknown[]).includes(m.target) && (m.by === 1 || m.by === -1),
+  ping: (m) => Number.isFinite(m.sent),
+  lacked: (m) =>
+    Number.isInteger(m.bar) &&
+    (LACKED_WHYS as readonly unknown[]).includes(m.why) &&
+    isString(m.text),
+  leave: () => true,
+  bridge: (m) => isString(m.id) && orNull(m.name, isString),
+  take: (m) => isString(m.id),
+  untake: (m) => isString(m.id),
+  midi: isBridgeMidi,
+};
 
 /**
  * How many digits a host's code has (#461): a million codes, typed on a
