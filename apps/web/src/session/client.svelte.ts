@@ -42,6 +42,9 @@
 import type { ForecastBar, Nudged } from '@jambot/engine';
 import {
   type BarConduct,
+  type Bridge,
+  type BridgeMidi,
+  hostOffsetOf,
   type ClientMessage,
   type FragmentText,
   type HostMessage,
@@ -72,6 +75,7 @@ import {
 import type { Player } from '../player.svelte.ts';
 import type { GivenScore } from '../section-texts.ts';
 import type { DeviceClocks } from './clocks.ts';
+import type { BridgeListener, BridgeWire } from './bridges.svelte.ts';
 import type { ClientLink, Lobby } from './lobby.ts';
 
 /** How long, in milliseconds, a client waits for a host to welcome it. */
@@ -109,7 +113,10 @@ export interface NetworkTiming {
   readonly skew: number | null;
 }
 
-export class ClientSession {
+/** The first protocol whose host carries MIDI bridges (minor 4, #785): a client offers and takes none from a host before it. */
+export const BRIDGES_FROM = 34;
+
+export class ClientSession implements BridgeWire {
   status: ClientStatus = $state('idle');
   /** The session joined, and this player's name in it. */
   session: string | null = $state(null);
@@ -126,6 +133,14 @@ export class ClientSession {
   role: Role = $state('player');
   /** The session's log as the host tells it, oldest first: its tail from the welcome, then each line said. */
   log: readonly SessionEvent[] = $state.raw([]);
+  /** Every bridge offered in the session, as the host lists it (#785): none while not joined to a host that carries them. */
+  bridges: readonly Bridge[] = $state.raw([]);
+  /** Counts the welcomes: a bridge is offered again on each (`BridgeWire.link`). */
+  link = $state(0);
+  /** Where a bridge's news goes: the device's bridges (`BridgeDeck`). */
+  bridged: BridgeListener | null = null;
+  /** The protocol the host's welcome said. */
+  #hostProtocol = 0;
 
   #player: Player;
   #clocks: DeviceClocks;
@@ -322,6 +337,7 @@ export class ClientSession {
     this.#pinging = null;
     this.status = 'reconnecting';
     this.hostAway = false;
+    this.#listed([]);
     this.#outage = outage(this.#wallNow());
     this.#schedule();
   }
@@ -386,6 +402,8 @@ export class ClientSession {
     this.status = 'idle';
     this.hostPlaying = false;
     this.hostAway = false;
+    this.#hostProtocol = 0;
+    this.#listed([]);
     this.trip = null;
     this.ended = why;
   }
@@ -413,6 +431,49 @@ export class ClientSession {
 
   #send(message: ClientMessage) {
     this.#link?.send(message);
+  }
+
+  /** The bridges the host lists now, told to the deck. */
+  #listed(bridges: readonly Bridge[]) {
+    if (bridges.length === 0 && this.bridges.length === 0) return;
+    this.bridges = bridges;
+    this.bridged?.changed();
+  }
+
+  /** Whether bridges travel: joined to a host of protocol 34 on, its link up. */
+  get carries(): boolean {
+    return this.status === 'joined' && !this.hostAway && this.#hostProtocol >= BRIDGES_FROM;
+  }
+
+  /** Whether this client may offer a bridge: a listener only takes (yggi/music-commons#81). */
+  get offers(): boolean {
+    return this.carries && this.role === 'player';
+  }
+
+  /** A bridge this client offers: its player is the one named as this client is. */
+  mine(bridge: Bridge): boolean {
+    return this.#player.players[bridge.player] === this.name;
+  }
+
+  offer(own: string, name: string | null) {
+    if (name === null ? this.carries : this.offers) this.#send({ kind: 'bridge', id: own, name });
+  }
+
+  take(id: string) {
+    if (this.carries) this.#send({ kind: 'take', id });
+  }
+
+  untake(id: string) {
+    if (this.carries) this.#send({ kind: 'untake', id });
+  }
+
+  send(own: string, messages: readonly BridgeMidi[]) {
+    if (this.offers) this.#send({ kind: 'midi', id: own, messages });
+  }
+
+  /** The host's clock less this page's (`hostOffsetOf`), once the clocks are trusted. */
+  offset(): number | null {
+    return hostOffsetOf(this.#skew(), this.#clocks.heardOffset());
   }
 
   #ping() {
@@ -450,6 +511,10 @@ export class ClientSession {
         if (this.#welcomeWait) clearTimeout(this.#welcomeWait);
         this.#welcomeWait = null;
         this.#welcomed(message);
+        this.#hostProtocol = message.protocol;
+        this.#listed(message.bridges ?? []);
+        this.link++;
+        this.bridged?.changed();
         this.#hold(message.fragments);
         this.#remember();
         this.#forecast(message.forecast);
@@ -543,6 +608,14 @@ export class ClientSession {
         return this.#stopped();
       case 'role':
         this.role = message.role;
+        this.bridged?.changed();
+        return;
+      case 'bridges':
+        return this.#listed(message.bridges);
+      case 'midi':
+        // Only a bridge listed reaches the deck, which plays only one it took.
+        if (this.bridges.some((b) => b.id === message.id))
+          this.bridged?.midi(message.id, message.messages);
         return;
       case 'event': {
         const { kind, ...line } = message;
@@ -552,7 +625,8 @@ export class ClientSession {
       }
       case 'away':
         this.hostAway = true;
-        return;
+        // A taker lets go what it holds while its host is away.
+        return this.#listed([]);
       case 'back':
         this.hostAway = false;
         if (this.status === 'joined') this.#sendJoin();

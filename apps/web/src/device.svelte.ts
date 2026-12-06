@@ -37,8 +37,11 @@ import {
   MidiOut,
   type PortOption,
   clockOffset,
+  bridgeOf,
+  bridgePort,
   forwardsOf,
   forwardsOfInput,
+  isBridgeOutKey,
   hardwareOutputs,
   listenOf,
   outputNow,
@@ -60,6 +63,7 @@ import { PanelDeck } from './midi/panels.svelte.ts';
 import { GuideDeck } from './midi/guides.svelte.ts';
 import { MidiSettings } from './midi/settings.svelte.ts';
 import { type Surroundings, browserSurroundings } from './player.svelte.ts';
+import type { BridgeDeck, BridgeOutputs } from './session/bridges.svelte.ts';
 import type { DeviceClocks } from './session/clocks.ts';
 import type { Part } from '@jambot/engine';
 
@@ -105,6 +109,7 @@ export class Device {
     onchange: () => {
       this.#listen();
       this.panels.adopt();
+      this.bridges?.sync();
     },
   });
   /** The control panels the setup has active, and the library (`midi/panels.svelte.ts`): their touches go out through the setup's outputs. */
@@ -114,6 +119,14 @@ export class Device {
     sendAt: (forwards, seconds) => this.#sendAt(forwards, seconds),
     plays: (panel, data, book) => this.#panelPlays(panel, data, book),
   });
+  /** This device's MIDI bridges in a session (`session/bridges.svelte.ts`, #785), once the app rides them on its sessions. */
+  bridges: BridgeDeck | null = null;
+  /** Where the bridges' bytes go: the setup's outputs, stamped on the page's clock. */
+  readonly bridgeOutputs: BridgeOutputs = {
+    book: () => this.settings.book,
+    now: () => performance.now() / 1000,
+    sendAt: (forwards, page) => this.#sendOnPage(forwards, page),
+  };
   /** The guides of this device and the ones each setup has active (`midi/guides.svelte.ts`, #784). */
   readonly guides: GuideDeck = new GuideDeck({ settings: this.settings });
   /**
@@ -163,8 +176,14 @@ export class Device {
   /** What the band sends to each output. */
   #routes = $derived(bandRoutes(this.settings.book, (o) => this.#portOf(o.key)));
 
-  /** An output's port now, by its key: null for none. */
+  /**
+   * An output's port now, by its key: null for none. A bridge offered is a
+   * port whose bytes go to the session's bridges (webmidi's `bridgePort`).
+   */
   #portOf(key: string): MidiPort | null {
+    const bridge = isBridgeOutKey(key) ? bridgeOf(key) : null;
+    if (bridge !== null)
+      return bridgePort((data, timestamp) => this.bridges?.played(bridge, data, timestamp));
     return this.#outPorts.find((o) => o.key === key)?.port ?? null;
   }
 
@@ -272,9 +291,10 @@ export class Device {
     try {
       const result = await MidiAccess.connect({
         onNote: (note, source) => this.#heard(note, source),
-        onMessage: (data, source) => {
+        onMessage: (data, source, timeStamp) => {
           if (this.#probing && probeMarker(data) !== null) return;
           this.panels.heard(source, data);
+          this.#bridgeOut(data, source, timeStamp);
         },
         onChange: () => this.#changed(),
       });
@@ -322,18 +342,39 @@ export class Device {
   #heard(note: ParsedNote, source: string) {
     try {
       const book = this.settings.book;
+      // A bridge offered takes the input's every message, stamped as it came (`#bridgeOut`).
       this.#send(
         forwardsOfInput(
           book,
           BAND,
           { id: '', name: source },
           noteBytes(note.note, note.velocity, note.on, note.channel),
-        ),
+        ).filter((f) => !isBridgeOutKey(f.output)),
       );
       const part = partPlayed(book, source, note.channel);
       if (part) this.#onNote?.(note, source, part);
     } catch (error) {
       this.report(`A note from ${source} couldn’t be played`, error);
+    }
+  }
+
+  /**
+   * An input's message, whatever it is, to each bridge offered that its row
+   * crosses, stamped with the time it came on the page's clock: a
+   * controller's bends and controls travel as its notes do.
+   */
+  #bridgeOut(data: ArrayLike<number>, source: string, timeStamp: number) {
+    if (!this.bridges) return;
+    try {
+      for (const { output, data: bytes } of forwardsOfInput(
+        this.settings.book,
+        BAND,
+        { id: '', name: source },
+        data,
+      ))
+        if (isBridgeOutKey(output)) this.#portOf(output)?.send(bytes, timeStamp);
+    } catch (error) {
+      this.report(`A message from ${source} couldn’t be offered`, error);
     }
   }
 
@@ -390,6 +431,20 @@ export class Device {
         this.#portOf(output)?.send(data, Math.max(0, offset.toDeviceMs(seconds) - latency));
       } catch (error) {
         this.report('A guide’s message couldn’t be sent', error);
+      }
+    }
+  }
+
+  /** Send each message at a time on the page's clock, in seconds, less its output's latency, or at once (null): a bridge's. */
+  #sendOnPage(forwards: readonly Forward[], page: number | null) {
+    for (const { output, data } of forwards) {
+      const latency = this.#routes.find((route) => route.key === output)?.latency ?? 0;
+      try {
+        const port = this.#portOf(output);
+        if (page === null) port?.send(data);
+        else port?.send(data, Math.max(0, page * 1000 - latency));
+      } catch (error) {
+        this.report('A bridge’s message couldn’t be sent', error);
       }
     }
   }

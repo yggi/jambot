@@ -20,7 +20,8 @@
  * and each relayed window; `protocol.ts` reads what travels.
  */
 
-import type { Bridge, ClientMessage, HostMessage } from './protocol.ts';
+import { type Bridge, type ClientMessage, HOST_PLAYER, type HostMessage } from './protocol.ts';
+import type { Member } from './roster.ts';
 
 /**
  * A sender's window and its share of the lobby's rate (the contract's
@@ -106,6 +107,26 @@ export function left(ledger: BridgeLedger, seat: string): BridgeLedger {
       Object.entries(ended.takers).map(([id, takers]) => [id, takers.filter((s) => s !== seat)]),
     ),
   };
+}
+
+/**
+ * The ledger as the host's seats now stand: a seat no longer in the roster
+ * has left; one away, its link lost, or seated to listen has its offers
+ * withdrawn and keeps its takes. The host's own player has no seat and
+ * stays.
+ */
+export function seatedBridges(
+  ledger: BridgeLedger,
+  roster: readonly Pick<Member, 'id' | 'link' | 'role'>[],
+): BridgeLedger {
+  const players = [...ledger.offers.map((b) => b.player), ...Object.values(ledger.takers).flat()];
+  return players
+    .filter((p, i) => p !== HOST_PLAYER && players.indexOf(p) === i)
+    .reduce((now, player) => {
+      const seat = roster.find((m) => m.id === player);
+      if (!seat) return left(now, player);
+      return seat.link === null || seat.role === 'listener' ? withdrawn(now, player) : now;
+    }, ledger);
 }
 
 /** Every bridge offered, as `bridges` and a welcome list them. */

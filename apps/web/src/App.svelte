@@ -37,6 +37,7 @@
   import correctWorkletUrl from './tune/correct.worklet.ts?worker&url';
   import { withCorrected, withSynth } from './tune/loopback.ts';
   import { browserMic } from './tune/mic.ts';
+  import { BridgeDeck } from './session/bridges.svelte.ts';
   import { ToneSender } from './tune/sender.svelte.ts';
   import { Tuner } from './tune/tuner.svelte.ts';
   import { type TimingReport, timingFile, timingReport } from './timing.ts';
@@ -99,6 +100,8 @@
     address: import.meta.env.VITE_LOBBY_URL ?? '',
     kept: browserKept,
   });
+  // The bridges (#785): this device's MIDI to and from the other players, on the session open.
+  device.bridges = new BridgeDeck([sessions.asHost, sessions.asClient], device.bridgeOutputs);
   /** The timing test (#204, H7): plays a pattern on this device's synth and keeps every run. */
   const testing = new TimingTest({
     audio: () => device.clockOf(),
@@ -390,6 +393,7 @@
       onpanic={() => {
         player.panicMidi();
         device.panels.silence();
+        device.bridges?.panic();
       }}
       ontest={(key, channel) => device.testNote(key, channel)}
       onpanicoutput={(key) => device.panicOutput(key)}

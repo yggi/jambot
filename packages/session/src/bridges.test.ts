@@ -3,6 +3,7 @@ import {
   BRIDGE,
   type BridgeLedger,
   NO_BRIDGES,
+  seatedBridges,
   bridgeWindowMs,
   left,
   listed,
@@ -90,6 +91,24 @@ describe('the host’s bridges (#785, the session contract’s minor 4)', () => 
     // Withdrawn by name, a bridge's takes end with it.
     const again = offer(offer(ledger, 'c0', 'keys', null), 'c0', 'keys', 'Ada’s keys');
     expect(relay(again, 'c0', keys)).toBeNull();
+  });
+
+  it('keeps the ledger to the host’s seats: a seat gone leaves, one away or listening withdraws its offers, the host stays', () => {
+    let ledger: BridgeLedger = NO_BRIDGES;
+    for (const p of ['host', 'c0', 'c1', 'c2', 'c3'])
+      ledger = offer(ledger, p, 'keys', `${p}’s keys`);
+    for (const p of ['host', 'c0', 'c1', 'c2', 'c3']) ledger = take(ledger, p, 'host/keys');
+    const seat = (id: string, link: string | null, role: 'player' | 'listener' = 'player') => ({
+      id,
+      link,
+      role,
+    });
+    const roster = [seat('c0', 'l0'), seat('c1', null), seat('c2', 'l2', 'listener')];
+    const now = seatedBridges(ledger, roster);
+    expect(listed(now).map((b) => b.id)).toEqual(['host/keys', 'c0/keys']);
+    expect(now.takers['host/keys']).toEqual(['host', 'c0', 'c1', 'c2']);
+    // As the roster stands already, nothing changes.
+    expect(seatedBridges(now, roster)).toEqual(now);
   });
 
   it('carries three peers’ jam over the wire: A’s notes reach B, who took them, and not C', () => {
