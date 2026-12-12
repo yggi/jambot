@@ -144,8 +144,8 @@ importers:
         specifier: workspace:*
         version: link:../theory
       '@yggi/cells':
-        specifier: github:yggi/cells#v0.35.2
-        version: https://codeload.github.com/yggi/cells/tar.gz/991e4720711b424e867b537c9e9423ea6e90e6c7
+        specifier: github:yggi/cells#v0.36.0
+        version: https://codeload.github.com/yggi/cells/tar.gz/3b5868c2f93fec3382650686451ca95d2c6664d0
 
   packages/score:
     dependencies:
@@ -156,8 +156,8 @@ importers:
         specifier: workspace:*
         version: link:../theory
       '@yggi/cells':
-        specifier: github:yggi/cells#v0.35.2
-        version: https://codeload.github.com/yggi/cells/tar.gz/991e4720711b424e867b537c9e9423ea6e90e6c7
+        specifier: github:yggi/cells#v0.36.0
+        version: https://codeload.github.com/yggi/cells/tar.gz/3b5868c2f93fec3382650686451ca95d2c6664d0
     devDependencies:
       '@strudel/mini':
         specifier: 1.2.5
@@ -1399,9 +1399,9 @@ packages:
   '@vitest/spy@5.0.2':
     resolution: {integrity: sha512-Ijc7T1nT9efNb5LxvjaBrEqw3f/QwUv5EE0nKqZxgqsaV/FxAAZ8baGylA8X/Z2oS4Lp+K74Jr6dTJsDKxJDeg==}
 
-  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/991e4720711b424e867b537c9e9423ea6e90e6c7':
-    resolution: {tarball: https://codeload.github.com/yggi/cells/tar.gz/991e4720711b424e867b537c9e9423ea6e90e6c7}
-    version: 0.35.2
+  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/3b5868c2f93fec3382650686451ca95d2c6664d0':
+    resolution: {tarball: https://codeload.github.com/yggi/cells/tar.gz/3b5868c2f93fec3382650686451ca95d2c6664d0}
+    version: 0.36.0
     engines: {node: '>=22'}
 
   '@yggi/webmidi@https://codeload.github.com/yggi/webmidi/tar.gz/556c4575099a1ff39c2a7e8c50cf4d3497218e36':
@@ -4376,7 +4376,7 @@ snapshots:
 
   '@vitest/spy@5.0.2': {}
 
-  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/991e4720711b424e867b537c9e9423ea6e90e6c7': {}
+  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/3b5868c2f93fec3382650686451ca95d2c6664d0': {}
 
   '@yggi/webmidi@https://codeload.github.com/yggi/webmidi/tar.gz/556c4575099a1ff39c2a7e8c50cf4d3497218e36(svelte@5.57.3(@typescript-eslint/types@8.70.1))':
     optionalDependencies:
