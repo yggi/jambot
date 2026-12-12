@@ -13,7 +13,7 @@
   "dependencies": {
     "@jambot/engine": "workspace:*",
     "@jambot/theory": "workspace:*",
-    "@yggi/cells": "github:yggi/cells#v0.35.2"
+    "@yggi/cells": "github:yggi/cells#v0.36.0"
   },
   "devDependencies": {
     "@strudel/mini": "1.2.5"
