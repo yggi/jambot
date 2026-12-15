@@ -73,19 +73,21 @@ describe('the Muse files the drummer’s grooves while the radio walks (E38, #40
   // plays its solos hotter and without the pad, Salsa's `son_montuno` and Ambient straight)
   // (215 grooves, 23 and 192, the misses 837 to 23, 11,798 a groove filed, before cells v0.31.0, whose Pop's parts the
   // walk finds, yggi/cells#947, #764)
-  it('files 212 grooves in 120 hours, 22 the drummer’s on a miss and 190 the composer’s variations (#411, #414), and the misses fall from 831 sections to 22: what was filed is found again', () => {
+  it('files 212 grooves in 120 hours, 22 the drummer’s on a miss and 190 the composer’s variations (#411, #414), and the misses fall from 807 sections to 22: what was filed is found again', () => {
     expect(LEARNED).toHaveLength(40);
     // (26,986 before the station's speed and style mixes, #547 step 2b; 27,062 before a worn song rested, step 3)
     // (27,226 sections, the misses 838 to 23, 212 grooves, 23 and 189, 11,585 a groove filed, before the found parts, #540, #643, #644, #646)
     expect(count(LEARNED, (r) => r.sections)).toBe(27150);
     // (1,025 unlearned before the station's mixes, #547 step 2, whose plays hold their drum bar where it lies past the miss)
-    expect([count(LEARNED, misses), count(UNLEARNED, misses)]).toEqual([22, 831]);
+    // (831 unlearned before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
+    expect([count(LEARNED, misses), count(UNLEARNED, misses)]).toEqual([22, 807]);
     // (210, 23 and 187, 11,096 a groove filed, 597 misses unlearned, with the key and groove mixes alone, step 2a)
     // (205, 24 and 181, 10,642 a groove filed, 523 misses unlearned, before a worn song rested, step 3)
     expect(FILINGS.length).toBe(212);
     expect([bySource(DRUMMER), bySource(COMPOSER)]).toEqual([22, 190]);
     expect(LEARNED.filter((r) => r.learning!.filings.length).length).toBe(40);
-    expect(count(LEARNED, (r) => r.learning!.playedFiled)).toBe(11541);
+    // (11,541 a groove filed before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
+    expect(count(LEARNED, (r) => r.learning!.playedFiled)).toBe(10927);
   });
 
   it('reads every groove filed back from cells as it was played or varied, and finds each at its point, at distance 0, from a repository that never saw it', () => {
@@ -133,8 +135,10 @@ describe('the Muse files the drummer’s grooves while the radio walks (E38, #40
     // (0.8564 to 0.6433, −21.31 (2.00), before cells v0.30.0)
     // (0.8547 to 0.6477, −20.70 (1.98), before cells v0.31.0)
     // (0.8540 to 0.6515, −20.25 (1.89), before the found parts, #540, #643, #644, #646)
-    expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.8915', '0.6109']);
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-28.06', '1.61']);
+    // (0.8915 to 0.6109, −28.06 (1.61), before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
+    expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.8950', '0.6146']);
+    // (−28.06 and 1.61 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-28.04', '1.64']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 

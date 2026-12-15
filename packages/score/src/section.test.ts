@@ -810,19 +810,22 @@ describe('a part the composer took, written as its `from` line with the band’s
     // (52 whole since #761, 53 before: Blues shuffle's A is the twelve-bar blues, a lap of 12, taken whole where a section
     // starts at its top and over where one starts at its 9th bar, and its B the tables, where it took the ii–V–I three
     // times whole and Pop's four chords once over)
+    // (50 whole and 33 over since cells v0.37.0, 52 and 30 before: a style's name carries its area, cells decision 132,
+    // so Synth-pop and Deep house find Pop's authentic cadence among their progressions on offer)
     expect(count([1])).toEqual({
-      'harmony whole': 52,
-      'harmony over': 30,
+      'harmony whole': 50,
+      'harmony over': 33,
       'bass over': 96,
       'lead over': 96,
       'drums over': 96,
     });
     // (85, 65 and 184 before cells v0.31.0, whose Pop adds 8 sections and whose Waltz takes Pop's progressions at seed
     // 2, yggi/cells#947, #764; 45, 30 and 92 at seed 1, before Pop's 4)
-    // (89 whole since #761, 91 before, Blues shuffle's twelve-bar blues)
+    // (89 whole since #761, 91 before, Blues shuffle's twelve-bar blues; 87 and 79 since cells v0.37.0, 89 and 75
+    // before, as at seed 1)
     expect(count([1, 2])).toEqual({
-      'harmony whole': 89,
-      'harmony over': 75,
+      'harmony whole': 87,
+      'harmony over': 79,
       'bass over': 192,
       'lead over': 192,
       'drums over': 192,

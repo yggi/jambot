@@ -26,7 +26,7 @@ if (process.env.E37_REPORT) {
 }
 
 describe('the composer asks the repository for its rhythm while the radio walks (E37)', () => {
-  it('changes the rhythm 267 times in 8,704 sections, only where a section starts, and back at the next section only at a miss’s edge (E37)', () => {
+  it('changes the rhythm 272 times in 8,704 sections, only where a section starts, and back at the next section only at a miss’s edge (E37)', () => {
     expect(RUNS).toHaveLength(40);
     for (const c of changes) expect(c.bar % SECTION_BARS, `${c.from} to ${c.to}`).toBe(0);
     // (but 6 times: a drum bar at the edge of its reach, taken where the drummer invented and let go at the next section,
@@ -61,7 +61,8 @@ describe('the composer asks the repository for its rhythm while the radio walks 
     // (312 before cells v0.30.0, whose Ambient 4/4 is the plain bar's and whose jazz and salsa song forms take new kinds)
     // (315 before the found parts, #540, #643, #644, #646, whose offer draws a song's drum bar among those on offer and
     // holds the one playing while it is on offer)
-    expect([changes.length, sections]).toEqual([267, 8704]);
+    // (267 before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([changes.length, sections]).toEqual([272, 8704]);
   });
 
   // (112 before cells v0.24.0, 136 before v0.25.0, 137 before 2/4 and 2/2 were among the band's meters on top of it, #652,
@@ -89,14 +90,14 @@ describe('the composer asks the repository for its rhythm while the radio walks 
   // (349 before cells v0.24.0, whose seven new drum bars the drummer holds fill some of the space; 260 before v0.25.0,
   // whose aksak and twelve-eight drums fill more; 190 before v0.26.0, whose twelve-eight drums weigh 1, not 0.25,
   // yggi/cells#706, and fill more still; 152 before the station's mixes, #547 step 2, where a play holds its drum bar)
-  it('misses in 125 sections, each past the distance of every rhythm that fits the meter, and none where none fits: Spooky drums fits every meter the walk reaches but 7/8 (cells v0.12.0), Ghost drums 7/8 (v0.15.0), and the Happy hardcore, Acid and Elektro drums every one (v0.23.0), and the drummer invents past them (E37)', () => {
+  it('misses in 122 sections, each past the distance of every rhythm that fits the meter, and none where none fits: Spooky drums fits every meter the walk reaches but 7/8 (cells v0.12.0), Ghost drums 7/8 (v0.15.0), and the Happy hardcore, Acid and Elektro drums every one (v0.23.0), and the drummer invents past them (E37)', () => {
     const missed = RUNS.reduce(
       (m, r) => ({ fit: m.fit + r.missed.fit, distance: m.distance + r.missed.distance }),
       { fit: 0, distance: 0 },
     );
     // (121 with the key and groove mixes alone, #547 step 2a)
     // (122 before a worn song rested, #547 step 3; 140 before cells v0.30.0; 135 before the found parts, #540, #643,
-    // #644, #646)
-    expect(missed).toEqual({ fit: 0, distance: 125 });
+    // #644, #646; 125 before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect(missed).toEqual({ fit: 0, distance: 122 });
   });
 });

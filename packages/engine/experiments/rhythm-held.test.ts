@@ -50,8 +50,9 @@ describe('a seed rhythm climbs the novelty ladder while a preset is held (E40, #
     // (3,944 before #651 held Salsa drums, which Funk's runs turn to once tired of their own; 3,969 before cells v0.29.0,
     // whose breathing drums the drummer holds and whose three accented grooves it reads with their levels, yggi/cells#799
     // and #890; 3,975 before the station's mixes, #547 step 2)
-    // (3,534 before a worn song rested, step 3; 3,577, 42 %, before the found parts)
-    expect([sections, mostUsed]).toEqual([8450, 3369]);
+    // (3,534 before a worn song rested, step 3; 3,577, 42 %, before the found parts; 3,369 before cells v0.37.0, where a
+    // style's name carries its area, cells decision 132)
+    expect([sections, mostUsed]).toEqual([8450, 3362]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -133,15 +134,16 @@ describe('a seed rhythm climbs the novelty ladder while a preset is held (E40, #
   // Funk 0.72, Bossa nova 0.63, Swing jazz 0.78; before a worn song rested, step 3: Techno 0.82, Ambient 0.9, Swing
   // jazz 0.77; before the found parts, #540, #643, #644, #646: Synth-pop 0.88, Techno 0.82, Deep house 0.92, Lo-fi hip
   // hop 0.66, Funk 0.71, Bossa nova 0.62, Swing jazz 0.78)
-  it('keeps 72 % to 89 % of the drummer’s hits where main plays them, bar beside bar, against all of them on main', () => {
+  it('keeps 72 % to 92 % of the drummer’s hits where main plays them, bar beside bar, against all of them on main', () => {
     expect(drumOverlap(MAIN, MAIN)).toEqual(
       Object.fromEntries(PROTOTYPE_PRESETS.map((p) => [p.name, 1])),
     );
-    // (Techno 0.81 before cells v0.30.0)
+    // (Techno 0.81 before cells v0.30.0; Deep house 0.86 before cells v0.37.0, where a style's name carries its area,
+    // cells decision 132, and the 89 % at the top Ambient's)
     expect(drumOverlap(CLIMBING, MAIN)).toEqual({
       'Synth-pop': 0.83,
       Techno: 0.76,
-      'Deep house': 0.86,
+      'Deep house': 0.92,
       Ambient: 0.89,
       'Lo-fi hip hop': 0.74,
       Funk: 0.72,

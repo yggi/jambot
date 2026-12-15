@@ -202,10 +202,12 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
     // cells v0.31.0 Synth-pop and Pop, Pop's four chords on offer beside their A, whose B draws another on offer beside
     // A's, #540; and the three whose song form is strophic, verse after verse, which play
     // A alone: #655; and Salsa, whose song form since cells v0.30.0, `son_montuno`, holds no section that plays B: its
-    // verses, coros and mambo play A)
+    // verses, coros and mambo play A; and since cells v0.37.0 Deep house, which lies in Synth-pop's area and finds Pop's
+    // authentic cadence on offer there at 0 beside its vamp, cells decision 132)
     expect(PRESETS.filter((p) => fromSeed(p.name)).map((p) => p.name)).toEqual([
       'Synth-pop',
       'Techno',
+      'Deep house',
       'Ambient',
       'Funk',
       'Spooky',
@@ -518,8 +520,10 @@ describe('the composer plays a progression filed as a song’s own theme, never 
       const { kind } = bar.plan.theme;
       if (kind === 'A') expect(carried.plans.themeFragments.A).toBe(seeded.id);
       // (B is never A's, for contrast: since cells v0.31.0 Pop's four chords lie on offer at Synth-pop and B takes them,
-      // where the tables wrote it before, with nothing on offer but A's)
-      if (kind === 'B') expect(carried.plans.themeFragments.B).toBe('four_chord_pop');
+      // where the tables wrote it before, with nothing on offer but A's; since cells v0.37.0 Pop's authentic cadence,
+      // placed in Pop's area, is on offer at Synth-pop too, and B draws between the two, yggi/cells decision 132)
+      if (kind === 'B')
+        expect(['authentic_cadence', 'four_chord_pop']).toContain(carried.plans.themeFragments.B);
     }
     expect(sections.some((s) => s.bar.plan.theme.kind === 'B')).toBe(true);
     expect(progressions(run.at(-1)!.carried.plans.layer!).map((f) => f.fragment.id)).toEqual([
