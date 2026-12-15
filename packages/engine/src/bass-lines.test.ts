@@ -1,6 +1,6 @@
 import { METERS, type Meter, type MeterName, heightOf, stepsOf, wrap } from '@jambot/theory';
-import { planOf, windowAt } from '@yggi/cells';
-import { channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
+import { planOf } from '@yggi/cells';
+import { notesOf } from '@yggi/cells/midi';
 import { PITCHED_OPERATORS, variations } from '@yggi/cells/edit';
 import { INSTRUMENT_FRAGMENTS, BASS_FRAGMENTS } from './library.ts';
 import { describe, expect, it } from 'vitest';
@@ -63,18 +63,14 @@ function cellsPlays(text: string, name: MeterName, bars: number): string[] {
     { head: '&bassline', main: '&harm' },
   );
   const plan = planOf(taken.text, undefined, { resolve: taken.resolve });
-  const route = router(plan.result, channelTable(plan.result));
   const step = stepSeconds(READ_AT, meter);
   const steps = stepsOf(meter);
-  const out: string[] = [];
-  for (const e of windowAt(plan, 0, bars * steps * step).events)
-    for (const r of routesOf(route(e))) {
-      const note = midiNote(e, r);
-      if (!note) continue;
+  return notesOf(plan, { to: bars * steps * step })
+    .map((note) => {
       const at = Math.round(note.at / step);
-      out.push(`${Math.floor(at / steps)}:${at % steps}:${wrap(note.note, 12)}`);
-    }
-  return out.sort();
+      return `${Math.floor(at / steps)}:${at % steps}:${wrap(note.note, 12)}`;
+    })
+    .sort();
 }
 
 /** What the band plays of a line read so, over the same chords: each note's bar, step and pitch class. */

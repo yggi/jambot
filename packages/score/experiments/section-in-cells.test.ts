@@ -7,8 +7,8 @@ import {
   slotStepOn,
 } from '@jambot/engine';
 import { joinChord } from '@jambot/theory';
-import { planOf, windowAt } from '@yggi/cells';
-import { channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
+import { planOf } from '@yggi/cells';
+import { notesOf } from '@yggi/cells/midi';
 import { bandLine } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { characters as barCharacters, barAsCells, indexOf, statedChords } from './bar-in-cells.ts';
@@ -486,14 +486,8 @@ describe('the forms it relies on, over every case', () => {
           plan.result.diagnostics.map((d) => d.message),
           keyText(key),
         ).toEqual([]);
-        const route = router(plan.result, channelTable(plan.result));
-        const heard = windowAt(plan, 0, 27 * 0.125 - 1e-9)
-          .events.flatMap((e) =>
-            routesOf(route(e)).flatMap((r) => {
-              const n = midiNote(e, r);
-              return n ? [`${n.channel} ${Math.round(n.at / 0.125)} ${n.note}`] : [];
-            }),
-          )
+        const heard = notesOf(plan, { to: 27 * 0.125 - 1e-9 })
+          .map((n) => `${n.channel} ${Math.round(n.at / 0.125)} ${n.note}`)
           .sort();
         const said = [
           ...range.map((note, i) => `1 ${i} ${note}`),
