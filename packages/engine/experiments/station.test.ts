@@ -22,12 +22,13 @@ const all = (runs: readonly StationRun[], of: 'playsAtRest' | 'restLengths') =>
   runs.flatMap((r) => r[of]).toSorted((a, b) => a - b);
 
 describe('the station, 3 hours a run (E47, #547)', () => {
-  it('runs every preset at both seeds, held and walked: 31,576 sections each way, 4,654 and 4,570 songs started', () => {
+  it('runs every preset at both seeds, held and walked: 31,576 sections each way, 4,654 and 4,557 songs started', () => {
     // (46 runs and 30,270 sections each way before v0.31.0)
     expect([held.length, walked.length]).toEqual([48, 48]);
     expect([sum(held, 'sections'), sum(walked, 'sections')]).toEqual([31576, 31576]);
-    // (4,399 walked before step 3; 4,454 and 4,360 before v0.30.0; 4,490 and 4,412 before v0.31.0)
-    expect([sum(held, 'starts'), sum(walked, 'starts')]).toEqual([4654, 4570]);
+    // (4,399 walked before step 3; 4,454 and 4,360 before v0.30.0; 4,490 and 4,412 before v0.31.0; 4,570 walked
+    // before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(held, 'starts'), sum(walked, 'starts')]).toEqual([4654, 4557]);
   });
 
   it('never plays a song twice in a row', () => {
@@ -40,21 +41,23 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     expect([Math.min(...held.map((r) => r.made)), Math.max(...held.map((r) => r.made))]).toEqual([
       9, 15,
     ]);
-    // (1,013 walked before the harmony ladder varied a progression, #761; 1,014 before v0.35.0)
-    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1013]);
+    // (1,013 walked before the harmony ladder varied a progression, #761; 1,014 before v0.35.0; 1,013
+    // before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1021]);
     expect([sum(held, 'overCap'), sum(walked, 'overCap')]).toEqual([0, 0]);
   });
 
   it('plays every song’s themes again as it first played them, and starts every later play from its lead line wherever it still reads, or a variation the ladder made of it at once', () => {
     // (27,694 and 26,312 compared, 4,039 and 3,813 lead lines, before step 3; 26,607 and 23,135, 3,896 and 3,312 before
-    // v0.30.0; 26,613 and 23,336, 3,929 and 3,377 before v0.31.0; 24,327 and 3,501 walked before the found parts; 24,365 and 3,516 walked before the harmony ladder varied a progression, #761; 24,358 and 3,515 walked before v0.35.0)
-    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24365]);
+    // v0.30.0; 26,613 and 23,336, 3,929 and 3,377 before v0.31.0; 24,327 and 3,501 walked before the found parts; 24,365 and 3,516 walked before the harmony ladder varied a progression, #761; 24,358 and 3,515 walked before v0.35.0; 24,365 and 3,516 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24286]);
     expect([sum(held, 'themesDiffering'), sum(walked, 'themesDiffering')]).toEqual([0, 0]);
-    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3516]);
+    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3490]);
     expect([sum(held, 'leadsDiffering'), sum(walked, 'leadsDiffering')]).toEqual([0, 0]);
     // (walked, a play of a 7/8 song back from its rest whose filed line no longer reads, so another plays; 6 before
-    // v0.30.0, 4 before the found parts)
-    expect([sum(held, 'leadsUnread'), sum(walked, 'leadsUnread')]).toEqual([0, 1]);
+    // v0.30.0, 4 before the found parts, 1 before cells v0.37.0, where a style's name carries its area, cells decision
+    // 132)
+    expect([sum(held, 'leadsUnread'), sum(walked, 'leadsUnread')]).toEqual([0, 4]);
   });
 
   it('draws the song that weighs most, by fit and by how little the station has tired of it, about twice as often as a draw at random would (bound 1.2)', () => {
@@ -64,19 +67,20 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // weighs clearly most; 2,999 and 1,206 walked, 2.06, and 3,933 and 1,096 held, 2.14, before v0.30.0; 3,059 and
     // 1,235 walked, 2.08, and 3,966 and 1,116 held, 2.16, before v0.31.0; 3,179 and 1,290 walked, 2.1, before
     // the found parts; 3,186 and 1,289 walked, 2.09, before the harmony ladder varied a progression, #761; 3,185 and
-    // 1,295 walked, 2.1, before v0.35.0)
-    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3186, 1289]);
+    // 1,295 walked, 2.1, before v0.35.0; 3,186 and 1,289 walked, 2.09,
+    // before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3163, 1287]);
     expect(Number(ratio(walked).toFixed(2))).toBe(2.09);
     expect([sum(held, 'draws'), sum(held, 'nearest')]).toEqual([4109, 1157]);
     expect(Number(ratio(held).toFixed(2))).toBe(2.16);
     for (const runs of [held, walked]) expect(ratio(runs)).toBeGreaterThanOrEqual(1.2);
   });
 
-  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,038 of 3,557 walked (0.29), at 0.3', () => {
+  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,045 of 3,536 walked (0.3), at 0.3', () => {
     // (1,127 of 4,086 and 1,117 of 3,835 before step 3; 1,068 of 3,933 and 983 of 3,360 before v0.30.0; 1,095 of 3,966
-    // and 1,021 of 3,429 before v0.31.0; 3,552 plays walked before the found parts; 3,557 before the harmony ladder varied a progression, #761; 3,556 before v0.35.0)
+    // and 1,021 of 3,429 before v0.31.0; 3,552 plays walked before the found parts; 3,557 before the harmony ladder varied a progression, #761; 3,556 before v0.35.0; 1,038 of 3,557 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
     expect([sum(held, 'replays'), sum(held, 'mixed')]).toEqual([4109, 1125]);
-    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3557, 1038]);
+    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3536, 1045]);
     for (const runs of [held, walked])
       expect(Math.abs(sum(runs, 'mixed') / sum(runs, 'replays') - 0.3)).toBeLessThan(0.04);
   });
@@ -85,17 +89,17 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // (3,220 and 3,033 compared, 1,791 and 1,550 rejected, before step 3; 3,029 and 2,427, 1,529 and 1,211, before
     // v0.30.0; 3,054 and 2,460, 1,583 and 1,244, before v0.31.0; 2,567 walked compared, 1,622 and 1,293 rejected,
     // before the found parts; 2,572 walked compared and 1,133 rejected before the harmony ladder varied a progression, #761; 2,571
-    // walked compared before v0.35.0)
-    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2572]);
+    // walked compared before v0.35.0; 2,572 walked compared, and 1,598 and 1,127 rejected, before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2545]);
     expect([sum(held, 'versionsDiffering'), sum(walked, 'versionsDiffering')]).toEqual([0, 0]);
     // (where the band learns, the ladder tires of a drum bar or bass line across songs: a held station's songs mostly
     // share the preset's, so at about half the plays it is rejected, and the next nearest plays)
-    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1598, 1127]);
+    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1608, 1157]);
   });
 
   it('makes every new mix differ from its original in what it changes, and keeps at most MIXES_KEPT mixes a song', () => {
-    // (866 and 802 before step 3; 904 and 933 before v0.30.0; 912 and 969 before v0.31.0)
-    expect([sum(held, 'mixesMade'), sum(walked, 'mixesMade')]).toEqual([941, 985]);
+    // (866 and 802 before step 3; 904 and 933 before v0.30.0; 912 and 969 before v0.31.0; 985 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(held, 'mixesMade'), sum(walked, 'mixesMade')]).toEqual([941, 991]);
     expect([sum(held, 'mixesSame'), sum(walked, 'mixesSame')]).toEqual([0, 0]);
     expect(Math.max(...RUNS.map((r) => r.mostMixes))).toBe(MIXES_KEPT);
   });
@@ -111,9 +115,9 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // (290, 252, 211 and 247 held, 239, 236, 234 and 213 walked, 30,266 walked sections marked, before step 3; 299,
     // 237, 228 and 268 held, 283, 266, 276 and 244 walked, 30,216 marked, before v0.30.0; 302, 239, 229 and 268 held,
     // 280, 273, 280 and 273 walked, 30,270 and 30,195 marked, before v0.31.0; 281, 283, 288 and 270 walked before
-    // the found parts)
+    // the found parts; 282, 285, 286 and 270 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
     expect(changed(held)).toEqual({ key: 312, groove: 246, speed: 236, style: 279 });
-    expect(changed(walked)).toEqual({ key: 282, groove: 285, speed: 286, style: 270 });
+    expect(changed(walked)).toEqual({ key: 294, groove: 284, speed: 286, style: 274 });
     expect([sum(held, 'speedsOutside'), sum(walked, 'speedsOutside')]).toEqual([0, 0]);
     expect([sum(held, 'sectionsMarked'), sum(walked, 'sectionsMarked')]).toEqual([31576, 31494]);
     expect([sum(held, 'marksDiffering'), sum(walked, 'marksDiffering')]).toEqual([0, 0]);
@@ -124,15 +128,16 @@ describe('the station, 3 hours a run (E47, #547)', () => {
       true,
       true,
     ]);
-    // (162 and 482, after 4 to 22 plays held, before v0.30.0; 164 and 475 before v0.31.0; 489 walked before the found parts; 487 before the harmony ladder varied a progression, #761; 486 before v0.35.0)
-    expect([sum(held, 'rests'), sum(walked, 'rests')]).toEqual([170, 487]);
+    // (162 and 482, after 4 to 22 plays held, before v0.30.0; 164 and 475 before v0.31.0; 489 walked before the found parts; 487 before the harmony ladder varied a progression, #761; 486 before v0.35.0; 487 before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect([sum(held, 'rests'), sum(walked, 'rests')]).toEqual([170, 495]);
     const span = (xs: readonly number[]) => [xs[0], xs[Math.floor((xs.length - 1) / 2)], xs.at(-1)];
     expect(span(all(held, 'playsAtRest'))).toEqual([5, 8, 22]);
     expect(span(all(walked, 'playsAtRest'))).toEqual([3, 4, 14]);
     // (back on air once its boredom has faded to none; those still resting at a run's end have no length; 104 and 263,
     // 161, 183 and 213 held, 160, 175 and 222 walked, before v0.30.0; 104 and 265, and 160, 177 and 221 walked, before
-    // v0.31.0; 273 walked before the found parts)
-    expect([sum(held, 'returns'), sum(walked, 'returns')]).toEqual([108, 274]);
+    // v0.31.0; 273 walked before the found parts; 274 walked before cells v0.37.0, where a style's name carries its
+    // area, cells decision 132)
+    expect([sum(held, 'returns'), sum(walked, 'returns')]).toEqual([108, 279]);
     expect(span(all(held, 'restLengths'))).toEqual([161, 176, 213]);
     expect(span(all(walked, 'restLengths'))).toEqual([152, 177, 221]);
     expect([sum(held, 'restingStarts'), sum(walked, 'restingStarts')]).toEqual([0, 0]);

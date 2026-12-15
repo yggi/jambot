@@ -12,13 +12,20 @@ export interface PresetPoint {
 /** The presets in cells' library of styles, read from its text (`fragments/styles/01-styles.md`): each `&id map=style … axis=n …`. */
 export function presetsOf(text: string): PresetPoint[] {
   return [...text.matchAll(/^&(\w+) map=style\b(.*)$/gm)].map((m) => {
+    // (an axis is a number, or an area by its ends whose centre is the point: `sync=0.15..0.45`, cells decision 132)
     const named = [
-      ...m[2]!.matchAll(/(?:^|\s)([a-z]+)=(-?(?:\d+(?:\.\d+)?|\.\d+))(?=\s|$)/g),
+      ...m[2]!.matchAll(
+        /(?:^|\s)([a-z]+)=(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\.\.(-?(?:\d+(?:\.\d+)?|\.\d+)))?(?=\s|$)/g,
+      ),
     ].filter(([, k]) => k !== 'step');
     return {
       id: m[1]!,
       axes: named.map(([, k]) => k!),
-      values: named.map(([, , v]) => parseFloat(v!)),
+      values: named.map(([, , v, hi]) =>
+        hi === undefined
+          ? parseFloat(v!)
+          : Math.round(((parseFloat(v!) + parseFloat(hi)) / 2) * 1e9) / 1e9,
+      ),
     };
   });
 }

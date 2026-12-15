@@ -344,9 +344,10 @@ describe('the composer’s ask (#425)', () => {
     // the offer reaches a tenth past the nearest, OFFER_FLOOR, #540, where Spooky's haunted progression lies beside its
     // cadence)
     const PLACED: Readonly<Record<string, readonly string[]>> = {
-      // (and since cells v0.31.0 Pop's four chords on offer here, #540)
-      'Synth-pop': ['axis_progression', 'four_chord_pop'],
-      'Deep house': ['ninth_vamp'],
+      // (and since cells v0.31.0 Pop's four chords on offer here, #540; and since cells v0.37.0 Pop's authentic cadence,
+      // found anywhere in Pop's area, at Synth-pop and at Deep house, which lie in it, yggi/cells decision 132)
+      'Synth-pop': ['axis_progression', 'authentic_cadence', 'four_chord_pop'],
+      'Deep house': ['ninth_vamp', 'authentic_cadence'],
       'Lo-fi hip hop': ['ninth_loop'],
       'Bossa nova': ['ii_v_i'],
       'Swing jazz': ['turnaround'],

@@ -17,22 +17,26 @@ describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, 
     expect(COUNTS.filter((c) => MEMBERS.some((m) => c.opened[m] > 1))).toHaveLength(20);
   });
 
-  it('opens the lead most widely, cells placing a style’s lead lines nearest together: 44 openings, up to 5 at Acid', () => {
-    // (the harmony 41 before #761 read the twelve-bar blues)
-    expect(MEMBERS.map(opened)).toEqual([27, 27, 44, 37]);
+  it('opens the lead most widely, cells placing a style’s lead lines nearest together: 45 openings, up to 5 at Acid', () => {
+    // (the harmony 41 before #761 read the twelve-bar blues; 27, 27, 44 and 37 before cells v0.37.0, where a style's name
+    // carries its area, cells decision 132: Deep house lies in Synth-pop's area, so what is placed at Synth-pop is on
+    // offer there at 0 too)
+    expect(MEMBERS.map(opened)).toEqual([28, 27, 45, 39]);
     expect(wider('lead')).toHaveLength(13);
     expect(Math.max(...COUNTS.map((c) => c.opened.lead))).toBe(5);
     expect(COUNTS.find((c) => c.opened.lead === 5)!.preset).toBe('Acid');
   });
 
   it('opens the drums and the bass on one alone where a preset’s own lies a tenth clear of the next, as most do', () => {
-    expect(wider('rhythm')).toEqual(['Spooky', 'Happy hardcore', 'Elektro']);
+    // (Deep house since cells v0.37.0, whose Synth-pop drums it finds at 0 in Synth-pop's area, cells decision 132)
+    expect(wider('rhythm')).toEqual(['Deep house', 'Spooky', 'Happy hardcore', 'Elektro']);
     expect(wider('bass')).toEqual(['Spooky', 'Sea shanty', 'March']);
   });
 
   it('plays as many fragments over the sections as the ladder moves on to', () => {
     // (the harmony 150 before #761 read the twelve-bar blues; 67 before its ladder varied a progression, #761: a
-    // variation is a fragment of its own; 153 before a mode's vamps drawn in the order cells' ask gives them, #761)
-    expect(MEMBERS.map(played)).toEqual([437, 422, 494, 155]);
+    // variation is a fragment of its own; 153 before a mode's vamps drawn in the order cells' ask gives them, #761; 437, 422, 494
+    // and 155 before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    expect(MEMBERS.map(played)).toEqual([436, 422, 492, 151]);
   });
 });

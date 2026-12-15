@@ -102,8 +102,10 @@ const range = (n: number) => [...Array(n).keys()];
  * And since the drummer fills with cells' fills and the lead walks the scale cells offers at the style (#643, #644;
  * 13,271 and 911719b1 held, 13,321 and 253de0f6 walked, before): held, only the drums of a section's last bar where
  * it fills move, at Ambient, Bossa nova, Lo-fi hip hop, Swing jazz and Techno; walked, the walk's events move too.
+ * And at cells v0.37.0 (13,344 and afb0c5dc walked, before): a style's name carries its area (yggi/cells decision 132),
+ * so the walk finds what is placed at a style anywhere in its area; held, nothing moves.
  */
-const MAIN = { held: [13285, '6a0cbdd8'], walked: [13344, 'afb0c5dc'] } as const;
+const MAIN = { held: [13285, '6a0cbdd8'], walked: [13495, '5e6ce1d4'] } as const;
 
 describe('the band given an empty learned layer plays exactly what main plays (#398)', () => {
   it('over the 8 presets held, 2 seeds of 32 bars: 13,285 events, each to 1e-9 s', () => {
@@ -113,7 +115,7 @@ describe('the band given an empty learned layer plays exactly what main plays (#
     }
   });
 
-  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,344 events', () => {
+  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,495 events', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(1, true, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.walked);
@@ -184,8 +186,9 @@ describe('the composer learns each meter it keeps, a use at the section’s poin
   it('raises the point that found the meter by 0.1 a section, to 1.2 at most, and adds no place', () => {
     const id = composedMeter(METER_REPOSITORY, OFF, null)!.id;
     const after = planned(OFF, EMPTY_LAYER, 4).map((c) => c.layer!);
-    const { point, facet } = seedPoint(id);
-    expect(after[0]!.points).toEqual([{ id, point, weight: 1.1, facet }]);
+    // (the point keeps the area its style's name carries, yggi/cells decision 132, since cells v0.37.0)
+    const { point, facet, reach } = seedPoint(id);
+    expect(after[0]!.points).toEqual([{ id, point, weight: 1.1, facet, reach }]);
     expect(after.map((l) => l.points.map((p) => p.weight))).toEqual([[1.1], [1.2], [1.2], [1.2]]);
     expect(after[3]!.together).toEqual([]);
     expect(after[3]!.filed).toEqual([]);
