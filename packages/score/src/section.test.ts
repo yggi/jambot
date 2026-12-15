@@ -45,7 +45,7 @@ import {
   resolveBand,
   scoreStyle,
 } from '@yggi/cells/library';
-import { channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
+import { channelTable, notesOf, router, routesOf } from '@yggi/cells/midi';
 import { describe, expect, it } from 'vitest';
 import {
   bandChords,
@@ -368,9 +368,12 @@ describe('a section as one cells text, for the app (#399)', () => {
     const nones = (text: string) => {
       const { result } = compileSection(text);
       const read = lineReader(result);
+      // (cells' reading sounds on voices of its own, which no card sends: `CompileOptions.reading`)
+      const reading = [result.reading?.bars, result.reading?.chords].flatMap((v) => v ?? []);
+      expect(reading.length).toBe(2);
       const sent = result.outputs.filter(
         (o) =>
-          !o.id.startsWith('readV:') &&
+          !reading.some((v) => o.id.startsWith(`${v}:`)) &&
           (o.id.startsWith('kit:') || o.via.length + o.through.length > 0),
       );
       return { sent, none: sent.filter((o) => read(o.id) === null).map((o) => o.id) };
@@ -902,9 +905,7 @@ function drumsSent(lines: readonly string[], seconds: number): string[] {
     resolve: resolveSeed,
   });
   expect(plan.result.diagnostics).toEqual([]);
-  const route = router(plan.result, channelTable(plan.result));
-  return windowAt(plan, 0, seconds)
-    .events.flatMap((e) => routesOf(route(e)).flatMap((r) => midiNote(e, r) ?? []))
+  return notesOf(plan, { to: seconds })
     .filter((n) => n.channel === 10)
     .sort((a, b) => a.at - b.at)
     .map((n) => `${n.note}/${n.velocity}@${n.at.toFixed(3)}`);
@@ -1328,11 +1329,11 @@ describe('a voice’s own sound, read off the text for the built-in synth (#497)
       ].join('\n'),
     );
     expect(plan.result.diagnostics).toEqual([]);
-    const events = windowAt(plan, 0, 0.4).events;
+    const notes = notesOf(plan, { to: 0.4 });
     expect(
       ['av', 'bv', 'cv'].map((v) =>
         soundOf(
-          events.find((e) => e.voice === v)!,
+          notes.find((n) => n.voice === v)!,
           plan.result,
         ),
       ),

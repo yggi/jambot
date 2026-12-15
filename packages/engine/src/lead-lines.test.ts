@@ -1,6 +1,6 @@
 import { METERS, type MeterName, alteredHeight, stepsOf, wrap } from '@jambot/theory';
-import { planOf, windowAt } from '@yggi/cells';
-import { channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
+import { planOf } from '@yggi/cells';
+import { notesOf } from '@yggi/cells/midi';
 import { describe, expect, it } from 'vitest';
 import { keyHelix } from './key.ts';
 import { EMPTY_LAYER, type LearnedLayer } from './layer.ts';
@@ -54,15 +54,10 @@ function cellsPlays(text: string, name: MeterName, key: string): string[] {
   const bench = `&bar meter("${name}") step=120bpm\n&key scale(${key})\n${LEAD_INSTRUMENT}`;
   const taken = takenOn(text, bench, { head: '&lead', main: '&key' });
   const plan = planOf(taken.text, undefined, { resolve: taken.resolve });
-  const route = router(plan.result, channelTable(plan.result));
   const step = stepSeconds(120, meter);
-  const out: string[] = [];
-  for (const e of windowAt(plan, 0, stepsOf(meter) * step).events)
-    for (const r of routesOf(route(e))) {
-      const note = midiNote(e, r);
-      if (note) out.push(`${Math.round(note.at / step)}:${wrap(note.note, 12)}`);
-    }
-  return out.sort();
+  return notesOf(plan, { to: stepsOf(meter) * step })
+    .map((note) => `${Math.round(note.at / step)}:${wrap(note.note, 12)}`)
+    .sort();
 }
 
 describe('a lead line as cells text, and read back (#424)', () => {

@@ -4,17 +4,17 @@
  *
  * The score is compiled on the band the client resolves (`compileSection`,
  * cells' `resolveBand`: the default band at the score's style, never sent,
- * #531), its notes worked out over the section
- * (`windowAt`) and sent through cells' MIDI out (`channelTable`, `router`,
- * `midiNote`), as Jambot's own MIDI out would hear them: 1 the lead, 2 the
- * bass, 3 the pad and the stab, 10 the drums, and 16 the click, a member of
- * the band outside the feel (yggi/cells decision 110), read apart from the
- * parts (`members`), and the guides a client passes (yggi/cells decision
- * 112, #784): lines beside the score, each on a MIDI card of its own, read
- * back by their card (`guideOf`) as `guides`, held where a guide holds
- * (`holdGuides`). Two lines of the reading's own go beside the text, on
- * channels no band line uses: each bar's lap (13), which says where cells
- * holds each bar, and the harmony (14), so each chord is read back too. A note's step, and a chord's, is read off cells' time
+ * #531) with cells' reading beside it (`CompileOptions.reading`,
+ * yggi/cells#917), its notes worked out over the section as cells' MIDI out
+ * sends them (`notesOf`, yggi/cells#715), as Jambot's own MIDI out would hear
+ * them: 1 the lead, 2 the bass, 3 the pad and the stab, 10 the drums, and 16
+ * the click, a member of the band outside the feel (yggi/cells decision 110),
+ * read apart from the parts (`members`), and the guides a client passes
+ * (yggi/cells decision 112, #784): lines beside the score, each on a MIDI card
+ * of its own, read back by their card as `guides`, held where a guide holds
+ * (`guideNotes`). Where each bar starts and the chord in force are cells'
+ * reading of the plan (`readOf`: each bar's start, and `&harm` sounded through
+ * a voice on C4). A note's step, and a chord's, is read off cells' time
  * through the band's swing undone (`leanMap`'s `written`), and a note's
  * written length as its sounding length in those steps over the share its
  * line reads at its onset (cells' own `legato=` tracks), since cells sounds a
@@ -60,7 +60,6 @@ import {
   type DrumRole as FeelRole,
   type Outline,
   type Plan,
-  type Played,
   outlineOf,
   planOf,
   windowAt,
@@ -73,7 +72,17 @@ import {
   resolveBand,
   scoreStyle,
 } from '@yggi/cells/library';
-import { readerOf, channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
+import {
+  type PlayedNote,
+  type Reading,
+  channelTable,
+  midiNote,
+  notesOf,
+  readOf,
+  readerOf,
+  router,
+  routesOf,
+} from '@yggi/cells/midi';
 import { type Guide, type Resolve, guideOf, holdGuides } from '@yggi/cells';
 import { heldAt } from '@yggi/cells/inspect';
 import {
@@ -98,10 +107,6 @@ export const MEMBER_CHANNEL = { click: 16 } as const;
 
 /** A member of the band outside the feel (`MEMBER_CHANNEL`). */
 export type Member = keyof typeof MEMBER_CHANNEL;
-
-/** The reading's own channels: each bar's lap and the harmony, past the band's parts and below its members. */
-const LAP_CHANNEL = 13;
-const HARMONY_CHANNEL = 14;
 
 /** A member's note read back: its step and length in the bar as written (the swing undone), its pitch and velocity. */
 export interface MemberNote {
@@ -175,17 +180,6 @@ export interface PlayedSection {
   readonly diagnostics: string[];
 }
 
-/**
- * The reading's own lines, not counted: each bar's lap and the harmony, each on a channel of its own (13 and 14), so
- * that neither is read as a part or a member.
- * The harmony heard is `&harm` itself: a played table turns for the lines read through it (cells v0.6.0, yggi/cells#167).
- */
-const READING = [
-  '&lap step=1m 0',
-  '&readV loop=C4',
-  `&read map=midi ~!${LAP_CHANNEL - 1} [&lap * &readV] [&harm * &readV]`,
-].join('\n');
-
 /** The share of its held length a note sounds, as cells reads its line's `legato=` at its onset. */
 function shareOf(plan: Plan, output: string | undefined, at: number): number {
   const track = plan.tracks.find((t) => t.output.id === output);
@@ -226,11 +220,12 @@ export function lineReader(
   result: Pick<CompileResult, 'outputs' | 'performers' | 'cells'>,
 ): (output: string | undefined) => NoteLine | null {
   const read = readerOf(result);
-  return (output) => {
-    const reading = read(output);
-    return reading && { line: reading.part, ...(reading.role ? { role: reading.role } : {}) };
-  };
+  return (output) => noteLine(read(output));
 }
+
+/** A note's line and drum role, from cells' reading of its output (`readerOf`; a `notesOf` note's `reading`). */
+const noteLine = (reading: Reading | null): NoteLine | null =>
+  reading && { line: reading.part, ...(reading.role ? { role: reading.role } : {}) };
 
 /** The filters' parameters a voice's sound carries. */
 const FILTERS = ['lpf', 'lpq', 'hpf', 'hpq'] as const;
@@ -246,14 +241,14 @@ const FILTERS = ['lpf', 'lpq', 'hpf', 'hpq'] as const;
  * part by the style itself (#531 item 5).
  */
 export function soundOf(
-  event: Played,
+  note: Pick<PlayedNote, 'voice' | 'env' | 'cents'>,
   result: Pick<CompileResult, 'cells'>,
   written?: ReadonlySet<string>,
 ): VoiceSound | undefined {
   // (a voice the band plays on its default instrument: Jambot's synth plays its own timbre there until it plays cells'
   // instruments, #531 item 5; a voice the text writes, or an instrument the band found at the style, its own)
-  if (written && !written.has(event.voice)) return undefined;
-  const cell = result.cells.get(event.voice);
+  if (written && !written.has(note.voice)) return undefined;
+  const cell = result.cells.get(note.voice);
   const wave = cell?.params.s === undefined ? undefined : DOUGH_SOURCES[String(cell.params.s)];
   if (!cell || (wave !== 'sine' && wave !== 'triangle' && wave !== 'sawtooth' && wave !== 'square'))
     return undefined;
@@ -263,11 +258,11 @@ export function soundOf(
     const from = typeof value === 'number' ? value : cell.paramCells[k]?.range?.[0];
     if (from !== undefined) filters[k] = from;
   }
-  const bends = event.bends.map((b) => ({ at: b.at - event.at, cents: b.cents }));
+  const bends = note.cents.map((b) => ({ at: b.at, cents: b.cents }));
   return {
     wave,
     ...filters,
-    ...(event.env && { env: event.env }),
+    ...(note.env && { env: note.env }),
     ...(bends.length > 0 && { bends }),
   };
 }
@@ -286,7 +281,10 @@ export interface SectionFrame {
 }
 
 /**
- * A section's score compiled with the reading's own lines beside it: what `playSection` plays. Its band
+ * A section's score compiled with cells' reading beside it (`CompileOptions.reading`, yggi/cells#917): cells writes
+ * its own lines, under names the score doesn't use and on no MIDI channel, which tap each bar and sound the harmony,
+ * `&harm` itself (a played table turns for the lines read through it, cells v0.6.0), so `readOf` reads where each bar
+ * starts and the chord in force. What `playSection` plays. Its band
  * (`* from band(…)`) is the client's, resolved here and never sent (decision 063 §1): cells' default band at the
  * score's style (`resolveBand`), each pitched performer on the instrument found there; every other fragment it takes
  * `from` reads through cells' seed library (`resolveSeed`). A client with a band of its own resolves `band` with it
@@ -295,7 +293,7 @@ export interface SectionFrame {
 export const compileSection = (
   text: string,
   resolve: Resolve = resolveBand(text, resolveSeed),
-): Plan => planOf(`${text}\n${READING}`, undefined, { resolve });
+): Plan => planOf(text, undefined, { resolve, reading: { chord: '&harm' } });
 
 /**
  * A section's score as this client plays it, with the click passed to its band (#765, yggi/cells decision 110): the
@@ -351,6 +349,44 @@ export function ownSounds(text: string): Set<string> {
 }
 
 /**
+ * The notes of the guides a client passes (yggi/cells decision 112, #784), each with the guide it comes from: the plan's
+ * tracks on a guide's card, played over `to` seconds, held where a guide holds (`holdGuides`) and sent through cells' MIDI
+ * out; and the outputs they play, which the score's notes (`notesOf`) leave to them. A guide that holds is a reading of
+ * the played events, which `notesOf` doesn't take, so the guides' notes are the one run to MIDI kept here, by name, until
+ * cells' `notesOf` holds a client's guides (yggi/cells#1158).
+ */
+function guideNotes(
+  plan: Plan,
+  guides: readonly Guide[],
+  to: number,
+): { outputs: ReadonlySet<string | undefined>; notes: GuidedNote[] } {
+  if (guides.length === 0) return { outputs: new Set(), notes: [] };
+  const cards = new Set(guides.map((g) => g.name));
+  const tracks = plan.tracks.filter((t) => t.output.midi?.some((m) => cards.has(m.card)));
+  const route = router(plan.result, channelTable(plan.result));
+  const played = windowAt({ ...plan, tracks, drones: [] }, 0, to).events;
+  const notes = holdGuides(plan, played, guides).flatMap((e) => {
+    const guide = guideOf(e, guides);
+    if (guide === null) return [];
+    return routesOf(route(e)).flatMap((r) => {
+      const n = midiNote(e, r);
+      return n ? [{ ...n, guide }] : [];
+    });
+  });
+  return { outputs: new Set(tracks.map((t) => t.output.id)), notes };
+}
+
+/** A guide's note as MIDI sends it, and the guide it comes from. */
+interface GuidedNote {
+  readonly channel: number;
+  readonly note: number;
+  readonly velocity: number;
+  readonly at: number;
+  readonly end: number;
+  readonly guide: string;
+}
+
+/**
  * A section's text played through cells' MIDI out, read back bar by bar
  * (compiled first, unless given compiled).
  * Each time is read as a step of its bar through the band's swing undone
@@ -365,33 +401,28 @@ export function playSection(
 ): PlayedSection {
   const steps = stepsOf(bars[0]!.meter);
   const estimate = bars.length * steps * stepSeconds(bars[0]!.style.bpm, bars[0]!.meter);
-  const route = router(plan.result, channelTable(plan.result));
-  const lineAt = lineReader(plan.result);
+  const to = estimate * 1.25;
   // (a voice's sound is its own where the text writes the voice, or the band found its instrument at the style)
   const written = ownSounds(text);
-  const window = windowAt(plan, 0, estimate * 1.25).events;
-  const out = holdGuides(plan, window, guides).flatMap((e) =>
-    routesOf(route(e)).flatMap((r) => {
-      const n = midiNote(e, r);
-      const read = lineAt(e.output);
-      return n
-        ? [
-            {
-              ...n,
-              guide: guideOf(e, guides),
-              share: shareOf(plan, e.output, e.at),
-              line: read?.line,
-              role: read?.role,
-              // (a drum is struck on the kit, whatever its voice's waveform: a note on the drums' channel, read or not)
-              sound: n.channel === CHANNEL_OF.drums ? undefined : soundOf(e, plan.result, written),
-            },
-          ]
-        : [];
-    }),
-  );
-  const laps = [...new Set(out.filter((n) => n.channel === LAP_CHANNEL).map((n) => n.at))]
-    .sort((a, b) => a - b)
-    .slice(0, bars.length + 1);
+  const guided = guideNotes(plan, guides, to);
+  const scored = notesOf(plan, { to }).flatMap((n) => {
+    if (guided.outputs.has(n.output)) return [];
+    const read = noteLine(n.reading);
+    return [
+      {
+        ...n,
+        guide: null,
+        share: shareOf(plan, n.output, n.at),
+        line: read?.line,
+        role: read?.role,
+        // (a drum is struck on the kit, whatever its voice's waveform: a note on the drums' channel, read or not)
+        sound: n.channel === CHANNEL_OF.drums ? undefined : soundOf(n, plan.result, written),
+      },
+    ];
+  });
+  const out = [...scored, ...guided.notes];
+  const reading = readOf(plan, { to });
+  const laps = reading.barStarts.slice(0, bars.length + 1);
   const end = laps[bars.length]!;
   const barOf = (at: number) => laps.findLastIndex((l) => l <= at + 1e-9);
   type Timed = {
@@ -411,15 +442,28 @@ export function playSection(
   }));
   const memberOf = (channel: number) =>
     (Object.keys(MEMBER_CHANNEL) as Member[]).find((m) => MEMBER_CHANNEL[m] === channel);
-  const harmony = bars.map(() => new Map<number, number[]>());
-  for (const n of out) {
-    if (n.at >= end - 1e-9) continue;
-    const i = barOf(n.at);
+  /** The bar a time falls in, where it starts and its step's length, and a time's step in it as written (the swing undone); none past the section. */
+  const barAt = (at: number) => {
+    if (at >= end - 1e-9) return null;
+    const i = barOf(at);
     const bar = bars[i]!;
     const from = laps[i]!;
     const step = (laps[i + 1]! - from) / steps;
     const unswung = leanMap(leansOf(bar.swing), bar.meter);
-    const stepOf = (seconds: number) => unswung.written((seconds - from) / step);
+    return { i, from, step, stepOf: (seconds: number) => unswung.written((seconds - from) / step) };
+  };
+  const harmony = bars.map(() => new Map<number, number[]>());
+  for (const chord of reading.chords) {
+    const placed = barAt(chord.at);
+    if (!placed) continue;
+    const s = Math.round(placed.stepOf(chord.at));
+    const held = harmony[placed.i]!;
+    held.set(s, [...(held.get(s) ?? []), ...chord.notes]);
+  }
+  for (const n of out) {
+    const placed = barAt(n.at);
+    if (!placed) continue;
+    const { i, from, step, stepOf } = placed;
     if (n.guide !== null) {
       const onset = stepOf(n.at);
       read[i]!.guides.push({
@@ -429,11 +473,6 @@ export function playSection(
         velocity: n.velocity,
         length: stepOf(n.end) - onset,
       });
-      continue;
-    }
-    if (n.channel === HARMONY_CHANNEL) {
-      const s = Math.round(stepOf(n.at));
-      harmony[i]!.set(s, [...(harmony[i]!.get(s) ?? []), n.note]);
       continue;
     }
     const member = memberOf(n.channel);

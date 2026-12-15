@@ -8,8 +8,8 @@ import {
 } from '@jambot/engine';
 import { joinChord, parseNumeral, stepsOf } from '@jambot/theory';
 import { lowerNumeral } from '../src/score.ts';
-import { planOf, windowAt } from '@yggi/cells';
-import { channelTable, midiNote, router, routesOf } from '@yggi/cells/midi';
+import { planOf } from '@yggi/cells';
+import { notesOf } from '@yggi/cells/midi';
 import { describe, expect, it } from 'vitest';
 import {
   BARS,
@@ -347,10 +347,7 @@ describe('the forms it relies on, over every case', () => {
     const velocities = Array.from({ length: 127 }, (_, i) => i + 1);
     const play = (text: string) => {
       const plan = planOf(text);
-      const route = router(plan.result, channelTable(plan.result));
-      return windowAt(plan, 0, 127 * 0.125).events.flatMap((e) =>
-        routesOf(route(e)).flatMap((r) => midiNote(e, r)?.velocity ?? []),
-      );
+      return notesOf(plan, { to: 127 * 0.125 }).map((n) => n.velocity);
     };
     const scaffold = (line: string, level: string) =>
       [
@@ -397,14 +394,8 @@ describe('the chord in force as E33 reads it, over every case (#387)', () => {
       ].join('\n');
       const plan = planOf(text);
       expect(plan.result.diagnostics.map((d) => d.message)).toEqual([]);
-      const route = router(plan.result, channelTable(plan.result));
-      const played = windowAt(plan, 0, chords.length * 2)
-        .events.flatMap((e) =>
-          routesOf(route(e)).flatMap((r) => {
-            const n = midiNote(e, r);
-            return n ? [`${n.channel} ${Math.round(n.at / 0.125)} ${n.note}`] : [];
-          }),
-        )
+      const played = notesOf(plan, { to: chords.length * 2 })
+        .map((n) => `${n.channel} ${Math.round(n.at / 0.125)} ${n.note}`)
         .sort();
       const said = chords
         .flatMap((c, bar) =>
@@ -579,10 +570,7 @@ describe('what cells could not say (E33: the gaps)', () => {
       '&out map=midi ~ [&bass * &bassV]',
     ].join('\n');
     const plan = planOf(text);
-    const route = router(plan.result, channelTable(plan.result));
-    const notes = windowAt(plan, 0, 0.6).events.flatMap((e) =>
-      routesOf(route(e)).flatMap((r) => midiNote(e, r)?.note ?? []),
-    );
+    const notes = notesOf(plan, { to: 0.6 }).map((n) => n.note);
     // A1 C2 E2 G2 are Am7's tones from C1, and cells plays its root a lap up, A2 (45), where v0.4.0 played E2, the next chord's root.
     expect(notes).toEqual([33, 36, 40, 43, 45]);
     // What reading it would carry: the notes of the bass, the pad and the stab that are tones of the chord sounding.
