@@ -70,8 +70,11 @@ const CLICK_LINES = [
   '&clickSubdivision s=sine loop=800 env=&(map=adsr 0 .02 0 0)',
 ];
 
-/** How finely the rig follows a style: each axis rounded to a hundredth, so a glide reloads it at most once a hundredth. */
-export const STYLE_STEP = 0.01;
+/**
+ * How finely the rig follows a style: each axis rounded to a twentieth, so a glide across the whole of an axis reloads it
+ * at most 20 times. Each load is a compile in the player's worker, which the ring must play through (`RING`).
+ */
+export const STYLE_STEP = 0.05;
 
 const PITCHED: readonly PitchedPart[] = ['bass', 'pad', 'stab', 'lead'];
 

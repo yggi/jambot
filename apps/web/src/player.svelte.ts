@@ -1223,6 +1223,8 @@ export class Player {
   /** Let the output's clock run, as a session needs it to before a song starts. */
   async prepare(): Promise<Output> {
     const output = (this.#output ??= this.#surroundings.output());
+    // The synth voiced at the opening style before anything is laid: its rig compiled now, not under the count-in.
+    output.style?.(styleAt(this.track, 0));
     await output.resume();
     return output;
   }

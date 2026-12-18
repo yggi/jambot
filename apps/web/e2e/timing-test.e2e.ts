@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { listen, starts } from './audio.ts';
+import { VOICE, listen, starts } from './audio.ts';
 
 /**
  * The timing test (#204, H7) in Chromium: it plays its pattern on the
@@ -26,11 +26,11 @@ test('plays a two-sound pattern, follows the taps, keeps the run and downloads i
   await expect(page.getByLabel('Result')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByLabel('Result')).toContainText(/of 32 hits followed/);
 
-  // A kick is one sine at 440 Hz, a snare one triangle at 185 Hz: two of each
-  // a bar, for eight bars. Nothing else in this test starts those.
+  // A kick is cells' kit's `bd`, a snare its `sd`: two of each a bar, for eight bars. Nothing else in this test strikes
+  // those.
   const all = await starts(page);
-  const kicks = all.filter((s) => s.kind === 'sine' && s.frequency === 440);
-  const snares = all.filter((s) => s.kind === 'triangle' && s.frequency === 185);
+  const kicks = all.filter((s) => s.kind === VOICE.kick);
+  const snares = all.filter((s) => s.kind === VOICE.snare);
   expect(kicks).toHaveLength(16);
   expect(snares).toHaveLength(16);
   // 120 bpm: a beat is half a second, and the first kick is a bar after the count-in began.
@@ -115,18 +115,17 @@ test('a player exactly on the heard beat is on time, on every hit', async ({ pag
   await expect(page.getByRole('button', { name: 'Tap along' })).toBeVisible();
   // A second in, the output has run long enough for its pairing to be read.
   await page.waitForTimeout(1200);
+  // Each hit as the synth pressed it, ahead of its time, at the second it is heard on (to the frame, `starts`).
   const scheduled = await page.evaluate(() => {
     const w = window as unknown as {
-      starts: { kind: string; frequency: number | null; when: number }[];
+      jambotPressed: { kind: string; voice?: string; asked: number }[];
       contexts: AudioContext[];
     };
     const ctx = w.contexts[0]!;
     const pair = () => ctx.getOutputTimestamp() as { contextTime: number; performanceTime: number };
-    const hits = w.starts.filter(
-      (s) =>
-        (s.kind === 'sine' && s.frequency === 440) ||
-        (s.kind === 'triangle' && s.frequency === 185),
-    );
+    const hits = w.jambotPressed
+      .filter((s) => s.kind === 'note' && (s.voice === 'bd' || s.voice === 'sd'))
+      .map((s) => ({ when: s.asked }));
     const first = pair();
     for (const hit of hits) {
       const rough = first.performanceTime + (hit.when - first.contextTime) * 1000;

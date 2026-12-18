@@ -204,6 +204,7 @@ export function bandOutput(
     // Start goes with the first tick, 2 ms before it (`ClockOut`): nothing to do here.
     starting() {},
     tick(steps) {
+      base.tick?.(steps);
       offset.update();
       const ticks = ticksOf(steps);
       for (const out of outs.values()) {

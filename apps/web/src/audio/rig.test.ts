@@ -2,7 +2,7 @@
 import { DRUM_NOTES, PRESETS, type PitchedPart } from '@jambot/engine';
 import { createPlayer, resolveSeed } from '@yggi/cells';
 import { describe, expect, it } from 'vitest';
-import { CLICK_VOICE, KIT_MEMBER, VOICE_OF, rigOf } from './rig.ts';
+import { CLICK_VOICE, KIT_MEMBER, STYLE_STEP, VOICE_OF, rigOf } from './rig.ts';
 
 const RATE = 48000;
 
@@ -50,9 +50,9 @@ describe('the band’s rig', () => {
     );
   });
 
-  it('writes the same text for styles a hundredth apart in no axis, and another past it', () => {
-    const style = PRESETS[0]!.style;
-    expect(rigOf({ ...style, artic: style.artic + 0.001 })).toBe(rigOf(style));
+  it('writes the same text for styles within a step of each other, and another past it', () => {
+    const style = { ...PRESETS[0]!.style, artic: 0.5 };
+    expect(rigOf({ ...style, artic: 0.5 + STYLE_STEP / 4 })).toBe(rigOf(style));
     expect(rigOf({ ...style, artic: style.artic + 0.2 })).not.toBe(rigOf(style));
   });
 });

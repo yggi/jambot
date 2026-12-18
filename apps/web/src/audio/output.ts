@@ -47,10 +47,11 @@ export interface Output {
     timbre: TimbreFor<P>,
   ): void;
   /**
-   * The style the band plays in from a time on the clock: the built-in synth
-   * voices each part as cells does at it (`rigOf`). MIDI has no sound to move.
+   * The style the band plays in from a time on the clock (now where left out):
+   * the built-in synth voices each part as cells does at it (`rigOf`). MIDI
+   * has no sound to move.
    */
-  style?(style: Style, seconds: number): void;
+  style?(style: Style, seconds?: number): void;
   /**
    * The level of what plays, from 0 to 1, reached at once or, given
    * seconds, gliding to it. What is played after a `silence` opens at it.
@@ -110,12 +111,39 @@ export const SILENCE_FADE = 0.03;
  */
 export const PROBE = 'jambotOnsets';
 
+/**
+ * Beside it, where it is an array too, what the band asks of the synth as it asks it, ahead of its time: each note (its
+ * part, pitch, velocity, time and length, and the timbre it gives) with the voice it is pressed into, and each style it
+ * plays in from a time. A check that must act on a note before it is heard reads it here, and a measurement replays it.
+ */
+export const PRESSED = 'jambotPressed';
+
+/** What the band asked of the synth, as `PRESSED` keeps it. */
+export type Asked =
+  | {
+      readonly kind: 'note';
+      readonly voice: string;
+      readonly part: Part | 'click';
+      readonly note: number;
+      readonly velocity: number;
+      readonly asked: number;
+      readonly duration: number | null;
+      readonly timbre?: unknown;
+    }
+  | { readonly kind: 'style'; readonly style: Style; readonly asked: number };
+
 /** An onset heard, as a page's probe keeps it. */
 export interface ProbedOnset extends ShellHeardOnset {
   /** When the output passed it on, on the page's clock, in milliseconds since its origin. */
   readonly taken: number;
   /** The second on the context's clock it was asked for (the note's time, MIDI's), or null for one the output never pressed. */
   readonly asked: number | null;
+  /** When it was pressed, on the page's clock, in milliseconds since its origin, or null for one the output never pressed. */
+  readonly laid: number | null;
+  /** The context it was heard on. */
+  readonly context: BaseAudioContext;
+  /** The render quanta the worklet had played late, as silence, when the output last read its clock (`ShellStats.late`). */
+  readonly late: number;
 }
 
 /**
@@ -142,12 +170,25 @@ const bandWorker = () =>
 /** What the output needs to open cells' shell: a worker, and the context and node it plays into. */
 export type OpenShell = (context: AudioContext, destination: AudioNode) => Promise<LivePlayer>;
 
+/**
+ * The ring the shell plays from, in frames: 2048, 46 ms at 44.1 kHz, between cells' ring for hands (`HANDS_RING`, 1536)
+ * and its default (3072). Two bounds meet here. A key is heard where it is asked only if it reaches the worker before
+ * the player has rendered its frame, a ring and a block (512 frames) ahead of what is heard: the transport presses a
+ * note at least its lookahead less a tick before it sounds (0.12 s less 25 ms) and a song's first a tenth of a second
+ * before (`START_LEAD`), so the ring and the block must stay well under 95 ms (cells' default, 81 ms at 44.1 kHz, left
+ * 14 ms, and a late tick pressed notes late). And the ring is what plays while the worker compiles a rig the style
+ * changed (`style`), some 20 ms on a desktop (yggi/cells#1188): the hands' ring, 35 ms less a block in flight, ran dry
+ * under the end-to-end checks' load and played 5 quanta of silence.
+ */
+export const RING = 2048;
+
 /** The shell as the app opens it: on its own worker, probing where the page asks to hear it. */
 const openShell: OpenShell = (context, destination) =>
   createLivePlayer({
     worker: bandWorker(),
     context,
     destination,
+    ring: RING,
     probe: Array.isArray((globalThis as Record<string, unknown>)[PROBE]),
   });
 
@@ -169,11 +210,14 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
   let opening: Promise<void> | null = null;
   /** The player's second at the context's second 0: the worklet's clock, as it last said. */
   let offset: number | null = null;
+  /** The render quanta played late so far, as the worklet last said. */
+  let late = 0;
   let rig: string | null = null;
   let held: Held[] = [];
   const probe = (globalThis as Record<string, unknown>)[PROBE] as ProbedOnset[] | undefined;
+  const pressed = (globalThis as Record<string, unknown>)[PRESSED] as Asked[] | undefined;
   /** Where the probe listens, each key pressed by its voice and the player's frame it falls on, with the second asked. */
-  const asked = new Map<string, { seconds: number; keys: number }>();
+  const asked = new Map<string, { seconds: number; laid: number; keys: number }>();
   const frameOf = (seconds: number) => Math.ceil(seconds * ctx.sampleRate - 1e-6);
 
   /** The player's second a second on the context's clock is heard at. */
@@ -181,12 +225,14 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
 
   /** Where the worklet stands, read afresh: each late quantum moves the player's clock behind the context's. */
   const follow = async () => {
-    const clock = (await shell?.stats())?.clock;
-    if (clock) offset = (clock.context - clock.frame) / ctx.sampleRate;
+    const stats = await shell?.stats();
+    if (stats?.clock) offset = (stats.clock.context - stats.clock.frame) / ctx.sampleRate;
+    late = stats?.late ?? late;
   };
 
   /** Load the rig a style writes, from a second on the context's clock, where it differs from the one loaded. */
   const restyle = (style: Style, seconds?: number) => {
+    if (seconds !== undefined) pressed?.push({ kind: 'style', style, asked: seconds });
     const text = rigOf(style);
     if (!shell || text === rig) return;
     rig = text;
@@ -204,7 +250,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       for (const o of shell?.onsets() ?? []) {
         const at = `${o.voice}@${o.frame}`;
         const was = asked.get(at);
-        probe.push({ ...o, taken, asked: was?.seconds ?? null });
+        probe.push({ ...o, taken, asked: was?.seconds ?? null, laid: was?.laid ?? null, context: ctx, late });
         // (a chord's keys fall on one frame of one voice: each is heard, then the next)
         if (was && --was.keys <= 0) asked.delete(at);
       }
@@ -225,7 +271,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     const from = toPlayer(seconds);
     if (probe) {
       const at = `${voice}@${frameOf(from)}`;
-      asked.set(at, { seconds, keys: (asked.get(at)?.keys ?? 0) + 1 });
+      asked.set(at, { seconds, laid: performance.now(), keys: (asked.get(at)?.keys ?? 0) + 1 });
     }
     if (duration === undefined || key === undefined) {
       void shell.press(voice, key, velocity, from);
@@ -254,6 +300,8 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
         console.error('jambot: cells’ live player did not open', e);
       });
       await opening;
+      // (the worklet's clock read again: after a rig the worker compiled, which may have let the ring run dry)
+      await follow();
     },
     monitor: () => ({ context: ctx, node: out }),
     info: () => ({
@@ -266,7 +314,11 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       else bus.gain.setTargetAtTime(BUS_GAIN * gain, ctx.currentTime, seconds / 4);
     },
     style: (style, seconds) => restyle(style, seconds),
-    play(part, note, velocity, seconds, duration) {
+    play(part, note, velocity, seconds, duration, timbre) {
+      if (pressed) {
+        const voice = part === 'drums' ? (KIT_MEMBER.get(note) ?? '') : VOICE_OF[part as Exclude<Part, 'drums'>];
+        pressed.push({ kind: 'note', voice, part, note, velocity, asked: seconds, duration, timbre });
+      }
       if (part === 'drums') {
         const member = KIT_MEMBER.get(note);
         if (member) press(member, undefined, velocity / 127, seconds);
@@ -275,6 +327,15 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       press(VOICE_OF[part as Exclude<Part, 'drums'>], note - 60, velocity / 127, seconds, duration);
     },
     click(weight, seconds, gain) {
+      pressed?.push({
+        kind: 'note',
+        voice: CLICK_VOICE[weight],
+        part: 'click',
+        note: 0,
+        velocity: gain,
+        asked: seconds,
+        duration: null,
+      });
       // (a key's level is its velocity squared: the click's gain is its level)
       press(CLICK_VOICE[weight], undefined, Math.sqrt(Math.max(0, Math.min(1, gain))), seconds);
     },
