@@ -232,14 +232,16 @@ describe('every query the composer asks names its facet (cells v0.9.0: the libra
     // (and at cells v0.30.0, whose meters are `bar` and a fragment a style's feel, yggi/cells decision 103: one bench
     // fewer, Ambient's leaning 4/4, which is the plain bar's now, and its 89 answers; every other answer the same, its
     // bench named anew; 2,136 answers and bd19f532 before)
-    expect([asked.length, hashOf(asked)]).toEqual([2047, 'f83a01d8']);
+    // (and at cells v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774: the drum bar picked moves where they
+    // are now nearer; the same 2,047 answers, f83a01d8 before)
+    expect([asked.length, hashOf(asked)]).toEqual([2047, '546f6fbc']);
     // (the same answers as before the seed ids became words, cells v0.16.0: each named as it was)
     // (since cells v0.19.0 the cinquillo is the nearest clave beside 84 of them, never within CO_SELECT, so never layered)
     // (71ea5405 before cells v0.25.0, whose two new drum bars' 45 answers have no name before; 6cd9792d before 2/4 and
     // 2/2 were among the band's meters on top of v0.25.0, #652, and its four benches; 07713acd before cells v0.26.0's
     // twelve-eight drums, yggi/cells#706; a073bd31 before cells v0.29.0's breathing drums, whose 24 answers have no name
-    // before; 41efceb1 before cells v0.30.0's bench fewer)
-    expect(hashOf(asBefore(asked))).toBe('37a280bf');
+    // before; 41efceb1 before cells v0.30.0's bench fewer; 37a280bf before cells v0.37.2's Trip-hop drums, yggi/cells#774)
+    expect(hashOf(asBefore(asked))).toBe('a2ad28bf');
     // (a rhythm is found on the six benches in 4/4, 6 × 89, a clave layered on every one; and since cells v0.12.0 Spooky
     // drums, which fits every meter but 7/8, on ten benches more, 10 × 89, where no clave fits; and since cells v0.15.0
     // Ghost drums, which fits 7/8, on the four benches left, 4 × 89: every bench finds one; since cells v0.30.0 one bench

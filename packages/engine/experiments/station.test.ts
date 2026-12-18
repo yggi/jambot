@@ -94,7 +94,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     expect([sum(held, 'versionsDiffering'), sum(walked, 'versionsDiffering')]).toEqual([0, 0]);
     // (where the band learns, the ladder tires of a drum bar or bass line across songs: a held station's songs mostly
     // share the preset's, so at about half the plays it is rejected, and the next nearest plays)
-    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1608, 1157]);
+    // (1,608 and 1,157 before cells v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774)
+    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1616, 1152]);
   });
 
   it('makes every new mix differ from its original in what it changes, and keeps at most MIXES_KEPT mixes a song', () => {
