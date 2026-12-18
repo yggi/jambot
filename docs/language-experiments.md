@@ -648,6 +648,15 @@ run; the others have.
     Its gain, the mean step against the distance from the axis's middle inside its middle half, is 0 within twice its error at every entropy (at most 3.7e-4 ± 3.9e-4 a section, where a pull of 1/128 reads −7.8e-3): nothing reads, remembers or leans.
     Its bound is the axis, reflected, and the step: the largest step is the step the entropy allows (the tempo 0.992 to 1.000 of it), and no value after the first sits on an end.
   - Entropy, walked under its own temperature (a step of 0.06 scaled by itself), cools from 0.3 to a median of 0.22 in 3 hours, 0.063 in 12 and under 0.001 in 48: a multiplicative walk creeps to 0 and freezes there, so entropy holds.
+  - **A third kind, cells' `brown` from the preset** (#782, part of #617; `radio-brown.ts`, held by `radio-brown.test.ts`): each axis but tempo `brown(n, step × entropy, lo..hi, preset)` (yggi/cells#929, decision 109 amended), a step a section, the tempo stepped by the walk's own rule and leaned by the energy brown reads.
+    The tables are computed as cells writes them, equal to cells' `styleAt` on the station's text to the last place over 64 sections; reading every section through `styleAt` costs 5 ms at a table of 1,013, an hour and a half for E30.
+    Cells' brown is bridged, so a lap of a run's own sections would bring each station home at its end: the lap is 8 runs long, as cells' `tools/radio.ts` takes it.
+    Against the walk over the 15 settings (5 seeds a preset, 3 hours):
+    - how far each axis moves over 32 sections is within 9 % of the walk's on every axis at every setting (sync 2 to 6 % less, articulation 1 to 5 % more, energy up to 8 % less);
+    - the time nearest the preset tuned in at is 3 to 24 % less at every setting (at entropy 0.3 and energy 0.5, 44 % of bars against 55 %); the nearest preset's first change is 35 % sooner to 34 % later, and its changes an hour 6 % fewer to 37 % more;
+    - those three columns move as much between two sets of brown's draws as between the kinds: at entropy 0.3 and energy 0.5, other seeds give 50 % and 52 % of bars at home, and first changes from 33 to 42 minutes against the walk's 39, so 40 runs don't resolve #782's 15 % on them;
+    - the homeostat's band (E45, walked, 1 seed of 320 bars a preset): 65.3 % of sections inside closed and 65.9 % on the page's schedule, against the walk's 68.1 % and 67.8 % (17.8 % and 21.2 % open). Neither kind reaches #617's 80 %.
+      Nothing the band plays moves: the engine keeps `radio.ts`. Which kind the radio takes, if any, is the owner's, by ear (#617).
   - Not measured: the music (the band was not run, only the style), a key under the walk (#313 step 4), a meter other than 4/4, and whether a listener hears the station as itself after 10 minutes.
 
 - **E31. The band's drums as cells text** (#309, the seam), in
