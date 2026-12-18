@@ -1,5 +1,3 @@
-import type { LivePlayer } from '@yggi/cells/web';
-
 /**
  * Just enough of Web Audio for the built-in synth to run: every method
  * `webAudioOutput` calls, doing nothing but keep what was set on each gain,
@@ -8,6 +6,8 @@ import type { LivePlayer } from '@yggi/cells/web';
  * in Chromium (Web IDL's `float`), so a voice asked for one is heard nowhere
  * here either. Only tests import it.
  */
+
+import type { LivePlayer } from '@yggi/cells/web';
 
 export interface FakeParam {
   value: number;

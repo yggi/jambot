@@ -494,7 +494,8 @@ describe('the app', () => {
         target: { value: 'out-1' },
       });
       await fireEvent.keyDown(window, { key: 'a' }); // creates the output, sending a note on
-      await tick();
+      // (the note waits for the synth's resume, which opens cells' live player first: here it fails, with no Worker)
+      await vi.waitFor(() => expect(port.send).toHaveBeenCalled());
       port.send.mockClear();
 
       vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
