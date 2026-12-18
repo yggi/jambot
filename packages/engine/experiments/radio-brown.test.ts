@@ -31,11 +31,11 @@ describe('the radio written as cells’ brown (#782)', () => {
   });
 
   it(`walks each axis as far over 32 sections as the walk does, within ${100 * KIND_BOUND} % (entropy 0.3, energy 0.5, 2 seeds a preset, 3 hours)`, () => {
-    const [{ columns }] = kindsCompared(
+    const [compared] = kindsCompared(
       SETTINGS.filter((s) => s.entropy === 0.3 && s.energy === 0.5 && s.energyWalks),
       2,
     );
-    const distances = columns!.filter((c) => c.name.endsWith('/32'));
+    const distances = compared!.columns.filter((c) => c.name.endsWith('/32'));
     expect(distances).toHaveLength(6);
     for (const c of distances) expect(Math.abs(c.off), c.name).toBeLessThan(KIND_BOUND);
   });
