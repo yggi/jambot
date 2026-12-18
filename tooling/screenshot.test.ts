@@ -17,7 +17,7 @@ const moduleOf = (name: string, source: string) => {
 };
 
 describe('inlineModule', () => {
-  it("inlines the pitch colours for a page: types stripped, exports kept", () => {
+  it('inlines the pitch colours for a page: types stripped, exports kept', () => {
     const js = inlineModule('apps/web/src/pitch.ts');
     expect(js).toContain('export function pitchColour(pitchClass');
     expect(js).not.toMatch(/: number|: string/);

@@ -15,7 +15,13 @@
  * what plays next pass through one gain, and a silence waits for the next note.
  */
 
-import { INITIAL_STYLE, type Part, type ScheduledStep, type Style, type TimbreFor } from '@jambot/engine';
+import {
+  INITIAL_STYLE,
+  type Part,
+  type ScheduledStep,
+  type Style,
+  type TimbreFor,
+} from '@jambot/engine';
 import type { Weight } from '@jambot/theory';
 import { type LivePlayer, type ShellHeardOnset, createLivePlayer } from '@yggi/cells/web';
 import type { MemberRow } from '../midi/channels.ts';
@@ -272,7 +278,9 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     // (two windows before its time, so it has taken over where the bar's first keys are pressed)
     void shell.load(
       text,
-      seconds === undefined ? undefined : Math.max(0, toPlayer(seconds) - (2 * WINDOW) / ctx.sampleRate),
+      seconds === undefined
+        ? undefined
+        : Math.max(0, toPlayer(seconds) - (2 * WINDOW) / ctx.sampleRate),
     );
   };
 
@@ -284,24 +292,25 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     // (the releases due, sent whether the band's transport ticks or not: the tuner holds a note with no transport)
     setInterval(letGoDue, 25);
     // (what the probe hears, taken as it is heard, whether the band's transport ticks or not)
-    if (probe) setInterval(() => {
-      const taken = performance.now();
-      for (const o of shell?.onsets() ?? []) {
-        const at = `${o.voice}@${o.frame}`;
-        const was = asked.get(at);
-        probe.push({
-          ...o,
-          taken,
-          asked: was?.seconds ?? null,
-          laid: was?.laid ?? null,
-          ahead: was?.ahead ?? null,
-          context: ctx,
-          late,
-        });
-        // (a chord's keys fall on one frame of one voice: each is heard, then the next)
-        if (was && --was.keys <= 0) asked.delete(at);
-      }
-    }, 20);
+    if (probe)
+      setInterval(() => {
+        const taken = performance.now();
+        for (const o of shell?.onsets() ?? []) {
+          const at = `${o.voice}@${o.frame}`;
+          const was = asked.get(at);
+          probe.push({
+            ...o,
+            taken,
+            asked: was?.seconds ?? null,
+            laid: was?.laid ?? null,
+            ahead: was?.ahead ?? null,
+            context: ctx,
+            late,
+          });
+          // (a chord's keys fall on one frame of one voice: each is heard, then the next)
+          if (was && --was.keys <= 0) asked.delete(at);
+        }
+      }, 20);
     while (offset === null) {
       await follow();
       if (offset === null) await new Promise((resolve) => setTimeout(resolve, 10));
@@ -323,13 +332,25 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       }));
 
   /** Press a key into a voice from a second on the context's clock, let go at its end where it has one. */
-  const press = (voice: string, key: number | undefined, velocity: number, seconds: number, duration?: number) => {
+  const press = (
+    voice: string,
+    key: number | undefined,
+    velocity: number,
+    seconds: number,
+    duration?: number,
+  ) => {
     if (!shell || offset === null) {
       waiting.push(() => {
         const now = ctx.currentTime + LEAD_FRAMES / ctx.sampleRate;
         const late = Math.max(0, now - seconds);
         if (duration === undefined || duration > late)
-          press(voice, key, velocity, seconds + late, duration === undefined ? undefined : duration - late);
+          press(
+            voice,
+            key,
+            velocity,
+            seconds + late,
+            duration === undefined ? undefined : duration - late,
+          );
       });
       void open_();
       return;
@@ -400,8 +421,20 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     style: (style, seconds) => restyle(style, seconds),
     play(part, note, velocity, seconds, duration, timbre) {
       if (pressed) {
-        const voice = part === 'drums' ? (KIT_MEMBER.get(note) ?? '') : VOICE_OF[part as Exclude<Part, 'drums'>];
-        pressed.push({ kind: 'note', voice, part, note, velocity, asked: seconds, duration, timbre });
+        const voice =
+          part === 'drums'
+            ? (KIT_MEMBER.get(note) ?? '')
+            : VOICE_OF[part as Exclude<Part, 'drums'>];
+        pressed.push({
+          kind: 'note',
+          voice,
+          part,
+          note,
+          velocity,
+          asked: seconds,
+          duration,
+          timbre,
+        });
       }
       if (part === 'drums') {
         const member = KIT_MEMBER.get(note);

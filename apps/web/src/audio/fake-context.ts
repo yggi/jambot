@@ -146,4 +146,3 @@ export function fakeShell(ahead = 0) {
   } as unknown as LivePlayer;
   return { shell, calls };
 }
-

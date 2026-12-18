@@ -277,11 +277,10 @@ test('pulls a recorded A2, 20 cents sharp, onto A2 through the worklet, and the 
 });
 
 /**
- * The tone (slice 7) on the synth heard through its own output. The lead goes
- * through a lowpass filter at a fixed frequency, which is a formant in this
- * sense: its harmonic levels follow that frequency and not the pitch, so its
- * fingerprint moves with the note (measured here, from A4: 4.5 dB at A3, 4.2
- * at A2, 9.1 at A5), which is the limit of the claim `timbre.ts` states.
+ * The tone (slice 7) on the synth heard through its own output, cells' lead
+ * voice (`src/audio/rig.ts`). Its harmonic levels don't keep their shape over
+ * the pitch, so its fingerprint moves with the note (from A4: more than 3 dB at
+ * A3, 6 to 14 at A5), which is the limit of the claim `timbre.ts` states.
  */
 test('hears the synth’s lead as one tone near its pitch, and as another an octave up: the limit of the fingerprint', async ({
   page,

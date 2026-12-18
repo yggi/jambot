@@ -16,9 +16,14 @@ export interface Start {
   kind: string;
   /** Its frequency as it starts, in hertz: a pitched note's, or a drum's own. */
   frequency: number | null;
-  /** When its first frame was played, in seconds on its context's clock (exact to the frame where the worklet plays). */
+  /**
+   * When the band asked for it, in seconds on its context's clock: the note's time, as MIDI sends it, and the time a
+   * source's `start` was given when the synth was Jambot's own; when it was heard where the output never pressed it.
+   */
   when: number;
-  /** When the band asked for it, on the same clock: the note's time, as MIDI sends it. */
+  /** When its first frame was played, on the same clock (exact to the frame where the worklet plays). */
+  sounded: number;
+  /** When the band asked for it, or null for a note the output never pressed. */
   asked: number | null;
   /** Its level at the start: its key's velocity squared, times its voice's level in the mix. */
   level: number;
@@ -277,7 +282,8 @@ export const starts = (page: Page): Promise<Start[]> =>
     return w.jambotOnsets.map((o) => ({
       kind: o.voice,
       frequency: o.freq,
-      when: o.time,
+      when: o.asked ?? o.time,
+      sounded: o.time,
       asked: o.asked,
       level: o.level,
       context: w.contexts.indexOf(o.context as AudioContext),
@@ -293,7 +299,7 @@ export const starts = (page: Page): Promise<Start[]> =>
  */
 export const isClick = (s: Start) => (Object.values(CLICK) as string[]).includes(s.kind);
 
-/** The distinct times notes were heard at, in seconds on the audio clock. */
+/** The distinct times notes were asked for at, in seconds on the audio clock. */
 export const onsets = async (page: Page) =>
   [...new Set((await starts(page)).map((s) => s.when))].sort((a, b) => a - b);
 
@@ -336,11 +342,11 @@ export async function heard(page: Page): Promise<Heard[]> {
   for (const p of pairings) byContext.set(p.context, [...(byContext.get(p.context) ?? []), p]);
   return all.map((start) => {
     const own = byContext.get(start.context) ?? [];
-    const first = own.findIndex((p) => p.contextTime >= start.when);
+    const first = own.findIndex((p) => p.contextTime >= start.sounded);
     const samples = first < 0 ? [] : own.slice(first, first + 5);
     if (samples.length < 5) return { ...start, heard: null };
     const readings = samples
-      .map((p) => p.wall + (start.when - p.contextTime) * 1000)
+      .map((p) => p.wall + (start.sounded - p.contextTime) * 1000)
       .sort((a, b) => a - b);
     return { ...start, heard: readings[2]! };
   });

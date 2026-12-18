@@ -21,9 +21,9 @@ describe('the band’s rig', () => {
     (_, style) => {
       const { player, loaded } = holding(style);
       expect(loaded.ok).toBe(true);
-      expect(
-        loaded.diagnostics.filter((d) => !/^&rest plays only rests/.test(d.message)),
-      ).toEqual([]);
+      expect(loaded.diagnostics.filter((d) => !/^&rest plays only rests/.test(d.message))).toEqual(
+        [],
+      );
       expect(peak(player.render(RATE).mix[0])).toBe(0);
       expect(player.onsets()).toEqual([]);
     },
