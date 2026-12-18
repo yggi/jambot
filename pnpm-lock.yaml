@@ -178,7 +178,11 @@ importers:
         specifier: workspace:*
         version: link:../theory
 
-  packages/spectrum: {}
+  packages/spectrum:
+    dependencies:
+      '@yggi/cell-ui':
+        specifier: github:yggi/cell-ui#34352fd
+        version: https://codeload.github.com/yggi/cell-ui/tar.gz/34352fd2e2601a3fb9354088d3aca112024e12d1(svelte@5.57.3(@typescript-eslint/types@8.70.1))
 
   packages/theory:
     devDependencies:

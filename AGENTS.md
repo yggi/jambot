@@ -32,7 +32,7 @@ These principles come from the prototype
 - `packages/engine/`: the musical engine: pure TypeScript, no I/O
 - `packages/score/`: the score: a bar as text and back, pure TypeScript, no I/O
 - `packages/session/`: host and client mode: pure TypeScript, no I/O
-- `packages/spectrum/`: audio frames into spectrum, peaks and pitch: pure TypeScript, no I/O
+- `packages/spectrum/`: audio frames into spectrum, peaks and pitch: pure TypeScript, no I/O; its FFT, bands, level, peaks and pitch are cell-ui's (`@yggi/cell-ui/dsp`)
 - `packages/analyzer/`: the parser: MIDI into the step grid, pure TypeScript, no I/O
 - `apps/web/`: the browser app: Svelte 5, Vite, PWA
 - `apps/lobby/`: the lobby server: sessions found by name and relayed over WebSockets

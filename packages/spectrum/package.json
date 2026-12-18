@@ -9,5 +9,8 @@
   },
   "scripts": {
     "check": "tsc -p ."
+  },
+  "dependencies": {
+    "@yggi/cell-ui": "github:yggi/cell-ui#34352fd"
   }
 }
