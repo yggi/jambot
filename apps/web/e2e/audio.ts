@@ -1,5 +1,6 @@
 /**
- * Listening to the app in the browser: the sound sources it starts, the
+ * Listening to the app in the browser: the notes its synth plays (cells' live
+ * player's probe, yggi/cells#1161: each onset as it was heard), the
  * Workers it runs, what reaches the speakers, and each audio context's
  * pairing of its clock with the page's, sampled every few milliseconds.
  * And the ways a person opens and joins a session, which the session checks
@@ -11,16 +12,55 @@ import { type Page, expect, test } from '@playwright/test';
 import { type SessionComparison, compareSession, sessionBreaks } from '../src/played.ts';
 
 export interface Start {
-  /** What started: an oscillator's type, or noise. */
+  /** The cells voice it sounded on (`VOICE`, `CLICK`): a part's, a member of the kit's, or a click's. */
   kind: string;
-  /** An oscillator's frequency as it starts: 440 for a kick, whose pitch only glides. */
+  /** Its frequency as it starts, in hertz: a pitched note's, or a drum's own. */
   frequency: number | null;
+  /**
+   * When the band asked for it, in seconds on its context's clock: the note's time, as MIDI sends it, and the time a
+   * source's `start` was given when the synth was Jambot's own; when it was heard where the output never pressed it.
+   */
   when: number;
-  /** Which of the page's audio contexts started it, in the order they were made. */
+  /** When its first frame was played, on the same clock (exact to the frame where the worklet plays). */
+  sounded: number;
+  /** When the band asked for it, or null for a note the output never pressed. */
+  asked: number | null;
+  /** Its level at the start: its key's velocity squared, times its voice's level in the mix. */
+  level: number;
+  /** The render quanta the synth's worklet had played late, as silence, by the time it was heard (cells' `stats().late`). */
+  late: number;
+  /** How far ahead of its context's clock it was pressed, in seconds (`ProbedOnset.ahead`), or null for one never pressed. */
+  ahead: number | null;
+  /** Which of the page's audio contexts played it, in the order they were made. */
   context: number;
-  /** When it was laid (its `start` called), on the wall clock in milliseconds: before it sounds by the lookahead, a tick and the output's latency. */
+  /** When it was laid (pressed into cells' player), on the wall clock in milliseconds: before it sounds by the lookahead, a tick and the output's latency. */
   laid: number;
 }
+
+/** The cells voices the band's parts are heard on (`apps/web/src/audio/rig.ts`): the default band's, and cells' kit's. */
+export const VOICE = {
+  bass: 'bassV',
+  pad: 'padV',
+  stab: 'keysV',
+  lead: 'leadV',
+  kick: 'bd',
+  snare: 'sd',
+  clap: 'cp',
+  rim: 'rim',
+} as const;
+
+/** The metronome's click on each weight: a voice of the rig's own. */
+export const CLICK = {
+  downbeat: 'clickDownbeat',
+  pulse: 'clickPulse',
+  subdivision: 'clickSubdivision',
+} as const;
+
+/**
+ * How near two onsets heard can lie for one instant, in seconds: a frame at 44.1 kHz, since cells' player starts a
+ * note on the frame at or after its time.
+ */
+export const FRAME = 1 / 44100;
 
 /** A span, on the wall clock in milliseconds, in which a page's main thread did nothing. */
 export interface Stall {
@@ -71,7 +111,7 @@ export async function listen(page: Page, path = '/') {
   page.on('pageerror', (e) => errors.push(String(e)));
   await page.addInitScript(() => {
     const w = window as unknown as {
-      starts: Start[];
+      jambotOnsets: unknown[];
       workers: { running: number; made: number };
       monitor?: AnalyserNode;
       contexts: AudioContext[];
@@ -80,7 +120,9 @@ export async function listen(page: Page, path = '/') {
       master: MasterCall[];
       network: NetworkSample[];
     };
-    w.starts = [];
+    // The output probes its player where this is an array (`PROBE` in `src/audio/output.ts`), and fills it.
+    w.jambotOnsets = [];
+    (w as unknown as { jambotPressed: unknown[] }).jambotPressed = [];
     w.workers = { running: 0, made: 0 };
     w.contexts = [];
     w.pairings = [];
@@ -148,25 +190,6 @@ export async function listen(page: Page, path = '/') {
           });
       });
     }, 5);
-    // Buffer sources (the noise voices) have their own start.
-    for (const source of [OscillatorNode, AudioBufferSourceNode]) {
-      const start = source.prototype.start as (...args: number[]) => void;
-      source.prototype.start = function (
-        this: AudioScheduledSourceNode,
-        when = 0,
-        ...rest: number[]
-      ) {
-        const osc = this instanceof OscillatorNode ? this : null;
-        w.starts.push({
-          kind: osc?.type ?? 'noise',
-          frequency: osc?.frequency.value ?? null,
-          when,
-          context: w.contexts.indexOf(this.context as AudioContext),
-          laid: performance.timeOrigin + performance.now(),
-        });
-        return start.call(this, when, ...rest);
-      };
-    }
     const connect = AudioNode.prototype.connect as (...args: unknown[]) => unknown;
     AudioNode.prototype.connect = function (this: AudioNode, target: unknown, ...rest: unknown[]) {
       if (this instanceof GainNode && target instanceof DynamicsCompressorNode)
@@ -238,20 +261,45 @@ export const solo = (page: Page) => page.getByRole('button', { name: 'Solo', exa
 /** The band screen's header: Start or Stop, and the section and bar heard. */
 export const transport = (page: Page) => page.getByRole('region', { name: 'Transport' });
 
-export const starts = (page: Page) =>
-  page.evaluate(() => (window as unknown as { starts: Start[] }).starts);
+/** Every note the page's synth played so far, as its probe heard it, in the order played. */
+export const starts = (page: Page): Promise<Start[]> =>
+  page.evaluate(() => {
+    const w = window as unknown as {
+      contexts: AudioContext[];
+      jambotOnsets: {
+        voice: string;
+        freq: number;
+        time: number;
+        asked: number | null;
+        level: number;
+        laid: number | null;
+        taken: number;
+        context: BaseAudioContext;
+        late: number;
+        ahead: number | null;
+      }[];
+    };
+    return w.jambotOnsets.map((o) => ({
+      kind: o.voice,
+      frequency: o.freq,
+      when: o.asked ?? o.time,
+      sounded: o.time,
+      asked: o.asked,
+      level: o.level,
+      context: w.contexts.indexOf(o.context as AudioContext),
+      laid: performance.timeOrigin + (o.laid ?? o.taken),
+      late: o.late,
+      ahead: o.ahead,
+    }));
+  });
 
 /**
- * Whether a source is the metronome's click, which tells its weights apart
- * by pitch: a square at 1800 Hz, a triangle at 1200, a sine at 800. No MIDI
- * note is any of them. The count-in is the drummer's (#646), never the click.
+ * Whether a note is the metronome's click, a voice of its own on each weight
+ * (`CLICK`). The count-in is the drummer's (#646), never the click.
  */
-export const isClick = (s: Start) =>
-  (s.kind === 'square' && s.frequency === 1800) ||
-  (s.kind === 'triangle' && s.frequency === 1200) ||
-  (s.kind === 'sine' && s.frequency === 800);
+export const isClick = (s: Start) => (Object.values(CLICK) as string[]).includes(s.kind);
 
-/** The distinct times sources were started at, in seconds on the audio clock. */
+/** The distinct times notes were asked for at, in seconds on the audio clock. */
 export const onsets = async (page: Page) =>
   [...new Set((await starts(page)).map((s) => s.when))].sort((a, b) => a - b);
 
@@ -294,11 +342,11 @@ export async function heard(page: Page): Promise<Heard[]> {
   for (const p of pairings) byContext.set(p.context, [...(byContext.get(p.context) ?? []), p]);
   return all.map((start) => {
     const own = byContext.get(start.context) ?? [];
-    const first = own.findIndex((p) => p.contextTime >= start.when);
+    const first = own.findIndex((p) => p.contextTime >= start.sounded);
     const samples = first < 0 ? [] : own.slice(first, first + 5);
     if (samples.length < 5) return { ...start, heard: null };
     const readings = samples
-      .map((p) => p.wall + (start.when - p.contextTime) * 1000)
+      .map((p) => p.wall + (start.sounded - p.contextTime) * 1000)
       .sort((a, b) => a - b);
     return { ...start, heard: readings[2]! };
   });
