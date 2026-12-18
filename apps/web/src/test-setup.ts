@@ -10,3 +10,26 @@ globalThis.ResizeObserver ??= class {
 
 // jsdom draws nothing, and says so on every canvas: a test that looks at the drawing spies on this.
 if (typeof HTMLCanvasElement !== 'undefined') HTMLCanvasElement.prototype.getContext = () => null;
+
+// jsdom has no media queries: every one unmatched (cell-ui's keys ask whether the pointer is coarse).
+if (typeof window !== 'undefined')
+  window.matchMedia ??= (query: string) =>
+    ({
+      matches: false,
+      media: query,
+      onchange: null,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+      dispatchEvent: () => false,
+    }) as MediaQueryList;
+
+// jsdom lays nothing out, so nothing is under a point: cell-ui's keys and pads find the one a finger is on by
+// `elementFromPoint`, here the element the latest pointer event was sent to.
+if (typeof document !== 'undefined') {
+  let pointed: Element | null = null;
+  document.addEventListener('pointerdown', (e) => (pointed = e.target as Element), true);
+  document.addEventListener('pointermove', (e) => (pointed = e.target as Element), true);
+  document.elementFromPoint ??= () => pointed;
+}
