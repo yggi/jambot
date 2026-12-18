@@ -1,15 +1,25 @@
 /**
- * Where the band sounds: an audio clock, the drum kit and the pitched
- * voices, and a way to silence what is already scheduled. The player needs only this, so a test can
+ * Where the band sounds: an audio clock, the voices its notes are pressed
+ * into, and a way to silence what is already scheduled. The player needs only this, so a test can
  * stand in for Web Audio.
+ *
+ * The built-in synth is cells' live player (`createLivePlayer`, yggi/cells
+ * decision 124; #802): a worker renders cells' own voices (`rig.ts`) and a
+ * worklet plays them, a ring ahead, so the page's own work never delays a
+ * block. Each note is a key pressed into its part's voice at its time and let
+ * go at its end (yggi/cells decision 129), each drum a member of cells' kit
+ * struck by its name, each click a voice of the rig's own. Its master is
+ * Jambot's: a bus whose gain is the level, into a compressor, into the
+ * speakers. A silence fades what was scheduled before the bus, and the next
+ * note opens it again: cells' player has one node, so what was let go and
+ * what plays next pass through one gain, and a silence waits for the next note.
  */
 
-import type { Part, PitchedPart, ScheduledStep, TimbreFor } from '@jambot/engine';
+import { INITIAL_STYLE, type Part, type ScheduledStep, type Style, type TimbreFor } from '@jambot/engine';
 import type { Weight } from '@jambot/theory';
+import { type LivePlayer, type ShellHeardOnset, createLivePlayer } from '@yggi/cells/web';
 import type { MemberRow } from '../midi/channels.ts';
-import { drumKit } from './drums.ts';
-import { clickVoice } from './metronome-click.ts';
-import { voices } from './voices.ts';
+import { CLICK_VOICE, KIT_MEMBER, VOICE_OF, rigOf } from './rig.ts';
 
 export interface Output {
   /** The clock events are scheduled on, in seconds. */
@@ -36,6 +46,11 @@ export interface Output {
     duration: number,
     timbre: TimbreFor<P>,
   ): void;
+  /**
+   * The style the band plays in from a time on the clock: the built-in synth
+   * voices each part as cells does at it (`rigOf`). MIDI has no sound to move.
+   */
+  style?(style: Style, seconds: number): void;
   /**
    * The level of what plays, from 0 to 1, reached at once or, given
    * seconds, gliding to it. What is played after a `silence` opens at it.
@@ -81,23 +96,151 @@ export interface Output {
   tick?(steps: readonly ScheduledStep[]): void;
 }
 
-/** The gain of a bus at full level: headroom under the compressor. */
+/** The gain of the bus at full level: headroom under the compressor. */
 export const BUS_GAIN = 0.8;
 
-/** The built-in synth on Web Audio: the drum kit and the voices through a compressor. */
-export function webAudioOutput(): Output {
-  const ctx = new AudioContext();
+/** How fast a silence fades what was scheduled: a time constant, in seconds. */
+export const SILENCE_FADE = 0.03;
+
+/**
+ * Where a page asks to hear what the synth plays (the end-to-end checks): an
+ * array on `globalThis` under this name, which the output fills with each
+ * onset as cells' player says it was heard (yggi/cells#1161, `onsets()`),
+ * with the context's index among those the page made.
+ */
+export const PROBE = 'jambotOnsets';
+
+/** An onset heard, as a page's probe keeps it. */
+export interface ProbedOnset extends ShellHeardOnset {
+  /** When the output passed it on, on the page's clock, in milliseconds since its origin. */
+  readonly taken: number;
+  /** The second on the context's clock it was asked for (the note's time, MIDI's), or null for one the output never pressed. */
+  readonly asked: number | null;
+}
+
+/**
+ * A key held in a voice, as the output pressed it: let go at its end, or at a
+ * silence, whichever comes first. Two notes of one pitch that overlap are two
+ * keys (`EPSILON` apart), as two of Jambot's oscillators were, so the first's
+ * end lets go of it alone.
+ */
+interface Held {
+  readonly voice: string;
+  readonly key: number;
+  /** Its start and end, on the player's clock. */
+  readonly from: number;
+  readonly to: number;
+}
+
+/** How far apart, in semitones, a second key of one pitch is pressed while the first still sounds: inaudible. */
+const EPSILON = 1e-6;
+
+/** The worker cells' player runs in: its file calls `serve` (`band.worker.ts`), so Vite builds it as it builds any. */
+const bandWorker = () =>
+  new Worker(new URL('./band.worker.ts', import.meta.url), { type: 'module', name: 'band' });
+
+/** What the output needs to open cells' shell: a worker, and the context and node it plays into. */
+export type OpenShell = (context: AudioContext, destination: AudioNode) => Promise<LivePlayer>;
+
+/** The shell as the app opens it: on its own worker, probing where the page asks to hear it. */
+const openShell: OpenShell = (context, destination) =>
+  createLivePlayer({
+    worker: bandWorker(),
+    context,
+    destination,
+    probe: Array.isArray((globalThis as Record<string, unknown>)[PROBE]),
+  });
+
+/** The built-in synth: cells' live player through Jambot's bus and compressor. */
+export function webAudioOutput(open: OpenShell = openShell): Output {
+  const ctx = new AudioContext({ latencyHint: 'interactive' });
   const out = ctx.createDynamicsCompressor();
   out.connect(ctx.destination);
-  /** The level asked for, from 0 to 1, that each bus opens at. */
-  let wanted = 1;
-  const openBus = () => {
-    const bus = ctx.createGain();
-    bus.gain.value = BUS_GAIN * wanted;
-    bus.connect(out);
-    return { bus, kit: drumKit(ctx, bus), voices: voices(ctx, bus), click: clickVoice(ctx, bus) };
+  const bus = ctx.createGain();
+  bus.gain.value = BUS_GAIN;
+  bus.connect(out);
+  // (a silence fades the hush, before the bus, so the level is the bus's alone and a silence never moves it)
+  const hush = ctx.createGain();
+  hush.gain.value = 1;
+  hush.connect(bus);
+  /** Whether a silence closed the hush, so the next note opens it. */
+  let closed = false;
+  let shell: LivePlayer | null = null;
+  let opening: Promise<void> | null = null;
+  /** The player's second at the context's second 0: the worklet's clock, as it last said. */
+  let offset: number | null = null;
+  let rig: string | null = null;
+  let held: Held[] = [];
+  const probe = (globalThis as Record<string, unknown>)[PROBE] as ProbedOnset[] | undefined;
+  /** Where the probe listens, each key pressed by its voice and the player's frame it falls on, with the second asked. */
+  const asked = new Map<string, { seconds: number; keys: number }>();
+  const frameOf = (seconds: number) => Math.ceil(seconds * ctx.sampleRate - 1e-6);
+
+  /** The player's second a second on the context's clock is heard at. */
+  const toPlayer = (seconds: number) => seconds - (offset ?? 0);
+
+  /** Where the worklet stands, read afresh: each late quantum moves the player's clock behind the context's. */
+  const follow = async () => {
+    const clock = (await shell?.stats())?.clock;
+    if (clock) offset = (clock.context - clock.frame) / ctx.sampleRate;
   };
-  let current = openBus();
+
+  /** Load the rig a style writes, from a second on the context's clock, where it differs from the one loaded. */
+  const restyle = (style: Style, seconds?: number) => {
+    const text = rigOf(style);
+    if (!shell || text === rig) return;
+    rig = text;
+    void shell.load(text, seconds === undefined ? undefined : Math.max(0, toPlayer(seconds)));
+  };
+
+  /** Open the shell, load the rig at the centre, and wait until the worklet has said where it stands. */
+  const opened = async () => {
+    shell = await open(ctx, hush);
+    rig = rigOf(INITIAL_STYLE);
+    await shell.load(rig);
+    // (what the probe hears, taken as it is heard, whether the band's transport ticks or not)
+    if (probe) setInterval(() => {
+      const taken = performance.now();
+      for (const o of shell?.onsets() ?? []) {
+        const at = `${o.voice}@${o.frame}`;
+        const was = asked.get(at);
+        probe.push({ ...o, taken, asked: was?.seconds ?? null });
+        // (a chord's keys fall on one frame of one voice: each is heard, then the next)
+        if (was && --was.keys <= 0) asked.delete(at);
+      }
+    }, 20);
+    while (offset === null) {
+      await follow();
+      if (offset === null) await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  };
+
+  /** Press a key into a voice from a second on the context's clock, let go at its end where it has one. */
+  const press = (voice: string, key: number | undefined, velocity: number, seconds: number, duration?: number) => {
+    if (!shell || offset === null) return;
+    if (closed) {
+      closed = false;
+      hush.gain.setTargetAtTime(1, Math.max(ctx.currentTime, seconds - 0.01), 0.002);
+    }
+    const from = toPlayer(seconds);
+    if (probe) {
+      const at = `${voice}@${frameOf(from)}`;
+      asked.set(at, { seconds, keys: (asked.get(at)?.keys ?? 0) + 1 });
+    }
+    if (duration === undefined || key === undefined) {
+      void shell.press(voice, key, velocity, from);
+      return;
+    }
+    const to = from + duration;
+    held = held.filter((h) => h.to > from);
+    // (a second key of one pitch while the first sounds: pressed a hair apart, so each lets go of its own)
+    let k = key;
+    while (held.some((h) => h.voice === voice && h.key === k)) k += EPSILON;
+    held.push({ voice, key: k, from, to });
+    void shell.press(voice, k, velocity, from);
+    void shell.release(voice, k, to);
+  };
+
   return {
     get currentTime() {
       return ctx.currentTime;
@@ -105,7 +248,13 @@ export function webAudioOutput(): Output {
     get latency() {
       return ctx.outputLatency || ctx.baseLatency || 0;
     },
-    resume: () => ctx.resume(),
+    async resume() {
+      await ctx.resume();
+      opening ??= opened().catch((e: unknown) => {
+        console.error('jambot: cells’ live player did not open', e);
+      });
+      await opening;
+    },
     monitor: () => ({ context: ctx, node: out }),
     info: () => ({
       sampleRate: ctx.sampleRate,
@@ -113,32 +262,33 @@ export function webAudioOutput(): Output {
       outputLatency: ctx.outputLatency ?? null,
     }),
     level(gain, seconds) {
-      wanted = gain;
-      const bus = current.bus.gain;
-      if (seconds <= 0) bus.setValueAtTime(BUS_GAIN * gain, ctx.currentTime);
-      else bus.setTargetAtTime(BUS_GAIN * gain, ctx.currentTime, seconds / 4);
+      if (seconds <= 0) bus.gain.setValueAtTime(BUS_GAIN * gain, ctx.currentTime);
+      else bus.gain.setTargetAtTime(BUS_GAIN * gain, ctx.currentTime, seconds / 4);
     },
-    play(part, note, velocity, seconds, duration, timbre) {
-      if (part === 'drums') current.kit.play(note, velocity, seconds);
-      // (the drums are the one part whose timbre is any: the rest is the pitched part's, as play's type says)
-      else
-        current.voices.play(
-          part as PitchedPart,
-          note,
-          velocity,
-          seconds,
-          duration,
-          timbre as TimbreFor<PitchedPart>,
-        );
+    style: (style, seconds) => restyle(style, seconds),
+    play(part, note, velocity, seconds, duration) {
+      if (part === 'drums') {
+        const member = KIT_MEMBER.get(note);
+        if (member) press(member, undefined, velocity / 127, seconds);
+        return;
+      }
+      press(VOICE_OF[part as Exclude<Part, 'drums'>], note - 60, velocity / 127, seconds, duration);
     },
     click(weight, seconds, gain) {
-      current.click.play(weight, seconds, gain);
+      // (a key's level is its velocity squared: the click's gain is its level)
+      press(CLICK_VOICE[weight], undefined, Math.sqrt(Math.max(0, Math.min(1, gain))), seconds);
     },
     silence() {
-      const old = current.bus;
-      old.gain.setTargetAtTime(0, ctx.currentTime, 0.03);
-      setTimeout(() => old.disconnect(), 400);
-      current = openBus();
+      hush.gain.cancelScheduledValues(ctx.currentTime);
+      hush.gain.setTargetAtTime(0, ctx.currentTime, SILENCE_FADE);
+      closed = true;
+      // (every key let go: now, or where one is pressed later, at its press, so none is left held)
+      const now = shell ? toPlayer(ctx.currentTime) : 0;
+      for (const h of held) if (h.to > now) void shell?.release(h.voice, h.key, Math.max(now, h.from));
+      held = [];
+    },
+    tick() {
+      void follow();
     },
     outputTimestamp() {
       const ts = ctx.getOutputTimestamp?.();

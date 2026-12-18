@@ -1,8 +1,10 @@
+import type { LivePlayer } from '@yggi/cells/web';
+
 /**
  * Just enough of Web Audio for the built-in synth to run: every method
- * `webAudioOutput`, `drumKit` and `voices` call, doing nothing but keep what
- * was set on each gain, what each node was connected to, and each
- * oscillator started. A value that is not a finite number throws, as it does
+ * `webAudioOutput` calls, doing nothing but keep what was set on each gain,
+ * what each node was connected to, and each oscillator started; and a shell
+ * of cells' live player that keeps what it is asked (`fakeShell`). A value that is not a finite number throws, as it does
  * in Chromium (Web IDL's `float`), so a voice asked for one is heard nowhere
  * here either. Only tests import it.
  */
@@ -65,6 +67,7 @@ export function fakeAudioContext() {
       exponentialRampToValueAtTime: record('exponentialRampToValueAtTime'),
       linearRampToValueAtTime: record('linearRampToValueAtTime'),
       setTargetAtTime: record('setTargetAtTime'),
+      cancelScheduledValues: record('cancelScheduledValues'),
     };
   };
   const node = (): FakeNode => {
@@ -121,3 +124,26 @@ export function fakeAudioContext() {
   };
   return { context, gains, compressors, oscillators, filters };
 }
+
+/** A shell that keeps what it was asked, its worklet standing `ahead` frames of the context behind the player's 0. */
+export function fakeShell(ahead = 0) {
+  const calls: [string, ...unknown[]][] = [];
+  const shell = {
+    load: async (code: string, at?: number) => {
+      calls.push(['load', code, at]);
+      return { ok: true, diagnostics: [], at: at ?? 0 };
+    },
+    press: async (voice: string, key?: number, velocity?: number, at?: number) => {
+      calls.push(['press', voice, key, velocity, at]);
+      return { ok: true, frame: 0 };
+    },
+    release: async (voice: string, key?: number, at?: number) => {
+      calls.push(['release', voice, key, at]);
+      return { ok: true, frame: 0 };
+    },
+    stats: async () => ({ clock: { frame: 0, context: ahead } }),
+    onsets: () => [],
+  } as unknown as LivePlayer;
+  return { shell, calls };
+}
+

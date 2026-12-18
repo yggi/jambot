@@ -1994,6 +1994,13 @@ export class Player {
     // What the counters count dropped late is kept beside, so a session's soak can name each (#462).
     if (this.#timing.lateEvents > late) this.played.dropped(scheduled.lateEvents);
     for (const { bar, offer } of scheduled.composed) this.#pattern.offered(bar, offer);
+    // The style each bar newly laid plays in, from its first note: the synth voices the band as cells does there.
+    let styled: number | null = null;
+    for (const { bar, seconds } of scheduled.events)
+      if (bar !== styled) {
+        styled = bar;
+        output.style?.(styleAt(this.track, clock.barStart(bar)), seconds - skew);
+      }
     for (const { bar, event, seconds, duration } of scheduled.events) {
       const performer = performerOf(event.part);
       const velocity = velocityFor(this.mix, performer, event.velocity);

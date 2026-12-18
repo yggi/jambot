@@ -17,10 +17,10 @@ const moduleOf = (name: string, source: string) => {
 };
 
 describe('inlineModule', () => {
-  it("inlines the synth's voices for a page: types stripped, exports kept", () => {
-    const js = inlineModule('apps/web/src/audio/voices.ts');
-    expect(js).toContain('export function voices(ctx');
-    expect(js).not.toMatch(/import type|: BaseAudioContext|: AudioNode/);
+  it("inlines the pitch colours for a page: types stripped, exports kept", () => {
+    const js = inlineModule('apps/web/src/pitch.ts');
+    expect(js).toContain('export function pitchColour(pitchClass');
+    expect(js).not.toMatch(/: number|: string/);
     // What is left runs as JavaScript.
     expect(() => new Function(js.replace(/^\s*export /gm, ''))).not.toThrow();
   });

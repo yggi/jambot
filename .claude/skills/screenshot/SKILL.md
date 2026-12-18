@@ -65,11 +65,12 @@ won't start. The tracks card of #206 was shot so.
 
 ### Audio through the app's synth
 
-Where the difference is heard, render it. `inlineModule` returns a repository
-module as JavaScript for a `<script type="module">`, if its imports are types
-only: `apps/web/src/audio/voices.ts` is one. In the page, play the notes into an
-`OfflineAudioContext`, draw what you measure from the buffer (an RMS envelope in
-20 ms windows), and hand the audio back as WAV:
+Where the difference is heard, render it. The app's synth is cells' live
+player (`apps/web/src/audio/output.ts`): render the notes in Node through cells'
+`createPlayer` holding the band's rig (`rigOf` in `apps/web/src/audio/rig.ts`),
+pressing each note into its voice as the output does, and write the frames as
+WAV (cells' `writeWav`). In the page, draw what you measure from the frames
+(an RMS envelope in 20 ms windows), and hand the audio back as WAV:
 
 ```js
 page('Pad and stab (g)', body, { wait: true }); // the body is data-wait
