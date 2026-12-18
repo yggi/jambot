@@ -627,7 +627,7 @@ test('offers a melodic scale within the style’s reach, and the keyboard marks 
     const keys = page.getByRole('group', { name: 'On-screen keyboard' }).getByRole('button');
     const names: string[] = [];
     for (const button of await keys.all())
-      if ((await button.getAttribute('class'))?.includes('in-scale'))
+      if ((await button.getAttribute('class'))?.split(' ').includes('dot'))
         names.push((await button.getAttribute('aria-label')) ?? '');
     return names;
   };
