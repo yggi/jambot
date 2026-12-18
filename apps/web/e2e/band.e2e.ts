@@ -142,16 +142,19 @@ test('plays every event once', async ({ page }) => {
 
 /**
  * How far a note heard may lie from its time, MIDI's (#802): 1 ms, the bound today's timing checks hold a beat to
- * (#367). Cells' player starts a key on the frame at or after its time, so a note is heard within a frame of it, unless
- * it reached the player after the player had rendered its frame.
+ * (#367). Cells' player starts a key on the frame at or after its time, so a note is heard within a frame of it where
+ * it reached the player before the player had rendered its frame: pressed at least `LEAD` ahead of the context's clock
+ * (the ring and a block, 2560 frames at 44.1 kHz, `LEAD_FRAMES` in `src/audio/output.ts`, and 10 ms for the message).
+ * One pressed later, where the page stalled past it, is heard as late as it was pressed, as MIDI sends it then.
  */
 const ONSET_BOUND = 0.001;
+const LEAD = 2560 / 44100 + 0.01;
 
 for (const [preset, bpm] of [
   ['Synth-pop', 108],
   ['Swing jazz', 148],
 ] as const)
-  test(`sounds every note within ${ONSET_BOUND * 1000} ms of its time, MIDI's, over 8 bars of ${preset} (#802)`, async ({
+  test(`sounds every note pressed in time within ${ONSET_BOUND * 1000} ms of its time, MIDI's, over 8 bars of ${preset} (#802)`, async ({
     page,
   }) => {
     const errors = await listen(page);
@@ -167,14 +170,17 @@ for (const [preset, bpm] of [
     expect(asked.length).toBeGreaterThan(64);
     // Every note heard is one the band asked for: none the synth plays of its own.
     expect(asked).toHaveLength(all.length);
-    const out = asked.filter((s) => Math.abs(s.when - s.asked!) > ONSET_BOUND);
+    const inTime = asked.filter((s) => s.ahead! >= LEAD);
+    // (the band's notes are pressed a lookahead ahead, 0.12 s less a tick: most of them in time, whatever the load)
+    expect(inTime.length, 'the notes pressed in time').toBeGreaterThan(asked.length / 2);
+    const out = inTime.filter((s) => Math.abs(s.when - s.asked!) > ONSET_BOUND);
     const first = asked[0]!.asked!;
     expect(
       out.map(
         (s) =>
-          `${s.kind} at ${(s.asked! - first).toFixed(3)} s, ${((s.when - s.asked!) * 1000).toFixed(2)} ms, ${s.late} quanta late so far`,
+          `${s.kind} at ${(s.asked! - first).toFixed(3)} s, ${((s.when - s.asked!) * 1000).toFixed(2)} ms, pressed ${(s.ahead! * 1000).toFixed(0)} ms ahead, ${s.late} quanta late so far`,
       ),
-      `the notes of ${asked.length} heard out by more than ${ONSET_BOUND * 1000} ms`,
+      `the notes of ${inTime.length} pressed in time (of ${asked.length}) heard out by more than ${ONSET_BOUND * 1000} ms`,
     ).toEqual([]);
     expect(errors).toEqual([]);
   });

@@ -144,6 +144,11 @@ export interface ProbedOnset extends ShellHeardOnset {
   readonly context: BaseAudioContext;
   /** The render quanta the worklet had played late, as silence, when the output last read its clock (`ShellStats.late`). */
   readonly late: number;
+  /**
+   * How far ahead of the context's clock it was pressed, in seconds, or null for one the output never pressed: one
+   * pressed less than `LEAD` ahead reached a player that had already rendered its frame, and is heard late by the rest.
+   */
+  readonly ahead: number | null;
 }
 
 /**
@@ -151,6 +156,11 @@ export interface ProbedOnset extends ShellHeardOnset {
  * silence, whichever comes first. Two notes of one pitch that overlap are two
  * keys (`EPSILON` apart), as two of Jambot's oscillators were, so the first's
  * end lets go of it alone.
+ *
+ * Its release is sent only once its end is near (`RELEASE_AHEAD`): cells'
+ * player forgets a key as a release arrives, not at the release's frame, so a
+ * release sent at the press would leave a silence nothing to let go of
+ * earlier (yggi/cells#1190).
  */
 interface Held {
   readonly voice: string;
@@ -158,7 +168,15 @@ interface Held {
   /** Its start and end, on the player's clock. */
   readonly from: number;
   readonly to: number;
+  /** Whether its release was sent. */
+  sent: boolean;
 }
+
+/**
+ * How long before its end a key's release is sent, in seconds: what cells' player renders ahead (`LEAD_FRAMES`, 58 ms
+ * at 44.1 kHz) and a tenth of a second for a page that stalls, so a release is heard at its end.
+ */
+const RELEASE_AHEAD = 0.16;
 
 /** How far apart, in semitones, a second key of one pitch is pressed while the first still sounds: inaudible. */
 const EPSILON = 1e-6;
@@ -182,6 +200,19 @@ export type OpenShell = (context: AudioContext, destination: AudioNode) => Promi
  */
 export const RING = 2048;
 
+/** The frames of a block cells' worker renders at once (`DEFAULT_CHUNK`). */
+const CHUNK = 512;
+
+/**
+ * The frames of notes cells' player lays at once, and where a load takes over: a block's, 512, where cells' default
+ * is 2048. The rig plays no notes of its own, and a rig loaded for a bar takes over this far before the bar's first
+ * note (`style`), so the keys pressed there are pressed into it.
+ */
+const WINDOW = CHUNK;
+
+/** How far ahead of what is heard cells' player has rendered, in frames: what a key must be pressed ahead by. */
+export const LEAD_FRAMES = RING + CHUNK;
+
 /** The shell as the app opens it: on its own worker, probing where the page asks to hear it. */
 const openShell: OpenShell = (context, destination) =>
   createLivePlayer({
@@ -189,6 +220,8 @@ const openShell: OpenShell = (context, destination) =>
     context,
     destination,
     ring: RING,
+    chunk: CHUNK,
+    window: WINDOW,
     probe: Array.isArray((globalThis as Record<string, unknown>)[PROBE]),
   });
 
@@ -217,7 +250,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
   const probe = (globalThis as Record<string, unknown>)[PROBE] as ProbedOnset[] | undefined;
   const pressed = (globalThis as Record<string, unknown>)[PRESSED] as Asked[] | undefined;
   /** Where the probe listens, each key pressed by its voice and the player's frame it falls on, with the second asked. */
-  const asked = new Map<string, { seconds: number; laid: number; keys: number }>();
+  const asked = new Map<string, { seconds: number; laid: number; ahead: number; keys: number }>();
   const frameOf = (seconds: number) => Math.ceil(seconds * ctx.sampleRate - 1e-6);
 
   /** The player's second a second on the context's clock is heard at. */
@@ -236,7 +269,11 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     const text = rigOf(style);
     if (!shell || text === rig) return;
     rig = text;
-    void shell.load(text, seconds === undefined ? undefined : Math.max(0, toPlayer(seconds)));
+    // (two windows before its time, so it has taken over where the bar's first keys are pressed)
+    void shell.load(
+      text,
+      seconds === undefined ? undefined : Math.max(0, toPlayer(seconds) - (2 * WINDOW) / ctx.sampleRate),
+    );
   };
 
   /** Open the shell, load the rig at the centre, and wait until the worklet has said where it stands. */
@@ -244,13 +281,23 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     shell = await open(ctx, hush);
     rig = rigOf(INITIAL_STYLE);
     await shell.load(rig);
+    // (the releases due, sent whether the band's transport ticks or not: the tuner holds a note with no transport)
+    setInterval(letGoDue, 25);
     // (what the probe hears, taken as it is heard, whether the band's transport ticks or not)
     if (probe) setInterval(() => {
       const taken = performance.now();
       for (const o of shell?.onsets() ?? []) {
         const at = `${o.voice}@${o.frame}`;
         const was = asked.get(at);
-        probe.push({ ...o, taken, asked: was?.seconds ?? null, laid: was?.laid ?? null, context: ctx, late });
+        probe.push({
+          ...o,
+          taken,
+          asked: was?.seconds ?? null,
+          laid: was?.laid ?? null,
+          ahead: was?.ahead ?? null,
+          context: ctx,
+          late,
+        });
         // (a chord's keys fall on one frame of one voice: each is heard, then the next)
         if (was && --was.keys <= 0) asked.delete(at);
       }
@@ -261,9 +308,32 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     }
   };
 
+  /** Presses asked for before the shell opened: pressed once it has, now where their time has passed. */
+  let waiting: (() => void)[] = [];
+
+  /** Open the shell, if nothing has yet: a caller that plays without resuming first (the tuner) is heard once it is open. */
+  const open_ = () =>
+    (opening ??= opened()
+      .then(() => {
+        for (const w of waiting) w();
+        waiting = [];
+      })
+      .catch((e: unknown) => {
+        console.error('jambot: cells’ live player did not open', e);
+      }));
+
   /** Press a key into a voice from a second on the context's clock, let go at its end where it has one. */
   const press = (voice: string, key: number | undefined, velocity: number, seconds: number, duration?: number) => {
-    if (!shell || offset === null) return;
+    if (!shell || offset === null) {
+      waiting.push(() => {
+        const now = ctx.currentTime + LEAD_FRAMES / ctx.sampleRate;
+        const late = Math.max(0, now - seconds);
+        if (duration === undefined || duration > late)
+          press(voice, key, velocity, seconds + late, duration === undefined ? undefined : duration - late);
+      });
+      void open_();
+      return;
+    }
     if (closed) {
       closed = false;
       hush.gain.setTargetAtTime(1, Math.max(ctx.currentTime, seconds - 0.01), 0.002);
@@ -271,20 +341,37 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     const from = toPlayer(seconds);
     if (probe) {
       const at = `${voice}@${frameOf(from)}`;
-      asked.set(at, { seconds, laid: performance.now(), keys: (asked.get(at)?.keys ?? 0) + 1 });
+      asked.set(at, {
+        seconds,
+        laid: performance.now(),
+        ahead: seconds - ctx.currentTime,
+        keys: (asked.get(at)?.keys ?? 0) + 1,
+      });
     }
     if (duration === undefined || key === undefined) {
       void shell.press(voice, key, velocity, from);
       return;
     }
     const to = from + duration;
-    held = held.filter((h) => h.to > from);
+    held = held.filter((h) => h.to > from || !h.sent);
     // (a second key of one pitch while the first sounds: pressed a hair apart, so each lets go of its own)
     let k = key;
-    while (held.some((h) => h.voice === voice && h.key === k)) k += EPSILON;
-    held.push({ voice, key: k, from, to });
+    while (held.some((h) => h.voice === voice && h.key === k && h.to > from)) k += EPSILON;
+    held.push({ voice, key: k, from, to, sent: false });
     void shell.press(voice, k, velocity, from);
-    void shell.release(voice, k, to);
+    letGoDue();
+  };
+
+  /** Send the releases of the keys whose ends are near. */
+  const letGoDue = () => {
+    if (!shell) return;
+    const horizon = toPlayer(ctx.currentTime) + RELEASE_AHEAD;
+    for (const h of held)
+      if (!h.sent && h.to <= horizon) {
+        h.sent = true;
+        void shell.release(h.voice, h.key, h.to);
+      }
+    held = held.filter((h) => !h.sent || h.to > horizon - RELEASE_AHEAD);
   };
 
   return {
@@ -296,10 +383,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     },
     async resume() {
       await ctx.resume();
-      opening ??= opened().catch((e: unknown) => {
-        console.error('jambot: cells’ live player did not open', e);
-      });
-      await opening;
+      await open_();
       // (the worklet's clock read again: after a rig the worker compiled, which may have let the ring run dry)
       await follow();
     },
@@ -340,16 +424,19 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       press(CLICK_VOICE[weight], undefined, Math.sqrt(Math.max(0, Math.min(1, gain))), seconds);
     },
     silence() {
+      // (nothing asked for before the shell opened is pressed after a silence)
+      waiting = [];
       hush.gain.cancelScheduledValues(ctx.currentTime);
       hush.gain.setTargetAtTime(0, ctx.currentTime, SILENCE_FADE);
       closed = true;
-      // (every key let go: now, or where one is pressed later, at its press, so none is left held)
+      // (every key not yet let go, let go now, or where one is pressed later, at its press, so none is left held)
       const now = shell ? toPlayer(ctx.currentTime) : 0;
-      for (const h of held) if (h.to > now) void shell?.release(h.voice, h.key, Math.max(now, h.from));
+      for (const h of held) if (!h.sent) void shell?.release(h.voice, h.key, Math.max(now, h.from));
       held = [];
     },
     tick() {
       void follow();
+      letGoDue();
     },
     outputTimestamp() {
       const ts = ctx.getOutputTimestamp?.();

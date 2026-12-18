@@ -5,7 +5,8 @@
  * level the default band's sound card gives it, and nothing else.
  *
  * The voices are cells' own, the ones its default band plays (yggi/cells
- * `fragments/bands/01-band.md`): the bass, the pad, the keys (the stab's) and
+ * `fragments/bands/01-band.md`), at the levels Jambot's own synth gave each
+ * part (`LEVEL`): the bass, the pad, the keys (the stab's) and
  * the lead read the style (`&style`, its bite where Jambot's `timbreOf` read
  * its articulation), and where cells finds another instrument at the style
  * (`instrumentsAt`, as `resolveBand` does for a section's score) that one's
@@ -22,6 +23,7 @@
 
 import {
   CELLS_AXIS,
+  type Part,
   type PitchedPart,
   STYLE_AXIS_NAMES,
   type Style,
@@ -46,8 +48,20 @@ const OWN: Readonly<Record<PitchedPart, string>> = {
   lead: PERFORMER_VOICES.lead.own,
 };
 
-/** Each pitched voice's level in the mix: the default band's sound card (`&sound`: bass .8, pad .35, stab .4, lead .45). */
-const LEVEL: Readonly<Record<PitchedPart, number>> = { bass: 0.8, pad: 0.35, stab: 0.4, lead: 0.45 };
+/**
+ * Each part's level in the mix, the kit's included: the level that holds the part as loud as Jambot's own synth held
+ * it, in RMS over 32 bars each of Synth-pop and Swing jazz (#802; each within 3.1 dB of it in both, the drums the
+ * farthest, the others within 1.2 dB). Cells' default band balances its sound card otherwise (bass .8, pad .35, stab .4,
+ * lead .45, the kit 1) and its keys' levels are their velocities squared, where Jambot's synth's were linear: on that
+ * card the band sounded 9 to 13 dB quieter than it did, the bass 17 dB.
+ */
+const LEVEL: Readonly<Record<Part, number>> = {
+  drums: 3.45,
+  bass: 5.6,
+  pad: 1.7,
+  stab: 1.73,
+  lead: 1.11,
+};
 
 /** The kit's members by General MIDI note, read off cells' `gm_kit` (each line `&bd note=36 …`). */
 export const KIT_MEMBER: ReadonlyMap<number, string> = new Map(
@@ -104,7 +118,7 @@ export function rigOf(style: Pick<Style, StyleAxisName>): string {
     `&clicks [${Object.values(CLICK_VOICE)
       .map((v) => `&${v}`)
       .join(', ')}]`,
-    `&sound map=sample [&rest * &kit, &rest * &clicks, ${PITCHED.map(
+    `&sound map=sample [&rest * &kit * ${LEVEL.drums}, &rest * &clicks, ${PITCHED.map(
       (part) => `&rest * &${VOICE_OF[part]} * ${LEVEL[part]}`,
     ).join(', ')}]`,
   ].join('\n');

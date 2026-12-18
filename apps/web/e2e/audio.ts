@@ -24,6 +24,8 @@ export interface Start {
   level: number;
   /** The render quanta the synth's worklet had played late, as silence, by the time it was heard (cells' `stats().late`). */
   late: number;
+  /** How far ahead of its context's clock it was pressed, in seconds (`ProbedOnset.ahead`), or null for one never pressed. */
+  ahead: number | null;
   /** Which of the page's audio contexts played it, in the order they were made. */
   context: number;
   /** When it was laid (pressed into cells' player), on the wall clock in milliseconds: before it sounds by the lookahead, a tick and the output's latency. */
@@ -269,6 +271,7 @@ export const starts = (page: Page): Promise<Start[]> =>
         taken: number;
         context: BaseAudioContext;
         late: number;
+        ahead: number | null;
       }[];
     };
     return w.jambotOnsets.map((o) => ({
@@ -280,6 +283,7 @@ export const starts = (page: Page): Promise<Start[]> =>
       context: w.contexts.indexOf(o.context as AudioContext),
       laid: performance.timeOrigin + (o.laid ?? o.taken),
       late: o.late,
+      ahead: o.ahead,
     }));
   });
 

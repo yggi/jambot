@@ -72,7 +72,7 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
 
   it('presses a pitched note into its part’s voice from C4, at its velocity over 127, on the player’s clock, and lets it go at its end', async () => {
     // (the worklet stands 4410 frames of the context ahead of the player: a tenth of a second at 44.1 kHz)
-    const { output, asked } = synth(4410);
+    const { fake, output, asked } = synth(4410);
     await output.resume();
     output.play('lead', 72, 127, 2, 0.5, { triangle: 1, square: 0, cutoff: 1000, attack: 0.01 });
     output.play('stab', 64, 0, 2, 0.25, { attack: 0.01, release: 0.1 });
@@ -80,9 +80,16 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
       ['leadV', 12, 1, 1.9],
       ['keysV', 4, 0, 1.9],
     ]);
+    // (each release sent once its end is near, so a silence before it can still let the key go)
+    expect(asked('release')).toEqual([]);
+    fake.context.currentTime = 2.2;
+    output.tick!([]);
+    expect(asked('release')).toEqual([['keysV', 4, 2.15]]);
+    fake.context.currentTime = 2.4;
+    output.tick!([]);
     expect(asked('release')).toEqual([
-      ['leadV', 12, 2.4],
       ['keysV', 4, 2.15],
+      ['leadV', 12, 2.4],
     ]);
   });
 
@@ -130,7 +137,7 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
     output.style!(INITIAL_STYLE, 1);
     const other = PRESETS.find((p) => rigOf(p.style) !== rigOf(INITIAL_STYLE))!.style;
     output.style!({ ...INITIAL_STYLE, ...other }, 2);
-    expect(asked('load').slice(1)).toEqual([[rigOf(other), 2]]);
+    expect(asked('load').slice(1)).toEqual([[rigOf(other), 2 - 1024 / 44100]]);
   });
 
   it('lets every key go at a silence: one sounding now, one pressed ahead at its press', async () => {
@@ -140,7 +147,7 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
     output.play('bass', 43, 100, 2.5, 1, { saw: 1, triangle: 0, cutoff: 1, resonance: 1 });
     fake.context.currentTime = 2;
     output.silence();
-    expect(asked('release').slice(2)).toEqual([
+    expect(asked('release')).toEqual([
       ['bassV', -20, 2],
       ['bassV', -17, 2.5],
     ]);
