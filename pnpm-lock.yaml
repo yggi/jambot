@@ -79,8 +79,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/theory
       '@yggi/cells':
-        specifier: github:yggi/cells#v0.37.1
-        version: https://codeload.github.com/yggi/cells/tar.gz/ec57146110aacc460ce5ee63be8c8986dfc6dffd
+        specifier: github:yggi/cells#v0.37.2
+        version: https://codeload.github.com/yggi/cells/tar.gz/93fed1d2eb116807b87d05aed137461c8db0d155
       '@yggi/webmidi':
         specifier: github:yggi/webmidi#v0.13.0
         version: https://codeload.github.com/yggi/webmidi/tar.gz/556c4575099a1ff39c2a7e8c50cf4d3497218e36(svelte@5.57.3(@typescript-eslint/types@8.70.1))
