@@ -530,11 +530,16 @@ const INPUTS: {
     name: 'the on-screen keys',
     source: 'the on-screen keys',
     ready: (page) => showView(page, 'Melody'),
-    play: (page, note, on) =>
-      page
+    // A real pointer at the key's middle: the keys find the key under a finger by where it is.
+    play: async (page, note, on) => {
+      if (!on) return page.mouse.up();
+      const box = await page
         .getByRole('group', { name: 'On-screen keyboard' })
         .getByRole('button', { name: { 69: 'A4', 72: 'C5', 76: 'E5' }[note]!, exact: true })
-        .dispatchEvent(on ? 'pointerdown' : 'pointerup', { pointerId: 1 }),
+        .boundingBox();
+      await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height * 0.8);
+      return page.mouse.down();
+    },
   },
   {
     name: 'a MIDI keyboard',
