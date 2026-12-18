@@ -33,6 +33,7 @@
  */
 
 import type { Recogniser } from '@yggi/cells/repository';
+import { brownWalker } from './radio-brown.ts';
 import {
   BASS_REPOSITORY,
   type BandCarried,
@@ -102,6 +103,8 @@ export interface RunOptions {
    * from this many sections on (`LEAN_AHEAD`), not at `READ_AT` from the next bar.
    */
   readonly ahead?: number;
+  /** Where walking, how the radio walks: `walkRadio` (the default) or cells' `brown` from the preset (#782, `radio-brown.ts`). */
+  readonly walk?: 'walk' | 'brown';
 }
 
 /** One run: each section's shares at its last bar, and its band, each reading's lean, the controller as it ends, each bar's cost. */
@@ -129,12 +132,24 @@ export function regulatedRun(
   entropy: number,
   bars: number,
   recogniser: Recogniser,
-  { walking, controlled, step = LEAN_STEP, patience = PATIENCE, lean = 0, ahead }: RunOptions,
+  {
+    walking,
+    controlled,
+    step = LEAN_STEP,
+    patience = PATIENCE,
+    lean = 0,
+    ahead,
+    walk = 'walk',
+  }: RunOptions,
   now: () => number = () => performance.now(),
 ): RegulatedRun {
   let carried = band.initial as BandCarried;
   let players: Style = { ...preset.style, entropy };
   let track: StyleTrack = holding(players);
+  const brown =
+    walking && walk === 'brown'
+      ? brownWalker(players, seed, Math.ceil(bars / SECTION_BARS) + 1)
+      : null;
   let walked = 0;
   let changes: readonly MeterChange[] = [{ bar: 0, meter: SONG_METER }];
   let window: RecognitionWindow = NOTHING_RECOGNISED;
@@ -149,7 +164,7 @@ export function regulatedRun(
     const section = Math.floor(bar / SECTION_BARS);
     while (walking && walked < section) {
       walked++;
-      players = walkRadio(players, seed, walked, RADIO);
+      players = brown ? brown(players, walked) : walkRadio(players, seed, walked, RADIO);
       track = glideTo(track, players, clock.barStart(walked * SECTION_BARS), PRESET_GLIDE);
     }
     const style = walking ? styleAt(track, clock.barStart(bar)) : players;

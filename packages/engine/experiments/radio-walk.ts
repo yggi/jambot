@@ -27,6 +27,11 @@
  * And, apart, entropy walking under its own temperature (`entropyWalks`),
  * which the radio does not do: where it is after 3, 12 and 48 hours.
  *
+ * And the same columns for a second kind (`kindsCompared`, #782): each axis
+ * but tempo cells' `brown` from where it was tuned in (`radio-brown.ts`),
+ * against the walk, each column's share off, and how far each axis moves over
+ * 32 sections (`per32`).
+ *
  * node --experimental-strip-types --no-warnings packages/engine/experiments/radio-walk.ts
  */
 
@@ -53,6 +58,7 @@ import {
   timeConstant,
   walkRadio,
 } from '../src/index.ts';
+import { brownWalker } from './radio-brown.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -66,6 +72,8 @@ const median = (xs: readonly number[]) => {
 export const HOURS = 3;
 export const SEEDS = 5;
 const SECTION_STEPS = barStart(SECTION_BARS);
+/** The sections over which `per32` reads how far the style moves: a song's worth (#617). */
+const PER_SECTIONS = 32;
 /** The minutes at which the distance walked is read. */
 export const WALKED_AT = [10, 60, 180] as const;
 
@@ -97,6 +105,16 @@ const paramsOf = ({ energyWalks }: Setting): RadioParams =>
 
 const nearest = nearestPreset;
 
+/**
+ * How the station walks: `walk`, the radio as it is (`walkRadio`); `brown`, each axis but tempo cells' `brown` from
+ * where it was tuned in, read through cells' `styleAt` (#782, `radio-brown.ts`).
+ */
+export type WalkKind = 'walk' | 'brown';
+
+/** The most sections `hours` hours can hold: every section at the fastest tempo. */
+export const sectionsIn = (hours: number) =>
+  Math.ceil((hours * 60 * AXES.bpm.max) / (4 * SECTION_BARS)) + 1;
+
 /** One run: each section's style and the minute it starts at, and each bar's nearest preset and minute. */
 export interface RadioRun {
   readonly preset: string;
@@ -113,9 +131,11 @@ export function radioRun(
   seed: number,
   tuned: Setting,
   hours = HOURS,
+  kind: WalkKind = 'walk',
 ): RadioRun {
   const params = paramsOf(tuned);
   let style: Style = { ...preset.style, energy: tuned.energy, entropy: tuned.entropy };
+  const brown = kind === 'brown' ? brownWalker(style, seed, sectionsIn(hours), params) : null;
   let track: StyleTrack = holding(style);
   const styles: Style[] = [];
   const sectionMinutes: number[] = [];
@@ -123,7 +143,8 @@ export function radioRun(
   const fastest = Object.fromEntries(AXIS_NAMES.map((a) => [a, 0])) as Record<Axis, number>;
   let minute = 0;
   for (let section = 0; minute < hours * 60; section++) {
-    if (section > 0) style = walkRadio(style, seed, section, params);
+    if (section > 0)
+      style = brown ? brown(style, section) : walkRadio(style, seed, section, params);
     styles.push(style);
     sectionMinutes.push(minute);
     const start = section * SECTION_STEPS;
@@ -174,6 +195,8 @@ export interface RadioWalk {
   readonly tempoAtEnd: number;
   /** Per axis: how far the style is from where it was tuned in at each of `WALKED_AT` minutes (root mean square; tempo on its unit scale). */
   readonly walked: Readonly<Record<Axis, readonly number[]>>;
+  /** Per axis: how far the style moves over 32 sections, from any section (root mean square; tempo on its unit scale). */
+  readonly per32: Readonly<Record<Axis, number>>;
   /** The minutes until the nearest preset first changes, the median over runs; a run where it never does counts as the whole. */
   readonly firstChange: number;
   /** Changes of the nearest preset an hour. */
@@ -189,10 +212,15 @@ export interface RadioWalk {
 }
 
 /** E30 over one setting: every preset, `seeds` seeds. */
-export function radioWalk(tuned: Setting, seeds = SEEDS, hours = HOURS): RadioWalk {
+export function radioWalk(
+  tuned: Setting,
+  seeds = SEEDS,
+  hours = HOURS,
+  kind: WalkKind = 'walk',
+): RadioWalk {
   // Each run its own seeds: the presets' runs share no draws.
   const runs = PROTOTYPE_PRESETS.flatMap((preset, p) =>
-    range(seeds).map((seed) => radioRun(preset, p * seeds + seed + 1, tuned, hours)),
+    range(seeds).map((seed) => radioRun(preset, p * seeds + seed + 1, tuned, hours, kind)),
   );
   const minutes = hours * 60;
   const sectionAt = (run: RadioRun, at: number) => {
@@ -273,6 +301,18 @@ export function radioWalk(tuned: Setting, seeds = SEEDS, hours = HOURS): RadioWa
         ),
       ]),
     ) as Record<Axis, number[]>,
+    per32: Object.fromEntries(
+      AXIS_NAMES.map((axis) => [
+        axis,
+        rms(
+          runs.flatMap((run) =>
+            run.styles
+              .slice(PER_SECTIONS)
+              .map((s, k) => unit(axis, s[axis]) - unit(axis, run.styles[k]![axis])),
+          ),
+        ),
+      ]),
+    ) as Record<Axis, number>,
     firstChange: median(changes.map((at) => at[0] ?? minutes)),
     changesPerHour: mean(changes.map((at) => at.length)) / hours,
     undone:
@@ -292,6 +332,52 @@ export function radioWalk(tuned: Setting, seeds = SEEDS, hours = HOURS): RadioWa
       ]),
     ) as Record<Axis, number>,
   };
+}
+
+/** A column #617 compares the kinds on (#782): its name and how a walk reads it. */
+export const KIND_COLUMNS: readonly {
+  readonly name: string;
+  readonly of: (w: RadioWalk) => number;
+}[] = [
+  { name: 'at home', of: (w) => w.atHome },
+  { name: 'first change', of: (w) => w.firstChange },
+  { name: 'changes/h', of: (w) => w.changesPerHour },
+  ...AXIS_NAMES.filter((a) => RADIO.step[a] > 0).map((axis) => ({
+    name: `${axis}/32`,
+    of: (w: RadioWalk) => w.per32[axis],
+  })),
+];
+
+/** The bound #782 sets a third kind: each column within this share of the walk's (yggi/cells#929's bound). */
+export const KIND_BOUND = 0.15;
+
+/** Each setting walked both ways: per column, the walk's value, `brown`'s, and `brown`'s over the walk's, less 1. */
+export function kindsCompared(
+  settings: readonly Setting[] = SETTINGS,
+  seeds = SEEDS,
+  hours = HOURS,
+): {
+  readonly setting: Setting;
+  readonly columns: readonly {
+    readonly name: string;
+    readonly walk: number;
+    readonly brown: number;
+    readonly off: number;
+  }[];
+}[] {
+  return settings.map((tuned) => {
+    const walk = radioWalk(tuned, seeds, hours, 'walk');
+    const brown = radioWalk(tuned, seeds, hours, 'brown');
+    return {
+      setting: tuned,
+      columns: KIND_COLUMNS.map(({ name, of }) => ({
+        name,
+        walk: of(walk),
+        brown: of(brown),
+        off: of(brown) / of(walk) - 1,
+      })),
+    };
+  });
 }
 
 /** The style's loop with nobody in it (#210, A4) at one entropy: its time constant, gain and bound. */
@@ -495,6 +581,22 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
           loop.largestStep[axis].toFixed(3),
       );
     }
+  }
+  console.log(
+    `\nthe walk against cells' brown from the preset (#782): each column, the walk's, brown's, and how far off ` +
+      `(over ${100 * KIND_BOUND} % marked)`,
+  );
+  for (const { setting, columns } of kindsCompared()) {
+    console.log(setting.name);
+    for (const c of columns)
+      console.log(
+        '  ' +
+          c.name.padEnd(14) +
+          c.walk.toFixed(3).padStart(9) +
+          c.brown.toFixed(3).padStart(9) +
+          (Number.isFinite(c.off) ? percent(c.off, 1) : '-').padStart(9) +
+          (Math.abs(c.off) > KIND_BOUND ? '  *' : ''),
+      );
   }
   console.log(
     '\nentropy walking under its own temperature (a step of 0.06), from 0.3: 10th, 50th and 90th percentile',
