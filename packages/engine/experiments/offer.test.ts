@@ -36,7 +36,8 @@ describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, 
   it('plays as many fragments over the sections as the ladder moves on to', () => {
     // (the harmony 150 before #761 read the twelve-bar blues; 67 before its ladder varied a progression, #761: a
     // variation is a fragment of its own; 153 before a mode's vamps drawn in the order cells' ask gives them, #761; 437, 422, 494
-    // and 155 before cells v0.37.0, where a style's name carries its area, cells decision 132)
-    expect(MEMBERS.map(played)).toEqual([436, 422, 492, 151]);
+    // and 155 before cells v0.37.0, where a style's name carries its area, cells decision 132; the drums 436 before cells
+    // v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774)
+    expect(MEMBERS.map(played)).toEqual([435, 422, 492, 151]);
   });
 });

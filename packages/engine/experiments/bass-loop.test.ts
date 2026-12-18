@@ -177,7 +177,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // Pop's parts and seed progressions the walk finds, yggi/cells#947, #764)
     // (12,975 before the found parts, #540, #643, #644, #646)
     // (12,755 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(bytes).toBe(12758);
+    // (12,758 before cells v0.37.2's Trip-hop drums, yggi/cells#774)
+    expect(bytes).toBe(13802);
     expect(bytes).toBeLessThan(LAYER_CAP);
     expect(LONG.reduce((n, r) => n + r.learning!.dropped, 0)).toBe(0);
   });
