@@ -1,11 +1,12 @@
 <!--
   The drum pads: the kit's General MIDI notes, one pad per sound, in the
-  kit's order (`KIT`), the Rhythm view's grid's rows. A pointer holds a note until it lifts,
-  cancels, or the capture is lost, the same way `Keyboard.svelte` does.
-  Amber flashes when the band's own drums strike a pad, showing the rhythm
-  as it plays.
+  kit's order (`KIT`), the Rhythm view's grid's rows, drawn and played by
+  cell-ui's `Pads` (its decision 011: a finger each, as the keyboard's). A pad
+  held, from any source, lights in teal, and one the band's own drums strike
+  lights faintly, showing the rhythm as it plays.
 -->
 <script lang="ts">
+  import { Pads } from '@yggi/cell-ui/widgets';
   import { KIT } from '../rhythmGrid.ts';
 
   interface Props {
@@ -18,60 +19,25 @@
 
   let { down, sounding = [], onnote }: Props = $props();
 
-  function press(event: PointerEvent, note: number) {
-    event.preventDefault();
-    // A synthetic or otherwise stale pointer id can make this throw; capture is
-    // a nicety (so a dragged finger still releases this pad), not essential.
-    try {
-      (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-    } catch {
-      // Not fatal: pointerup/pointercancel still fire on this element.
-    }
-    onnote(note, 100, true);
-  }
-  const release = (note: number) => onnote(note, 0, false);
+  const band = $derived(new Set(sounding));
 </script>
 
-<div class="pads" role="group" aria-label="Drum pads">
-  {#each KIT as pad (pad.note)}
-    <button
-      type="button"
-      class="pad"
-      class:sounding={sounding.includes(pad.note)}
-      class:down={down.has(pad.note)}
-      aria-label={pad.label}
-      onpointerdown={(e) => press(e, pad.note)}
-      onpointerup={() => release(pad.note)}
-      onpointercancel={() => release(pad.note)}
-      onlostpointercapture={() => release(pad.note)}
-    >
-      {pad.label}
-    </button>
-  {/each}
+<div class="pads">
+  <Pads
+    pads={KIT}
+    label="Drum pads"
+    columns={4}
+    sounding={down}
+    shown={band}
+    velocity={100}
+    tint="var(--teal)"
+    onnote={(e) => onnote(e.note, e.velocity, e.on)}
+  />
 </div>
 
 <style>
   .pads {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 8px;
-    touch-action: none;
-  }
-  .pad {
-    min-height: 56px;
-    border: 1px solid var(--line);
-    border-radius: 12px;
-    background: var(--surface);
-    color: var(--ink);
-    font-size: 13px;
-    font-weight: 500;
-  }
-  .pad.sounding {
-    background: var(--amber);
-    color: var(--on-amber);
-  }
-  .pad.down {
-    background: var(--teal);
-    color: var(--on-amber);
+    /* a pad's side: four to a row fill the column's 480 px on a phone */
+    --cell-ui-unit: 64px;
   }
 </style>

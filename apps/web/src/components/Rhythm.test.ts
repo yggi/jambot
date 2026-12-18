@@ -106,6 +106,7 @@ describe('the rhythm view', () => {
     await fireEvent.pointerDown(snarePad, { pointerId: 1 });
     expect(onnote).toHaveBeenCalledWith(snare, 100, true);
     expect(onrecord).not.toHaveBeenCalled();
+    await fireEvent.pointerUp(snarePad, { pointerId: 1 });
     await fireEvent.click(screen.getByRole('radio', { name: '● Rec' }));
     await fireEvent.pointerDown(snarePad, { pointerId: 1 });
     expect(onrecord).toHaveBeenCalledWith(snare);
