@@ -157,6 +157,8 @@ export function bandOutput(
     heard: () => offset.heard(),
     resume: () => base.resume(),
     level: (gain, seconds) => base.level?.(gain, seconds),
+    // The style is the built-in synth's alone: MIDI sends notes, and the device makes the sound.
+    style: (style, seconds) => base.style?.(style, seconds),
     play(part, note, velocity, seconds, duration, timbre) {
       if (settings.internal(part)) base.play(part, note, velocity, seconds, duration, timbre);
       for (const out of outs.values()) {
@@ -202,6 +204,7 @@ export function bandOutput(
     // Start goes with the first tick, 2 ms before it (`ClockOut`): nothing to do here.
     starting() {},
     tick(steps) {
+      base.tick?.(steps);
       offset.update();
       const ticks = ticksOf(steps);
       for (const out of outs.values()) {

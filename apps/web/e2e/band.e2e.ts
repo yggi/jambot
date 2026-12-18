@@ -1,6 +1,9 @@
 import { type Page, expect, test } from '@playwright/test';
 import {
+  CLICK,
+  FRAME,
   type Start,
+  VOICE,
   askForMeter,
   isClick,
   level,
@@ -16,11 +19,11 @@ import {
   transport,
 } from './audio.ts';
 
-/** Where each onset falls after the first, in steps, as the fraction of a step. */
+/** Where each onset falls after the first, in steps, as the fraction of a step: each heard on its frame, so two frames apart at most. */
 const phases = (times: number[], bpm: number) =>
   times.map((t) => {
     const steps = (t - times[0]!) / (15 / bpm);
-    return Math.abs(steps - Math.round(steps * 3) / 3) < 1e-6
+    return Math.abs(steps - Math.round(steps * 3) / 3) < (2 * FRAME) / (15 / bpm)
       ? Math.round((steps - Math.floor(steps + 1e-6)) * 3) / 3
       : NaN;
   });
@@ -62,8 +65,9 @@ test('counts in, plays, follows on screen, and stops on a cadence, without an er
     await page.waitForTimeout(20);
   }
   expect(loudest).toBeGreaterThan(0.01);
-  // Three workers play: the ticker's, the one the band's section texts are built in (#406), and the ear the band hears itself in (#495).
-  expect(await workers(page)).toEqual({ running: 3, made: 3 });
+  // Four workers play: the ticker's, the one the band's section texts are built in (#406), the ear the band hears itself
+  // in (#495), and cells' player the synth renders in (#802).
+  expect(await workers(page)).toEqual({ running: 4, made: 4 });
   // Stop asks the band to end: it plays on, closes on a cadence, and halts
   // by itself, within two bars and a ring (some 4 s at 148 bpm).
   await page.getByRole('button', { name: 'Stop' }).click();
@@ -71,8 +75,8 @@ test('counts in, plays, follows on screen, and stops on a cadence, without an er
   await expect(transport(page).getByText('Ready')).toBeVisible({ timeout: 8000 });
   await page.waitForTimeout(300);
   expect(await level(page)).toBeLessThan(0.0005);
-  // All end with the song.
-  expect(await workers(page)).toEqual({ running: 0, made: 3 });
+  // All end with the song but the synth's, which is the page's for as long as it plays.
+  expect(await workers(page)).toEqual({ running: 1, made: 4 });
   expect(errors).toEqual([]);
 });
 
@@ -125,22 +129,77 @@ test('plays every event once', async ({ page }) => {
   await openStyle(page);
   await page.getByRole('slider', { name: /Energy/ }).fill('100');
   await start(page);
-  await page.waitForTimeout(3000);
-  // A kick starts one sine oscillator whose pitch only glides (so it starts
-  // at 440 Hz), and a snare one triangle at 185 Hz, which no MIDI note is.
-  // Two of either at one instant would be an event played twice.
+  // (a note is read once it is heard, not as it is laid: the count-in's bar, and two of the song's)
+  await page.waitForTimeout(4500);
+  // A kick is cells' kit's `bd`, and a snare its `sd`: two of either at one instant would be an event played twice.
   const all = await starts(page);
-  for (const [kind, frequency] of [
-    ['sine', 440],
-    ['triangle', 185],
-  ] as const) {
-    const times = all
-      .filter((s) => s.kind === kind && s.frequency === frequency)
-      .map((s) => s.when);
+  for (const kind of [VOICE.kick, VOICE.snare]) {
+    const times = all.filter((s) => s.kind === kind).map((s) => s.when);
     expect(times.length).toBeGreaterThan(0);
     expect(new Set(times).size).toBe(times.length);
   }
 });
+
+/**
+ * How far a note heard may lie from its time, MIDI's (#802): 1 ms, the bound today's timing checks hold a beat to
+ * (#367). Cells' player starts a key on the frame at or after its time, so a note is heard within a frame of it where
+ * it reached the player before the player had rendered its frame: pressed at least `LEAD` ahead of the context's clock
+ * (the ring and a block, 2560 frames at 44.1 kHz, `LEAD_FRAMES` in `src/audio/output.ts`, and 10 ms for the message).
+ * One pressed later, where the page stalled past it, is heard as late as it was pressed, as MIDI sends it then. And
+ * where the worklet played quanta late, as silence (a rig's compile, yggi/cells#1188), the notes the player had laid
+ * are heard late by them: those are counted, up to `LATE_QUANTA` over the 8 bars.
+ */
+const ONSET_BOUND = 0.001;
+const LEAD = 2560 / 44100 + 0.01;
+/** The render quanta the worklet may play late over 8 bars: 32, 93 ms of silence at 44.1 kHz, a few restyles' worth under the checks' load. */
+const LATE_QUANTA = 32;
+
+for (const [preset, bpm] of [
+  ['Synth-pop', 108],
+  ['Swing jazz', 148],
+] as const)
+  test(`sounds every note pressed in time within ${ONSET_BOUND * 1000} ms of its time, MIDI's, or late by the quanta played late, over 8 bars of ${preset} (#802)`, async ({
+    page,
+  }) => {
+    const errors = await listen(page);
+    await solo(page);
+    await openStyle(page);
+    await page.getByRole('radio', { name: preset }).click();
+    await page.getByRole('slider', { name: /Energy/ }).fill('100');
+    await start(page);
+    // A bar of 4/4 is 240 / bpm s: eight of them after the count-in's, and a second for the last to be heard.
+    await page.waitForTimeout(((9 * 240) / bpm + 1) * 1000);
+    const all = await starts(page);
+    const asked = all.filter((s) => s.asked !== null);
+    expect(asked.length).toBeGreaterThan(64);
+    // Every note heard is one the band asked for: none the synth plays of its own.
+    expect(asked).toHaveLength(all.length);
+    const inTime = asked.filter((s) => s.ahead! >= LEAD);
+    // (the band's notes are pressed a lookahead ahead, 0.12 s less a tick: most of them in time, whatever the load)
+    expect(inTime.length, 'the notes pressed in time').toBeGreaterThan(asked.length / 2);
+    const late = all.at(-1)!.late;
+    expect(late, 'the quanta the worklet played late').toBeLessThanOrEqual(LATE_QUANTA);
+    // (late by whole quanta, 128 frames each, as many as were played late over the run at most: the probe counts a
+    // late quantum when the worklet reports it, which can come after the notes it delayed are heard)
+    const quanta = (s: (typeof all)[number]) => Math.round(((s.sounded - s.asked!) * 44100) / 128);
+    const out = inTime.filter(
+      (s) =>
+        Math.abs(s.sounded - s.asked!) > ONSET_BOUND &&
+        !(
+          quanta(s) <= late &&
+          Math.abs(s.sounded - s.asked! - (quanta(s) * 128) / 44100) <= ONSET_BOUND
+        ),
+    );
+    const first = asked[0]!.asked!;
+    expect(
+      out.map(
+        (s) =>
+          `${s.kind} at ${(s.asked! - first).toFixed(3)} s, ${((s.sounded - s.asked!) * 1000).toFixed(2)} ms, pressed ${(s.ahead! * 1000).toFixed(0)} ms ahead, ${s.late} quanta late by then`,
+      ),
+      `the notes of ${inTime.length} pressed in time (of ${asked.length}) heard out by more than ${ONSET_BOUND * 1000} ms, ${late} quanta late`,
+    ).toEqual([]);
+    expect(errors).toEqual([]);
+  });
 
 test('starts and stops on a quick double click, and leaves nothing running', async ({ page }) => {
   await listen(page);
@@ -155,7 +214,8 @@ test('starts and stops on a quick double click, and leaves nothing running', asy
   await page.waitForTimeout(500);
   await expect(transport(page).getByText('Ready')).toBeVisible();
   expect(await starts(page)).toEqual([]);
-  expect((await workers(page)).running).toBe(0);
+  // Nothing but the synth's own worker, cells' player, which the page keeps once it has made it.
+  expect((await workers(page)).running).toBeLessThanOrEqual(1);
 });
 
 test('plays a straight preset on the 16th grid', async ({ page }) => {
@@ -236,15 +296,14 @@ test('clicks the band’s own beats, and the swing moves its offbeats to the ban
   await start(page);
   await page.waitForTimeout(8000);
   const all = await starts(page);
-  // The click tells its weights apart by pitch: a square at 1800 Hz on the
-  // downbeat, a triangle at 1200 on the other pulses, a sine at 800 between.
-  const at = (kind: string, frequency: number) =>
+  // The click tells its weights apart by its voice: the downbeat's, the other pulses', and the eighths' between.
+  const at = (kind: string) =>
     all
-      .filter((s) => s.kind === kind && s.frequency === frequency)
+      .filter((s) => s.kind === kind)
       .map((s) => s.when)
       .sort((x, y) => x - y);
-  const pulses = [...at('square', 1800), ...at('triangle', 1200)].sort((x, y) => x - y);
-  const offbeats = at('sine', 800);
+  const pulses = [...at(CLICK.downbeat), ...at(CLICK.pulse)].sort((x, y) => x - y);
+  const offbeats = at(CLICK.subdivision);
   expect(pulses.length).toBeGreaterThan(8);
   expect(offbeats.length).toBeGreaterThan(8);
   // Swing jazz: 148 bpm, so a pulse lasts four steps, 60 / 148 s, and the
@@ -266,12 +325,14 @@ test('clicks the pulses and not the “and”, until the eighths are asked for',
   await page.waitForTimeout(8000);
   const clicks = (await starts(page)).filter(isClick);
   expect(clicks.length).toBeGreaterThan(8);
-  expect(clicks.filter((s) => s.kind === 'sine')).toEqual([]);
-  // Synth-pop: 108 bpm, a pulse every four steps, the downbeat's square first in each bar of four.
+  expect(clicks.filter((s) => s.kind === CLICK.subdivision)).toEqual([]);
+  // Synth-pop: 108 bpm, a pulse every four steps, the downbeat's click first in each bar of four.
   const beat = 60 / 108;
   const times = clicks.map((s) => s.when).sort((x, y) => x - y);
   times.slice(1).forEach((t, i) => expect(t - times[i]!).toBeCloseTo(beat, 3));
-  expect(clicks.filter((s) => s.kind === 'square')).toHaveLength(Math.ceil(clicks.length / 4));
+  expect(clicks.filter((s) => s.kind === CLICK.downbeat)).toHaveLength(
+    Math.ceil(clicks.length / 4),
+  );
 });
 
 /** The downbeats the 7/8 check waits for: eight of the song's, about the 14 s it once waited (the count-in is the drummer's, #646). */
@@ -293,7 +354,7 @@ test('plays a section of 7/8 on bars of 14 steps: the click on its three pulses,
   await page.getByRole('button', { name: 'Click' }).click();
   await start(page);
   // Bars laid, not a span of time (#470): eight of the song's, waiting up to 30 s for them.
-  const isDownbeat = (s: Start) => isClick(s) && s.kind === 'square';
+  const isDownbeat = (s: Start) => s.kind === CLICK.downbeat;
   await expect
     .poll(async () => (await starts(page)).filter(isDownbeat).length, { timeout: 30_000 })
     .toBeGreaterThanOrEqual(BARS_OF_7_8);
@@ -302,16 +363,16 @@ test('plays a section of 7/8 on bars of 14 steps: the click on its three pulses,
   // a step is 15 / 108 s, and a bar of 7/8 holds 14 of them: pulses at 0, 6 and 10.
   const step = 15 / 108;
   const clicks = all.filter(isClick);
-  expect(clicks.filter((s) => s.kind === 'sine')).toEqual([]);
+  expect(clicks.filter((s) => s.kind === CLICK.subdivision)).toEqual([]);
   const downbeats = clicks
-    .filter((s) => s.kind === 'square')
+    .filter((s) => s.kind === CLICK.downbeat)
     .map((s) => s.when)
     .sort((x, y) => x - y);
   // The song's first downbeat is the first: the count-in, a bar of 7/8 as well, is the drummer's, on the same grid.
   expect(downbeats.length).toBeGreaterThanOrEqual(BARS_OF_7_8);
   downbeats.slice(1).forEach((t, i) => expect(t - downbeats[i]!).toBeCloseTo(14 * step, 3));
   const pulses = clicks
-    .filter((s) => s.kind === 'triangle')
+    .filter((s) => s.kind === CLICK.pulse)
     .map((s) => s.when)
     .sort((x, y) => x - y);
   // Two pulses follow each downbeat, the last bar perhaps not yet laid whole.
@@ -323,13 +384,7 @@ test('plays a section of 7/8 on bars of 14 steps: the click on its three pulses,
   });
   // The band is on the same grid: every note of it falls on a step of a bar of 14, none past the bar, and every bar
   // of the song laid whole, from the first after the first downbeat to the last before the latest, has notes.
-  // (a clap sounds as three bursts of noise, 11 ms apart, `CLAP` in `src/audio/drums.ts`: its later two are no onset.
-  // Since cells v0.23.0 Synth-pop in 7/8 plays Happy hardcore drums, whose clap is struck)
-  const noise = all.filter((s) => s.kind === 'noise').map((s) => s.when);
-  const burst = (s: Start) =>
-    s.kind === 'noise' &&
-    noise.some((t) => [0.011, 0.022].some((after) => Math.abs(s.when - t - after) < 1e-6));
-  const band = [...new Set(all.filter((s) => !isClick(s) && !burst(s)).map((s) => s.when))].sort(
+  const band = [...new Set(all.filter((s) => !isClick(s)).map((s) => s.when))].sort(
     (x, y) => x - y,
   );
   for (const t of band) {
@@ -343,7 +398,7 @@ test('plays a section of 7/8 on bars of 14 steps: the click on its three pulses,
       `bar ${i + 1}`,
     ).toBeGreaterThan(0);
   // And the click and the band agree: the band's downbeat kick is struck with each click's downbeat.
-  const kicks = all.filter((s) => s.kind === 'sine' && s.frequency === 440).map((s) => s.when);
+  const kicks = all.filter((s) => s.kind === VOICE.kick).map((s) => s.when);
   const struck = downbeats.filter((d) => kicks.some((k) => Math.abs(k - d) < 1e-3));
   expect(struck.length).toBeGreaterThan(downbeats.length / 2);
   // And the band plays its bars of 7/8 through cells, no bar a gap (#432).
@@ -387,8 +442,8 @@ test('plays the full band: bass, chords and lead beside the drums', async ({ pag
   const midi = (f: number | null) =>
     f !== null &&
     Math.abs(12 * Math.log2(f / 440) + 69 - Math.round(12 * Math.log2(f / 440) + 69)) < 1e-6;
-  // The bass: a saw on a MIDI note in 33–57.
-  const bass = all.filter((s) => s.kind === 'sawtooth');
+  // The bass: cells' bass voice on a MIDI note in 33–57.
+  const bass = all.filter((s) => s.kind === VOICE.bass);
   expect(bass.length).toBeGreaterThan(0);
   for (const s of bass) {
     expect(midi(s.frequency)).toBe(true);
@@ -396,13 +451,12 @@ test('plays the full band: bass, chords and lead beside the drums', async ({ pag
     expect(note).toBeGreaterThanOrEqual(33);
     expect(note).toBeLessThanOrEqual(57);
   }
-  // The chords: a sine detuned by 0.3 % beside each triangle.
-  const detuned = all.filter(
-    (s) => s.kind === 'sine' && s.frequency !== 440 && midi(s.frequency! / 1.003),
-  );
-  expect(detuned.length).toBeGreaterThan(0);
-  // The lead: a square on a MIDI note in 60–86.
-  const lead = all.filter((s) => s.kind === 'square');
+  // The chords: the pad's voice or the stab's, each on a MIDI note.
+  const chords = all.filter((s) => s.kind === VOICE.pad || s.kind === VOICE.stab);
+  expect(chords.length).toBeGreaterThan(0);
+  for (const s of chords) expect(midi(s.frequency)).toBe(true);
+  // The lead: its voice on a MIDI note in 60–86.
+  const lead = all.filter((s) => s.kind === VOICE.lead);
   expect(lead.length).toBeGreaterThan(0);
   for (const s of lead) {
     const note = Math.round(12 * Math.log2(s.frequency! / 440) + 69);
@@ -443,22 +497,20 @@ test('takes a motif typed on the computer keys, and the lead plays it back from 
   );
   await page.waitForTimeout(3000);
 
-  // The lead's voice is a square: the first three are the keys played along, at once;
+  // The lead's voice: the first three are the keys played along, at once;
   // the rest are the band's, on the grid.
-  const squares = (await starts(page))
-    .filter((s) => s.kind === 'square' && !isClick(s))
-    .map((s) => s.when);
+  const squares = (await starts(page)).filter((s) => s.kind === VOICE.lead).map((s) => s.when);
   const along = squares.slice(0, 3);
   const band = squares.slice(3);
   expect(band.length).toBeGreaterThanOrEqual(4);
   const steps = (a: number, b: number) => (b - a) / step;
   const typed = [steps(along[0]!, along[1]!), steps(along[1]!, along[2]!)];
   for (const [i, gap] of [steps(band[0]!, band[1]!), steps(band[1]!, band[2]!)].entries()) {
-    expect(Math.abs(gap - Math.round(gap))).toBeLessThan(1e-6);
+    expect(Math.abs(gap - Math.round(gap))).toBeLessThan((2 * FRAME) / step);
     expect(Math.abs(gap - typed[i]!)).toBeLessThan(1.5);
   }
   // It plays whole in every bar: the next bar starts it again, a bar later.
-  expect(Math.abs(steps(band[0]!, band[3]!) - 16)).toBeLessThan(1e-6);
+  expect(Math.abs(steps(band[0]!, band[3]!) - 16)).toBeLessThan((2 * FRAME) / step);
   expect(errors).toEqual([]);
 });
 

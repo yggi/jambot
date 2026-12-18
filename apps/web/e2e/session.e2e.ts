@@ -250,7 +250,9 @@ async function inStep(
   const allowed = (g: { at: number; laid: number }) => IN_STEP + settling(g) + far(g);
 
   // Each note the client sounded, against the host's nearest of the same voice.
-  const voice = (h: Heard) => `${h.kind} ${h.frequency}`;
+  // (to the hundredth of a hertz: a note pressed over one of its own still sounding is pressed a millionth of a
+  // semitone off, `EPSILON` in `src/audio/output.ts`, and whether one still sounds can differ between the pages)
+  const voice = (h: Heard) => `${h.kind} ${h.frequency?.toFixed(2)}`;
   const gaps = followed.map((f) => {
     const gap = hosted
       .filter((h) => voice(h) === voice(f))
@@ -268,7 +270,11 @@ async function inStep(
   // machine's output can drop more than 50 ms at once), and the client's
   // round trip past `TRIP`.
   const dropped = (t: number) => hostStalls.some((s) => t >= s.from && t <= s.to + 100);
-  const judged = gaps.filter((g) => !(Math.abs(g.gap) >= 50 && dropped(g.at)));
+  // One the host pressed late there sounds late on it by up to its ring and a block (`LEAD_FRAMES` in
+  // `src/audio/output.ts`, 58 ms): cells' player lays a key pressed after its time in the next window it lays.
+  const judged = gaps.filter(
+    (g) => !((Math.abs(g.gap) >= 50 || g.gap < -IN_STEP) && dropped(g.at)),
+  );
   const out = judged.filter((g) => !(Math.abs(g.gap) <= allowed(g)));
   const wide = judged.filter((g) => Math.abs(g.gap) >= 50);
   // The notes a hold of the host's could put out: laid by the old skew, before the client followed the hold's jump,
