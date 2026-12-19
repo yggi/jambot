@@ -530,7 +530,7 @@ describe('the forms it relies on, over every case', () => {
 });
 
 describe('what cells could not say (E35: the gaps)', () => {
-  it('gap 1, a secondary’s function (E33’s gap 3): the harmony’s notes are the band’s in every bar, and 32 bars read back a secondary as the stack it is (V9/vi as III9)', () => {
+  it('gap 1, a secondary’s function (E33’s gap 3): the harmony’s notes are the band’s in every bar, and 28 bars read back a secondary as the stack it is (V9/vi as III9)', () => {
     const lost = MEASURED.filter((m) => !m.functions);
     // (32 before #761, where the tables' dominant toward the tonic or toward a degree whose dominant the key holds was
     // named V7/I or V7/III, and read back as its stack; 28 before #655's song forms)
@@ -621,7 +621,8 @@ describe.runIf(process.env.E35_FULL)(
     const bars = sections.flatMap((s) => s.measured);
 
     // (73,444 notes and 2,467 bars that read back each chord's function before #655's song forms; 68,614 notes before
-    // cells v0.30.0, whose jazz solos play hotter and without the pad; 68,042 before the found parts, #540, #643, #644, #646)
+    // cells v0.30.0, whose jazz solos play hotter and without the pad; 68,042 before the found parts, #540, #643, #644, #646;
+    // 2,427 bars with their functions before #779, whose tables' secondary dominant, a written stack, reads as its numeral)
     it('plays every part of every bar as written: 2,560 of 2,560 bars a part, 68,085 notes, each within 1 ms of the transport, with no diagnostic', () => {
       expect(sections).toHaveLength(320);
       expect(equalBars(sections)).toEqual({
@@ -631,7 +632,7 @@ describe.runIf(process.env.E35_FULL)(
         harmony: 2560,
         lead: 2560,
       });
-      expect(bars.filter((m) => m.functions)).toHaveLength(2427);
+      expect(bars.filter((m) => m.functions)).toHaveLength(2452);
       // The sounding length too, swung or straight (cells v0.6.0, yggi/cells#120).
       expect(
         bars.filter((m) => m.sounding.bass && m.sounding.comp && m.sounding.lead),
