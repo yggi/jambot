@@ -14,7 +14,7 @@
  * feel and draws.
  */
 
-import { type BarEnv, type DoughNote, type VoiceSound, timbreOf } from '@jambot/engine';
+import { type BarEnv, type DoughNote } from '@jambot/engine';
 import { type DrumRole as FeelRole, type FeelFrame, type SectionType, played } from '@yggi/cells';
 import type { NotePart, PitchedName } from './section-text.ts';
 
@@ -36,7 +36,7 @@ export function frameOf(bar: BarEnv): FeelFrame {
  * One of cells' events in a bar as read back (`playSection`): its line, a drum
  * hit's role, one cells' feel reads (`lineOf`; Jambot's but the ostinato, until
  * yggi/cells#717), its step, pitch and velocity as MIDI sends it, its sounding
- * length in steps, and its voice's own sound where the text gives it one.
+ * length in steps.
  */
 export interface CellsNote {
   readonly part: PitchedName | 'drums';
@@ -45,13 +45,11 @@ export interface CellsNote {
   readonly note: number;
   readonly velocity: number;
   readonly length: number;
-  readonly sound?: VoiceSound;
 }
 
 /**
  * One of cells' events as the performer plays it: its velocity and length
- * from cells' `played`, and the rest a dough note carries, the style's
- * colour where its voice has no sound of its own.
+ * from cells' `played`, and the rest a dough note carries.
  */
 export function performCells(bar: BarEnv, cells: CellsNote): DoughNote {
   const { part, role, step, note } = cells;
@@ -63,7 +61,7 @@ export function performCells(bar: BarEnv, cells: CellsNote): DoughNote {
     length: cells.length,
     ...(role !== undefined && { role }),
   });
-  return doughOf(bar, { ...cells, velocity, length });
+  return doughOf({ ...cells, velocity, length });
 }
 
 /** The part the built-in synth sounds a note as, by the channel it is sent on: its own, the pad's on the one the pad and the stab share. */
@@ -79,25 +77,14 @@ const SOUNDED: Readonly<Record<NotePart, PitchedName | 'drums'>> = {
  * as cells gives it, the feel contract's rule (version 3), its velocity and length unmoved and no role, sounded by the
  * built-in synth as the part its channel sends (`sent`; the pad on the channel the pad and the stab share).
  */
-export function asCellsGives(
-  bar: BarEnv,
-  sent: NotePart,
-  cells: Omit<CellsNote, 'part' | 'role'>,
-): DoughNote {
-  const { step, note, velocity, length, sound } = cells;
-  return doughOf(bar, {
-    part: SOUNDED[sent],
-    step,
-    note,
-    velocity,
-    length,
-    ...(sound && { sound }),
-  });
+export function asCellsGives(sent: NotePart, cells: Omit<CellsNote, 'part' | 'role'>): DoughNote {
+  const { step, note, velocity, length } = cells;
+  return doughOf({ part: SOUNDED[sent], step, note, velocity, length });
 }
 
-/** A note as a dough note: its velocity and length as given, its gain from its velocity, and the style's colour. */
-function doughOf(bar: BarEnv, cells: CellsNote): DoughNote {
-  const { part, role, step, note, length, velocity, sound } = cells;
+/** A note as a dough note: its velocity and length as given, and its gain from its velocity. */
+function doughOf(cells: CellsNote): DoughNote {
+  const { part, role, step, note, length, velocity } = cells;
   return {
     part,
     step,
@@ -105,8 +92,6 @@ function doughOf(bar: BarEnv, cells: CellsNote): DoughNote {
     length,
     velocity,
     gain: velocity / 127,
-    ...timbreOf(part, bar.style, bar.swing, bar.barEnergy),
     ...(role !== undefined && { role }),
-    ...(sound && { sound }),
   };
 }

@@ -8,9 +8,8 @@
  * from the song's: is a section's intensity one scalar that drives every component the band plays, or more than one?
  *
  * Each bar of the band, held at each of the prototype's eight presets (entropy 0.3, the preset's swing and mode), is
- * read for six components: its density (onsets per step, every part, a chord one onset), its layers (parts sounding),
- * its mean velocity, its register (the mean pitch of the parts but the drums), the lead's filter (its mean cutoff, in
- * hertz, where it plays) and cells' reading of it (`readStyle`: `sync` and `bite`, the style axes a bar can say). Per
+ * read for its components: its density (onsets per step, every part, a chord one onset), its layers (parts sounding),
+ * its mean velocity, its register (the mean pitch of the parts but the drums) and cells' reading of it (`readStyle`: `sync` and `bite`, the style axes a bar can say). Per
  * component it gives each kind's mean, the share of the component's variance the kind explains (η²), and its
  * correlation with the bar's energy (Pearson's r): a component that rises and falls with the energy alone is the one
  * scalar; one that the kind explains past the energy is more. The tempo is no component: no section moves it.
@@ -40,15 +39,7 @@ const mean = (xs: readonly number[]) =>
   xs.length === 0 ? 0 : xs.reduce((a, b) => a + b, 0) / xs.length;
 
 /** The components a bar is read for. */
-export const COMPONENTS = [
-  'density',
-  'layers',
-  'velocity',
-  'register',
-  'filter',
-  'sync',
-  'bite',
-] as const;
+export const COMPONENTS = ['density', 'layers', 'velocity', 'register', 'sync', 'bite'] as const;
 export type Component = (typeof COMPONENTS)[number];
 
 /** One bar the band played, read. A component it has no reading of (no pitched note, no lead, no reading) is absent. */
@@ -88,7 +79,6 @@ export function sectionBars(
     const steps = stepsOf(meter);
     const onsets = new Set(dough.map((n) => `${n.part} ${n.step}`)).size;
     const pitched = dough.filter((n) => n.part !== 'drums');
-    const lead = dough.filter((n) => n.part === 'lead' && n.cutoff !== undefined);
     const reading = readStyle(dough, meter);
     const values: Partial<Record<Component, number>> = {
       density: onsets / steps,
@@ -96,7 +86,6 @@ export function sectionBars(
     };
     if (dough.length) values.velocity = mean(dough.map((n) => n.velocity));
     if (pitched.length) values.register = mean(pitched.map((n) => n.note));
-    if (lead.length) values.filter = mean(lead.map((n) => n.cutoff!));
     if (reading.sync !== undefined) values.sync = reading.sync;
     if (reading.bite !== undefined) values.bite = reading.bite;
     return { preset: preset.name, seed, bar, kind: plan.section.type, energy: barEnergy, values };

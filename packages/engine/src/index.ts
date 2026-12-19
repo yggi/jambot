@@ -62,7 +62,6 @@ export * from './rhythm-query.ts';
 export * from './rhythms.ts';
 export * from './rotation.ts';
 export * from './short-term.ts';
-export * from './sound.ts';
 export * from './style.ts';
 export * from './style-reading.ts';
 export * from './swing.ts';

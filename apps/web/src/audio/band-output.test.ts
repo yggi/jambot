@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { DRUM_NOTES, LOOKAHEAD, STRAIGHT, type Timbre } from '@jambot/engine';
+import { DRUM_NOTES, LOOKAHEAD, STRAIGHT } from '@jambot/engine';
 import {
   DRUM_PRESETS,
   type MidiPort,
@@ -22,17 +22,6 @@ import type { Output } from './output.ts';
 const NOTE_ON = 0x90;
 /** The minute of a band, as recorded: one message a line, its bytes in hex and its timestamp in ms (`RECORD_MINUTE=1` records it anew). */
 const MINUTE = new URL('./band-output.minute.txt', import.meta.url);
-
-// (every field a pitched voice reads, so any part may be played with it, #341)
-const timbre: Required<Omit<Timbre, 'sound'>> = {
-  triangle: 1,
-  square: 0,
-  saw: 0,
-  cutoff: 1000,
-  resonance: 1,
-  attack: 0.01,
-  release: 0.1,
-};
 
 /** A base `Output` a test drives by hand, standing in for Web Audio. */
 function fakeBase() {
@@ -116,8 +105,8 @@ describe('bandOutput', () => {
 
     it('sends a note-on and its note-off on every channel, ascending, at one timestamp each', () => {
       const { clock, output, sent } = layered();
-      output.play('lead', 60, 100, 0.1, 0.2, timbre);
-      output.play('bass', 40, 90, 0.1, 0.2, timbre);
+      output.play('lead', 60, 100, 0.1, 0.2);
+      output.play('bass', 40, 90, 0.1, 0.2);
       clock.currentTime = 0.25;
       output.tick?.([step(0.25, 0.5)]);
       expect(sent.map((m) => [m.data, Math.round(m.timestamp)])).toEqual([
@@ -191,7 +180,7 @@ describe('bandOutput', () => {
 
     it('sends a drum hit on each channel through the device’s drum notes', () => {
       const { output, sent } = layered();
-      output.play('drums', DRUM_NOTES.kick, 100, 0.1, 0.05, timbre);
+      output.play('drums', DRUM_NOTES.kick, 100, 0.1, 0.05);
       expect(sent.map((m) => m.data)).toEqual([
         [NOTE_ON | 9, 36, 100],
         [NOTE_ON | 11, 36, 100],
@@ -201,7 +190,7 @@ describe('bandOutput', () => {
     it('releases both channels on a stop and on the panic button', () => {
       for (const stop of ['silence', 'panic'] as const) {
         const { output, sent } = layered();
-        output.play('lead', 60, 100, 0.1, 30, timbre);
+        output.play('lead', 60, 100, 0.1, 30);
         sent.length = 0;
         output[stop]?.();
         const offs = sent.filter((m) => (m.data[0]! & 0xf0) === 0x80).map((m) => m.data);
@@ -221,7 +210,7 @@ describe('bandOutput', () => {
         base.output,
       );
       void output.currentTime;
-      output.play('lead', 60, 100, 0, 30, timbre);
+      output.play('lead', 60, 100, 0, 30);
       sent.length = 0;
       channels = { lead: 1 };
       void output.currentTime;
@@ -233,8 +222,8 @@ describe('bandOutput', () => {
     const base = fakeBase();
     const { settings } = fakeSettings();
     const output = bandOutput(settings, base.output);
-    output.play('lead', 60, 100, 0, 1, timbre);
-    expect(base.plays).toEqual([['lead', 60, 100, 0, 1, timbre]]);
+    output.play('lead', 60, 100, 0, 1);
+    expect(base.plays).toEqual([['lead', 60, 100, 0, 1]]);
   });
 
   it('sends MIDI once a port is set, alongside the built-in synth', () => {
@@ -244,7 +233,7 @@ describe('bandOutput', () => {
     state.port = port;
     const output = bandOutput(settings, base.output);
     void output.currentTime; // settings are adopted when the clock is read, as the player does each tick
-    output.play('lead', 60, 100, 0, 1, timbre);
+    output.play('lead', 60, 100, 0, 1);
     expect(base.plays).toHaveLength(1);
     expect(sent[0]!.data[0]).toBe(NOTE_ON | 0);
   });
@@ -257,7 +246,7 @@ describe('bandOutput', () => {
     state.internal = false;
     const output = bandOutput(settings, base.output);
     void output.currentTime;
-    output.play('bass', 43, 100, 0, 1, timbre);
+    output.play('bass', 43, 100, 0, 1);
     expect(base.plays).toHaveLength(0);
     expect(sent[0]!.data[0]).toBe(NOTE_ON | 1);
   });
@@ -271,8 +260,8 @@ describe('bandOutput', () => {
     };
     const output = bandOutput(settings, base.output);
     void output.currentTime;
-    output.play('lead', 60, 100, 0, 1, timbre);
-    output.play('drums', 36, 100, 0, 1, timbre);
+    output.play('lead', 60, 100, 0, 1);
+    output.play('drums', 36, 100, 0, 1);
     expect(base.plays.map((p) => p[0])).toEqual(['drums']);
     expect(sent).toHaveLength(2);
   });
@@ -282,7 +271,7 @@ describe('bandOutput', () => {
     const { settings } = fakeSettings();
     const output = bandOutput(settings, base.output);
     void output.currentTime;
-    output.play('lead', 60, 100, 0, 1, timbre);
+    output.play('lead', 60, 100, 0, 1);
     expect(base.plays).toHaveLength(1);
   });
 
@@ -294,11 +283,11 @@ describe('bandOutput', () => {
     state.port = portA;
     const output = bandOutput(settings, base.output);
     void output.currentTime;
-    output.play('lead', 60, 100, 0, 10, timbre);
+    output.play('lead', 60, 100, 0, 10);
     state.port = portB;
     void output.currentTime;
     expect(sentB).toEqual([]); // the switch itself silences the OLD port, not the new one
-    output.play('lead', 62, 100, 1, 1, timbre);
+    output.play('lead', 62, 100, 1, 1);
     expect(sentB.some((m) => m.data[0] === (NOTE_ON | 0) && m.data[1] === 62)).toBe(true);
   });
 
@@ -310,8 +299,8 @@ describe('bandOutput', () => {
     state.drumNotes = { ...DEFAULT_DRUM_NOTES, kick: 60 };
     const output = bandOutput(settings, base.output);
     void output.currentTime;
-    output.play('drums', DEFAULT_DRUM_NOTES.kick, 100, 0, 0.1, timbre);
-    output.play('lead', 60, 100, 0, 1, timbre);
+    output.play('drums', DEFAULT_DRUM_NOTES.kick, 100, 0, 0.1);
+    output.play('lead', 60, 100, 0, 1);
     expect(sent.map((m) => m.data)).toEqual([
       [NOTE_ON | 9, 60, 100],
       [NOTE_ON | 0, 60, 100],
@@ -384,7 +373,7 @@ describe('bandOutput', () => {
     state.port = port;
     const output = bandOutput(settings, base.output);
     void output.currentTime;
-    output.play('lead', 60, 100, 0, 10, timbre);
+    output.play('lead', 60, 100, 0, 10);
     sent.length = 0;
     output.panic?.();
     expect(base.silenced).toBe(0);
@@ -431,8 +420,8 @@ describe('bandOutput', () => {
       clockOffset(base.output, () => 0),
     );
     void output.currentTime;
-    output.play('lead', 60, 100, 0.05, 0.05, timbre); // ends inside the tail: sounds out
-    output.play('bass', 40, 100, 0.05, 10, timbre); // held far longer: cut at the tail's end
+    output.play('lead', 60, 100, 0.05, 0.05); // ends inside the tail: sounds out
+    output.play('bass', 40, 100, 0.05, 10); // held far longer: cut at the tail's end
     sent.length = 0;
     output.silence();
     expect(sent.map((m) => [m.data, Math.round(m.timestamp)])).toEqual([
@@ -477,9 +466,9 @@ describe('bandOutput', () => {
       base.output,
     );
     void output.currentTime;
-    output.play('lead', 72, 100, 0, 1, timbre);
-    output.play('bass', 40, 100, 0, 1, timbre);
-    output.play('drums', DRUM_NOTES.kick, 100, 0, 0.1, timbre);
+    output.play('lead', 72, 100, 0, 1);
+    output.play('bass', 40, 100, 0, 1);
+    output.play('drums', DRUM_NOTES.kick, 100, 0, 0.1);
     expect(a.sent.map((m) => m.data)).toEqual([
       [NOTE_ON | 0, 72, 100],
       [NOTE_ON | 9, 36, 100],
@@ -523,7 +512,7 @@ describe('bandOutput', () => {
       clockOffset(base.output, () => 0),
     );
     void output.currentTime;
-    output.play('lead', 60, 100, 1, 1, timbre);
+    output.play('lead', 60, 100, 1, 1);
     expect(a.sent).toEqual([{ data: [NOTE_ON | 0, 60, 100], timestamp: 992 }]);
   });
 
@@ -534,12 +523,12 @@ describe('bandOutput', () => {
     let outputs = [route({ key: 'o1', port: a.port }), route({ key: 'o2', port: b.port })];
     const output = bandOutput({ internal: () => true, outputs: () => outputs }, base.output);
     void output.currentTime;
-    output.play('lead', 60, 100, 0, 10, timbre);
+    output.play('lead', 60, 100, 0, 10);
     outputs = [outputs[0]!];
     void output.currentTime;
     expect(b.sent.some((m) => m.data[0] === 0xb0 && m.data[1] === 123)).toBe(true);
     const before = b.sent.length;
-    output.play('lead', 62, 100, 1, 1, timbre);
+    output.play('lead', 62, 100, 1, 1);
     expect(b.sent).toHaveLength(before);
     expect(a.sent.at(-1)!.data).toEqual([NOTE_ON | 0, 62, 100]);
   });
@@ -608,11 +597,11 @@ describe('a store from before the book, migrated', () => {
       void output.currentTime;
       output.tick?.([step(seconds, length, i)]);
       const drum = Object.values(DRUM_NOTES)[i % Object.keys(DRUM_NOTES).length]!;
-      output.play('drums', drum, 90 + (i % 30), seconds, length / 2, timbre);
-      if (i % 4 === 0) output.play('bass', 40 + (i % 12), 100, seconds, length * 3, timbre);
-      if (i % 8 === 0) output.play('pad', 64, 70, seconds, length * 8, timbre);
-      if (i % 8 === 4) output.play('stab', 64, 110, seconds, length, timbre);
-      if (i % 2 === 0) output.play('lead', 72 + (i % 7), 95, seconds, length * 1.5, timbre);
+      output.play('drums', drum, 90 + (i % 30), seconds, length / 2);
+      if (i % 4 === 0) output.play('bass', 40 + (i % 12), 100, seconds, length * 3);
+      if (i % 8 === 0) output.play('pad', 64, 70, seconds, length * 8);
+      if (i % 8 === 4) output.play('stab', 64, 110, seconds, length);
+      if (i % 2 === 0) output.play('lead', 72 + (i % 7), 95, seconds, length * 1.5);
       if (i === 50) output.panic?.();
     }
     clock.currentTime += 1;

@@ -104,17 +104,6 @@ describe('cells’ events as the performer plays them (#552)', () => {
     expect(loose / notes).toBeGreaterThan(0.5);
   });
 
-  it('carries a stated note’s voice sound onto what it plays, in place of nothing else, and none where none is stated (#497)', () => {
-    const sound = { wave: 'square', lpf: 2400, bends: [{ at: 0.02, cents: 12 }] } as const;
-    for (const b of bars.slice(0, 48))
-      for (const w of b.written) {
-        const s = stated(b, w);
-        const plain = performCells(b, s);
-        expect(plain).not.toHaveProperty('sound');
-        expect(performCells(b, { ...s, sound })).toEqual({ ...plain, sound });
-      }
-  });
-
   it('plays a note none of the feel’s as cells gives it: its velocity and length unmoved, no role, sounded as its channel’s part, where the feel moves most (feel v3, #506)', () => {
     let notes = 0;
     let moved = 0;
@@ -124,7 +113,7 @@ describe('cells’ events as the performer plays them (#552)', () => {
         // (a role it is given is dropped: the note is none of the feel's)
         const { part, ...given } = s;
         const sent = part === 'pad' || part === 'stab' ? 'comp' : part;
-        const asGiven = asCellsGives(b, sent, given);
+        const asGiven = asCellsGives(sent, given);
         expect(asGiven).toMatchObject({
           velocity: s.velocity,
           length: s.length,

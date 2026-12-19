@@ -31,16 +31,15 @@
  * end in the bar's steps through the swing (`onsets`, `ends`), which a host
  * lays on its own clock, and which line and drum role it comes from: the
  * part the text declares for it, and the drum role its line declares
- * (`lineOf`; `lines` and `roles`; none where it declares none of the feel's),
- * and the sound its voice is given, where the text gives it one (`soundOf`;
- * `sounds`), which the built-in synth plays.
+ * (`lineOf`; `lines` and `roles`; none where it declares none of the feel's).
+ * How a note sounds is the app's rig's: cells' voice for its part at the
+ * style point.
  */
 
 import {
   type BandBar,
   type Key,
   type MeterSwing,
-  type VoiceSound,
   countAt,
   countSound,
   leanMap,
@@ -64,16 +63,8 @@ import {
   planOf,
   windowAt,
 } from '@yggi/cells';
+import { resolveSeed, CENTRE, resolveBand, scoreStyle } from '@yggi/cells/library';
 import {
-  DOUGH_SOURCES,
-  resolveSeed,
-  CENTRE,
-  instrumentsAt,
-  resolveBand,
-  scoreStyle,
-} from '@yggi/cells/library';
-import {
-  type PlayedNote,
   type Reading,
   channelTable,
   midiNote,
@@ -147,7 +138,7 @@ export const bandChords = (bar: BandBar): HeardChord[] =>
     pitchClasses: pitchClassesOf(joinChord(bar.chords[i]!.chord)),
   }));
 
-/** One bar of what cells played: its notes, and for each, in the same order, where and how it sounds. */
+/** One bar of what cells played: its notes, and for each, in the same order, where it falls and which line it comes from. */
 export interface PlayedBar {
   /** In the order of `sortNotes`. */
   readonly notes: SectionNote[];
@@ -163,8 +154,6 @@ export interface PlayedBar {
   readonly lines: (PitchedName | 'drums' | undefined)[];
   /** Each drum hit's role, as its line declares it; none for a pitched note, or a hit whose line declares no role of the feel's. */
   readonly roles: (FeelRole | undefined)[];
-  /** Each note's voice's own sound, where the text gives it one (`soundOf`); none where its voice holds only a register. */
-  readonly sounds: (VoiceSound | undefined)[];
   /** The notes of the band's members outside the feel (the click), by onset; none where the score passes them no line. */
   readonly members: MemberNote[];
   /** The notes of the guides the client passed (`playSection`'s `guides`), by onset; none where it passed none. */
@@ -226,46 +215,6 @@ export function lineReader(
 /** A note's line and drum role, from cells' reading of its output (`readerOf`; a `notesOf` note's `reading`). */
 const noteLine = (reading: Reading | null): NoteLine | null =>
   reading && { line: reading.part, ...(reading.role ? { role: reading.role } : {}) };
-
-/** The filters' parameters a voice's sound carries. */
-const FILTERS = ['lpf', 'lpq', 'hpf', 'hpq'] as const;
-
-/**
- * The sound a note's voice is given (`VoiceSound`): its waveform (`s=`), its
- * filters (a moving one at where its range starts), the envelope the note
- * plays with and its bends, at seconds from its start. None where the voice
- * has no waveform of the four, as a voice that holds only a register
- * (`&bassV loop=C2`) or a drum's noise; and, given the voices that sound as
- * their own (`written`), none for another: cells' default instruments have a
- * sound since v0.15.0, which Jambot's synth doesn't play yet, colouring the
- * part by the style itself (#531 item 5).
- */
-export function soundOf(
-  note: Pick<PlayedNote, 'voice' | 'env' | 'cents'>,
-  result: Pick<CompileResult, 'cells'>,
-  written?: ReadonlySet<string>,
-): VoiceSound | undefined {
-  // (a voice the band plays on its default instrument: Jambot's synth plays its own timbre there until it plays cells'
-  // instruments, #531 item 5; a voice the text writes, or an instrument the band found at the style, its own)
-  if (written && !written.has(note.voice)) return undefined;
-  const cell = result.cells.get(note.voice);
-  const wave = cell?.params.s === undefined ? undefined : DOUGH_SOURCES[String(cell.params.s)];
-  if (!cell || (wave !== 'sine' && wave !== 'triangle' && wave !== 'sawtooth' && wave !== 'square'))
-    return undefined;
-  const filters: Partial<Record<(typeof FILTERS)[number], number>> = {};
-  for (const k of FILTERS) {
-    const value = cell.params[k];
-    const from = typeof value === 'number' ? value : cell.paramCells[k]?.range?.[0];
-    if (from !== undefined) filters[k] = from;
-  }
-  const bends = note.cents.map((b) => ({ at: b.at, cents: b.cents }));
-  return {
-    wave,
-    ...filters,
-    ...(note.env && { env: note.env }),
-    ...(bends.length > 0 && { bends }),
-  };
-}
 
 /**
  * What of a bar cells' reading of a text needs beside the text (`playSection`): its meter and swing, which each
@@ -336,19 +285,6 @@ export type { Outline, OutlineNode, OutlinePart } from '@yggi/cells';
 export const sectionOutline = (plan: Plan): Outline => outlineOf(plan.result);
 
 /**
- * The voices whose own sound a score's notes are played with (`soundOf`): each the score writes itself, and each the
- * band plays on an instrument it found at the score's style in place of its default (cells' `instrumentsAt`, at
- * `scoreStyle`, as `resolveBand` finds them), a clarinet's at Electro swing's point.
- */
-export function ownSounds(text: string): Set<string> {
-  const found = Object.values(instrumentsAt(scoreStyle(text, resolveSeed) ?? CENTRE));
-  return new Set([
-    ...text.split('\n').flatMap((l) => /^&(\w+)\s/.exec(l)?.[1] ?? []),
-    ...found.flatMap((f) => /^&(\w+)\s/.exec(f.line)?.[1] ?? []),
-  ]);
-}
-
-/**
  * The notes of the guides a client passes (yggi/cells decision 112, #784), each with the guide it comes from: the plan's
  * tracks on a guide's card, played over `to` seconds, held where a guide holds (`holdGuides`) and sent through cells' MIDI
  * out; and the outputs they play, which the score's notes (`notesOf`) leave to them. A guide that holds is a reading of
@@ -402,8 +338,6 @@ export function playSection(
   const steps = stepsOf(bars[0]!.meter);
   const estimate = bars.length * steps * stepSeconds(bars[0]!.style.bpm, bars[0]!.meter);
   const to = estimate * 1.25;
-  // (a voice's sound is its own where the text writes the voice, or the band found its instrument at the style)
-  const written = ownSounds(text);
   const guided = guideNotes(plan, guides, to);
   const scored = notesOf(plan, { to }).flatMap((n) => {
     if (guided.outputs.has(n.output)) return [];
@@ -415,8 +349,6 @@ export function playSection(
         share: shareOf(plan, n.output, n.at),
         line: read?.line,
         role: read?.role,
-        // (a drum is struck on the kit, whatever its voice's waveform: a note on the drums' channel, read or not)
-        sound: n.channel === CHANNEL_OF.drums ? undefined : soundOf(n, plan.result, written),
       },
     ];
   });
@@ -433,7 +365,6 @@ export function playSection(
     end: number;
     line: PitchedName | 'drums' | undefined;
     role: FeelRole | undefined;
-    sound: VoiceSound | undefined;
   };
   const read = bars.map(() => ({
     timed: [] as Timed[],
@@ -497,7 +428,6 @@ export function playSection(
       end: (n.end - from) / step,
       line: n.line,
       role: n.role,
-      sound: n.sound,
       note: {
         part,
         step: onset,
@@ -521,7 +451,6 @@ export function playSection(
         ends: timed.map((t) => t.end),
         lines: timed.map((t) => t.line),
         roles: timed.map((t) => t.role),
-        sounds: timed.map((t) => t.sound),
         members,
         guides: guided,
       };
