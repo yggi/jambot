@@ -14,30 +14,30 @@ describe('the drum pads', () => {
     const onnote = vi.fn();
     render(DrumPads, { down: new Set<number>(), onnote });
     const kick = screen.getByRole('button', { name: 'Kick' });
-    await fireEvent.pointerDown(kick);
+    await fireEvent.pointerDown(kick, { pointerId: 1 });
     expect(onnote).toHaveBeenCalledWith(DRUM_NOTES.kick, 100, true);
-    await fireEvent.pointerUp(kick);
-    expect(onnote).toHaveBeenCalledWith(DRUM_NOTES.kick, 0, false);
+    await fireEvent.pointerUp(kick, { pointerId: 1 });
+    expect(onnote).toHaveBeenLastCalledWith(DRUM_NOTES.kick, 0, false);
   });
 
   it('releases on a cancelled pointer too, such as a palm rejection', async () => {
     const onnote = vi.fn();
     render(DrumPads, { down: new Set<number>(), onnote });
     const kick = screen.getByRole('button', { name: 'Kick' });
-    await fireEvent.pointerDown(kick);
-    await fireEvent.pointerCancel(kick);
+    await fireEvent.pointerDown(kick, { pointerId: 2 });
+    await fireEvent.pointerCancel(kick, { pointerId: 2 });
     expect(onnote).toHaveBeenLastCalledWith(DRUM_NOTES.kick, 0, false);
   });
 
   it('lights a pad that is held, from any source', () => {
     render(DrumPads, { down: new Set([DRUM_NOTES.snare]), onnote: () => {} });
-    expect(screen.getByRole('button', { name: 'Snare' }).className).toContain('down');
-    expect(screen.getByRole('button', { name: 'Kick' }).className).not.toContain('down');
+    expect(screen.getByRole('button', { name: 'Snare' })).toHaveClass('lit');
+    expect(screen.getByRole('button', { name: 'Kick' })).not.toHaveClass('lit');
   });
 
-  it('flashes a pad the band’s own drums are heard striking, showing the rhythm', () => {
+  it('lights faintly a pad the band’s own drums are heard striking, showing the rhythm', () => {
     render(DrumPads, { down: new Set<number>(), sounding: [DRUM_NOTES.snare], onnote: () => {} });
-    expect(screen.getByRole('button', { name: 'Snare' })).toHaveClass('sounding');
-    expect(screen.getByRole('button', { name: 'Kick' })).not.toHaveClass('sounding');
+    expect(screen.getByRole('button', { name: 'Snare' })).toHaveClass('shown');
+    expect(screen.getByRole('button', { name: 'Kick' })).not.toHaveClass('shown');
   });
 });

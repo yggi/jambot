@@ -205,7 +205,7 @@
   }
 </script>
 
-<div class="sound wm-theme">
+<div class="sound ui-theme">
   <Group title="Patch">
     <svelte:boundary onerror={(error) => console.error('The MIDI settings stopped:', error)}>
       <MidiStatus
@@ -423,24 +423,21 @@
 </div>
 
 <style>
-  .wm-theme {
-    /* webmidi's components in Jambot's colours (`app.css`), so they follow its theme */
-    --wm-text: var(--ink);
-    --wm-muted: var(--muted);
-    --wm-faint: color-mix(in oklab, var(--muted) 65%, var(--surface));
-    --wm-off: var(--line);
-    --wm-line: var(--line);
-    --wm-panel: var(--surface);
-    --wm-panel-2: var(--bg);
-    --wm-accent: var(--teal);
-    /* the synth's ON chips: the ground's colour on the accent, legible in either theme */
-    --wm-chip-on-ink: var(--surface);
-    --wm-live: var(--teal);
-    --wm-warn: var(--amber);
-    --wm-surface: var(--surface);
-    --wm-font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    --wm-font-num: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-    --wm-radius: 8px;
+  .ui-theme {
+    /* webmidi's components are drawn by cell-ui, in Jambot's colours (`app.css`), so they follow its theme */
+    --cell-ui-text: var(--ink);
+    --cell-ui-soft: var(--muted);
+    --cell-ui-faint: color-mix(in oklab, var(--muted) 65%, var(--surface));
+    --cell-ui-line-strong: var(--line);
+    --cell-ui-line: var(--line);
+    --cell-ui-panel: var(--surface);
+    --cell-ui-raise: var(--bg);
+    --cell-ui-accent: var(--teal);
+    --cell-ui-ok: var(--teal);
+    --cell-ui-look: var(--amber);
+    --cell-ui-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --cell-ui-mono: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --cell-ui-radius: 8px;
   }
   .sound {
     display: grid;

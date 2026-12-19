@@ -380,11 +380,11 @@ describe('the app', () => {
       await renderBand();
       await view('Melody');
       const c4 = () => screen.getByRole('button', { name: 'C4' }); // 'a' maps to C4 (60)
-      expect(c4().className).not.toContain('down');
+      expect(c4()).not.toHaveClass('on');
       await fireEvent.keyDown(window, { key: 'a' });
-      expect(c4().className).toContain('down');
+      expect(c4()).toHaveClass('on');
       await fireEvent.keyUp(window, { key: 'a' });
-      expect(c4().className).not.toContain('down');
+      expect(c4()).not.toHaveClass('on');
     });
 
     it('ignores a repeated keydown and an unmapped key', async () => {
@@ -392,20 +392,20 @@ describe('the app', () => {
       await view('Melody');
       const c4 = () => screen.getByRole('button', { name: 'C4' });
       await fireEvent.keyDown(window, { key: 'a', repeat: true });
-      expect(c4().className).not.toContain('down');
+      expect(c4()).not.toHaveClass('on');
       await fireEvent.keyDown(window, { key: 'z' });
-      expect(c4().className).not.toContain('down');
+      expect(c4()).not.toHaveClass('on');
     });
 
     it('sends a computer key to the keyboard or the pads by its own map', async () => {
       await renderBand();
       await view('Melody');
       await fireEvent.keyDown(window, { key: 'a' });
-      expect(screen.getByRole('button', { name: 'C4' })).toHaveClass('down');
+      expect(screen.getByRole('button', { name: 'C4' })).toHaveClass('on');
       // The pads are the drums' instrument, in the Rhythm view.
       await view('Rhythm');
       await fireEvent.keyDown(window, { key: '1' });
-      expect(screen.getByRole('button', { name: 'Kick' })).toHaveClass('down');
+      expect(screen.getByRole('button', { name: 'Kick' })).toHaveClass('lit');
     });
 
     it('routes a MIDI note by its channel: 10 to the pads, every other to the keyboard', async () => {
@@ -432,12 +432,12 @@ describe('the app', () => {
 
       port.onmidimessage!({ data: [0x90, 64, 100] } as unknown as MIDIMessageEvent); // channel 1: E4
       await view('Melody');
-      expect(screen.getByRole('button', { name: 'E4' })).toHaveClass('down');
+      expect(screen.getByRole('button', { name: 'E4' })).toHaveClass('on');
 
       await view('Rhythm');
       port.onmidimessage!({ data: [0x99, 36, 100] } as unknown as MIDIMessageEvent); // channel 10: kick
       await tick();
-      expect(screen.getByRole('button', { name: 'Kick' })).toHaveClass('down');
+      expect(screen.getByRole('button', { name: 'Kick' })).toHaveClass('lit');
 
       delete (navigator as unknown as { requestMIDIAccess?: unknown }).requestMIDIAccess;
     });
