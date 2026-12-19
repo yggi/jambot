@@ -70,9 +70,12 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // 1,295 walked, 2.1, before v0.35.0; 3,186 and 1,289 walked, 2.09,
     // before cells v0.37.0, where a style's name carries its area, cells decision 132)
     expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3163, 1287]);
-    expect(Number(ratio(walked).toFixed(2))).toBe(2.09);
     expect([sum(held, 'draws'), sum(held, 'nearest')]).toEqual([4109, 1157]);
-    expect(Number(ratio(held).toFixed(2))).toBe(2.16);
+    // The ratios within 0.03 of 2.09 walked and 2.16 held, not to two decimals (#788): with the same draws and the same
+    // nearest, a uniform draw's take, how many songs fit at each draw, has varied between runs (held 2.162 here,
+    // 535.12; 2.15 on one CI run, about 538), so what fits isn't yet a pure function of the seeds.
+    expect(Math.abs(ratio(walked) - 2.09)).toBeLessThan(0.03);
+    expect(Math.abs(ratio(held) - 2.16)).toBeLessThan(0.03);
     for (const runs of [held, walked]) expect(ratio(runs)).toBeGreaterThanOrEqual(1.2);
   });
 
