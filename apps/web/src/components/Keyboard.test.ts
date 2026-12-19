@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
+import { pitchColour } from '../pitch.ts';
 import Keyboard from './Keyboard.svelte';
 
 describe('the on-screen keyboard', () => {
@@ -42,17 +43,17 @@ describe('the on-screen keyboard', () => {
     expect(screen.getByRole('button', { name: 'C♯4' })).not.toHaveClass('dot');
   });
 
-  it('lights each key in its pitch’s colour, C red round the wheel', () => {
+  it('lights each key in its pitch’s colour, the hub’s v2, lighter an octave up', () => {
     render(Keyboard, { down: new Set<number>(), sounding: [], onnote: () => {} });
-    const hue = (name: string) =>
-      screen
-        .getByRole('button', { name })
-        .style.getPropertyValue('--swatch')
-        .match(/hsl\((\d+)/)?.[1];
-    expect(['C4', 'E4', 'A4', 'C5'].map(hue)).toEqual(['0', '120', '270', '0']);
-    expect(screen.getByRole('button', { name: 'C5' }).style.getPropertyValue('--swatch')).toContain(
-      '+ 11%',
-    );
+    const swatch = (name: string) =>
+      screen.getByRole('button', { name }).style.getPropertyValue('--swatch');
+    expect(['C4', 'E4', 'A4', 'C5'].map(swatch)).toEqual([
+      pitchColour(0),
+      pitchColour(4),
+      pitchColour(9),
+      pitchColour(0, 1),
+    ]);
+    expect(swatch('C5')).not.toBe(swatch('C4'));
   });
 
   it('lights a note the band’s own lead is heard sounding', () => {

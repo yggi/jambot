@@ -59,7 +59,8 @@ export function page(title: string, body: string, options: { wait?: boolean } = 
  * A module of the repository as JavaScript a page can inline in a
  * `<script type="module">`: its types stripped, its exports kept. Only a
  * module with no imports but `import type` inlines, since a page has no
- * resolver; `apps/web/src/pitch.ts`, the pitch colours, is one.
+ * resolver; the pitch colours, cell-ui's
+ * `apps/web/node_modules/@yggi/cell-ui/src/dsp/pitch-colour.ts`, are one.
  */
 export function inlineModule(path: string): string {
   const file = resolve(root, path);

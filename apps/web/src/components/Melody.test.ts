@@ -1,7 +1,11 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { PerformerView, TracksView } from '../tracks.ts';
+import { pitchColour } from '../pitch.ts';
 import Melody from './Melody.svelte';
+
+const rgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 const lead = (notes: PerformerView['notes']): PerformerView => ({
   performer: 'lead',
@@ -123,8 +127,8 @@ describe('the melody view', () => {
       }),
     );
     const own = container.querySelector<SVGPathElement>('.note.own.chevron')!;
-    // E4: E's hue (120) in the middle octave, outlined in the player's colour.
-    expect(own.style.fill).toMatch(/^hsl\(120 /);
+    // E4: E's colour in the middle octave, outlined in the player's colour.
+    expect(own.style.fill).toBe(rgb(pitchColour(4)));
     expect(own).toHaveAttribute('stroke', 'var(--source-2)');
     for (const band of container.querySelectorAll('.note.played, .note.foreseen'))
       expect(band).toHaveAttribute('stroke', 'var(--voice-lead)');
