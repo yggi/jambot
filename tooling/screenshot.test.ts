@@ -18,8 +18,8 @@ const moduleOf = (name: string, source: string) => {
 
 describe('inlineModule', () => {
   it('inlines the pitch colours for a page: types stripped, exports kept', () => {
-    const js = inlineModule('apps/web/src/pitch.ts');
-    expect(js).toContain('export function pitchColour(pitchClass');
+    const js = inlineModule('apps/web/node_modules/@yggi/cell-ui/src/dsp/pitch-colour.ts');
+    expect(js).toContain('export function pitchHex(midi');
     expect(js).not.toMatch(/: number|: string/);
     // What is left runs as JavaScript.
     expect(() => new Function(js.replace(/^\s*export /gm, ''))).not.toThrow();

@@ -1,28 +1,23 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { octaveMute, pitchColour, pitchHue } from './pitch.ts';
+import { pitchColour } from './pitch.ts';
+import file from './pitch-colour.vectors.json';
 
-describe('the pitch colours: C red round the wheel (cell-studio’s noteColour)', () => {
-  it('gives each of the twelve pitch classes its own hue, a twelfth of the wheel apart, C at red', () => {
-    const hues = Array.from({ length: 12 }, (_, pc) => pitchHue(pc));
-    expect(hues).toEqual([0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330]);
-    for (let pc = -12; pc < 24; pc++) expect(pitchHue(pc)).toBe(hues[((pc % 12) + 12) % 12]);
+describe('the pitch colours: the hub’s pitch-colour contract, version 2', () => {
+  it('is the version the vectors are', () => {
+    expect([file.contract, file.version]).toEqual(['pitch-colour', 2]);
   });
 
-  it('is full colour in the middle octave, and mutes further off, the same either way', () => {
-    expect(octaveMute(0)).toBe(1);
-    for (let o = 1; o <= 3; o++) {
-      expect(octaveMute(o)).toBeLessThan(octaveMute(o - 1));
-      expect(octaveMute(-o)).toBe(octaveMute(o));
-    }
+  it('meets every whole note’s vector from its pitch class and octave', () => {
+    // (the vectors between the notes are for a continuous axis, which nothing here draws)
+    const notes = file.vectors.filter((v) => Number.isInteger(v.midi));
+    const missed = notes.filter((v) => pitchColour(v.pc, v.octave) !== v.hex).map((v) => v.midi);
+    expect(notes.length).toBe(128);
+    expect(missed).toEqual([]);
   });
 
-  it('is lighter above the middle octave and darker below, from the theme’s own lightness', () => {
-    expect(pitchColour(9)).toBe(
-      'hsl(270 calc(var(--pitch-s) * 1) clamp(18%, calc(var(--pitch-l) + 0%), 88%))',
-    );
-    expect(pitchColour(0, 1)).toContain('+ 11%');
-    expect(pitchColour(0, -2)).toContain('+ -22%');
-    expect(pitchColour(0, 9)).toBe(pitchColour(0, 3));
+  it('takes any pitch class round the wheel', () => {
+    for (let pc = -12; pc < 24; pc++)
+      expect(pitchColour(pc)).toBe(pitchColour(((pc % 12) + 12) % 12));
   });
 });

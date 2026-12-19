@@ -2,7 +2,11 @@ import { METERS } from '@jambot/theory';
 import { render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it } from 'vitest';
 import type { BarView, ChordView, Hud, SectionView } from '../hud.ts';
+import { pitchColour } from '../pitch.ts';
 import Song from './Song.svelte';
+
+const rgb = (hex: string) =>
+  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 /** A chord with its notes: its root, the letter its symbol starts with, and a third and fifth above. */
 const chord = (symbol: string, step = 0, numeral = 'i'): ChordView => ({
@@ -110,15 +114,9 @@ describe('the song view', () => {
     const { container } = render(Song, { hud: hud(2) });
     expect(screen.getByLabelText('A B C D E F G')).toBeInTheDocument();
     const letters = [...container.querySelectorAll<HTMLElement>('.over-notes b')];
-    expect(letters.map((b) => b.style.color.match(/hsl\((\d+)/)?.[1])).toEqual([
-      '270',
-      '330',
-      '0',
-      '60',
-      '120',
-      '150',
-      '210',
-    ]);
+    expect(letters.map((b) => b.style.color)).toEqual(
+      [9, 11, 0, 2, 4, 5, 7].map((pc) => rgb(pitchColour(pc))),
+    );
   });
 
   it('spells the chord sounding and the next, every chord of the section heard, and the first of each after it', () => {
@@ -142,7 +140,7 @@ describe('the song view', () => {
   it('marks each chord with its root’s colour', () => {
     const { container } = render(Song, { hud: hud(2) });
     for (const part of container.querySelectorAll<HTMLElement>('.part'))
-      expect(part.style.getPropertyValue('--root')).toMatch(/^hsl\(270 /);
+      expect(part.style.getPropertyValue('--root')).toBe(pitchColour(9));
   });
 
   it('shows what the band opens on, dimmed, before anything is heard', () => {

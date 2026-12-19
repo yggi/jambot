@@ -4,14 +4,13 @@
   (its decision 011: a finger each, a finger sliding striking each key it
   crosses). A dot marks a note of the scale it is given, the melodic scale
   the lead walks over the key (#209). A key held, from any source, or
-  sounding, the band's lead, lights in its pitch's colour (`pitch.ts`), and
+  sounding, the band's lead, lights in its pitch's colour (the hub's, `Keys`' own), and
   one this person holds here is ringed in teal.
 -->
 <script lang="ts">
   import { Keys, keysAcross } from '@yggi/cell-ui/widgets';
   import { type KeyLayout, keyboardLayout } from '@yggi/webmidi/core';
   import { KEYBOARD_HIGH, KEYBOARD_LOW } from '../keyboard.ts';
-  import { pitchColour } from '../pitch.ts';
 
   interface Props {
     /** Notes currently held, from any source, so a key lights whoever struck it. */
@@ -47,8 +46,6 @@
   const marked = $derived(
     new Set(keys.filter((k) => scale.includes(k.note % 12)).map((k) => k.note)),
   );
-  // C4's octave the middle one, as the other views colour a note
-  const colourOf = (note: number) => pitchColour(note % 12, Math.floor(note / 12) - 5);
 </script>
 
 <Keys
@@ -57,7 +54,6 @@
   {marked}
   velocity={100}
   name={nameOf}
-  {colourOf}
   tint="var(--teal)"
   height="var(--keys-height, 100px)"
   label="On-screen keyboard"

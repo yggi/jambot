@@ -63,8 +63,8 @@ describe('the cue strip', () => {
       const { container, unmount } = render(CueStrip, { cues: [c], beat, axes });
       const svg = container.querySelector('.glyph svg');
       const out = {
-        coloured: [...container.querySelectorAll<SVGElement>('.glyph circle')].filter((e) =>
-          e.style.fill.startsWith('hsl('),
+        coloured: [...container.querySelectorAll<SVGElement>('.glyph circle')].filter(
+          (e) => e.style.fill !== '',
         ).length,
         lit: container.querySelectorAll('.glyph .on').length,
         lead: container.querySelectorAll('.glyph path.lead').length,
