@@ -5,7 +5,7 @@
  *
  * One phrase can't tell a hand late by a steady step from the same phrase
  * syncopated a step later, so the reader alone takes no phase past
- * `LATEST` (`phrase.ts`). Over phrases it can: a player's latency is the
+ * `LATEST` (cells' phrase reader). Over phrases it can: a player's latency is the
  * same from one phrase to the next, and a syncopation isn't. So each
  * closed phrase of at least `PHASED_FEWEST` onsets is folded in twice:
  * - its phase, the share of a step its onsets sit off the nearest steps
@@ -38,7 +38,7 @@ import {
   type PhaseReading,
   phaseReadings,
   phrasesOf,
-} from './phrase.ts';
+} from '@yggi/cells/repository';
 
 /** How much of a hand's memory a phrase keeps of the phrases before it: 0.8, five phrases' worth. */
 export const HAND_DECAY = 0.8;

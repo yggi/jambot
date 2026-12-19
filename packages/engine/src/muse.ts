@@ -51,12 +51,12 @@ import {
   METERS,
   stepsOf,
 } from '@jambot/theory';
+import { A_HAND, phrasesOf, readHeardWithMargins } from '@yggi/cells/repository';
 import { SONG_CLOCK, type SongClock } from './events.ts';
 import { fold } from './fading.ts';
 import { type Key, keyHelix } from './key.ts';
 import { withoutMissteps } from './missteps.ts';
 import type { Machine } from './machine.ts';
-import { A_HAND, phrasesOf, readHeardWithMargins } from './phrase.ts';
 import { type Hands, NO_HANDS, priorOf } from './hand.ts';
 
 /** A note a player played, heard at an exact position. */

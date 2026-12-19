@@ -23,7 +23,6 @@ export * from './melodic.ts';
 export * from './section-kinds.ts';
 export * from './hand.ts';
 export * from './key.ts';
-export * from './lattice.ts';
 export * from './layer.ts';
 export * from './replay.ts';
 export * from './harmony-query.ts';
@@ -48,7 +47,36 @@ export * from './muse-harmony.ts';
 export * from './part-reading.ts';
 export * from './dynamics.ts';
 export * from './performer.ts';
-export * from './phrase.ts';
+export {
+  A_HAND,
+  ARTICULATION_CEILING,
+  BEAT_EVIDENCE,
+  EARLIEST,
+  EMPTY_BAR,
+  LATENCY_MEAN,
+  LATENCY_SPREAD,
+  LATEST,
+  LOOSENESS_FLOOR,
+  MERGE_LIMIT,
+  PHASED_FEWEST,
+  PHASES,
+  REST_MARGIN,
+  REST_VALUES,
+  VALUES,
+  leastCost,
+  offsetOf,
+  phaseReadings,
+  phrasesOf,
+  readHeard,
+  readHeardWithMargins,
+  readPhrase,
+  readPhraseWithMargins,
+  snapToValues,
+  valueOf,
+  type HandPrior,
+  type PhaseReading,
+  type PhraseReading,
+} from '@yggi/cells/repository';
 export * from './plan.ts';
 export * from './progressions.ts';
 export * from './lean.ts';
