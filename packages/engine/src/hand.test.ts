@@ -12,7 +12,7 @@ import {
 } from './hand.ts';
 import type { HeardNote } from './muse.ts';
 import { judgeBar } from './muse.ts';
-import { A_HAND, LATENCY_SPREAD, readPhrase } from './phrase.ts';
+import { A_HAND, LATENCY_SPREAD, readPhrase } from '@yggi/cells/repository';
 
 /** A note struck at `position`, held a step and a half. */
 const note = (position: number, source = 'a hand', pitch = 60): HeardNote => ({

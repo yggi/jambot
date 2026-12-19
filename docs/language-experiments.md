@@ -235,14 +235,14 @@ run; the others have.
   - So the reading's first lesson is not where the notes go but where the rests are: a rest must be a plausible value or nothing (H4), and comes before the note value (H2).
   - The yardstick has both ends: an exact hand is read 100%, and a reader that hears nothing 0%.
     The baseline's numbers are literals in `humanise.test.ts`, to be raised by the step that improves them.
-  - **#204 H1: a phrase read whole** (`readHeard`, `packages/engine/src/phrase.ts`).
+  - **#204 H1: a phrase read whole** (`readHeard`, cells' `src/engine/reading/phrase.ts` since yggi/cells#1209, lifted from here).
     Two phrases of one to three bars with an empty bar between, each humanised alone: 3,600 bars.
     A phrase ends at a silence of a bar less a step (`EMPTY_BAR`), is read as one span with the phrase's offset found (shrunk toward none) and its first onset put on the beat where the odds say so (`BEAT_EVIDENCE`, odds of 6 to 1 against the hand's own looseness), then cut at the bar lines.
     Nearest step against a phrase read whole, bars right, and bars whose notes all start where they were meant (rests aside): 20 ms 69.1% and 82.9% against 83.6% and 92.8%; 30 ms 27.3% and 46.5% against 34.0% and 53.9%; 40 ms 9.1% and 23.3% against 10.1% and 26.4%.
     Bars with a note in the wrong bar at 30 ms: 9.9% against 7.6%.
   - Reading is no better from 60 ms, and marginally worse in right bars (a handful in 3,600): a hand that loose puts a note past half a step from where it meant, which no prior on the first onset repairs.
   - A beat prior on every onset, not only the first, at odds of 1.5 to 3, moved the 30 ms numbers by under a point, so it is left out.
-  - **#204 H4: rests** (`releasesOf` in `phrase.ts`).
+  - **#204 H4: rests** (`releasesOf` in cells' `phrase.ts`).
     A release short of the next onset, or of the bar's end, is the player's articulation, a share of the note's slot that the phrase's own notes leave (their lower quartile, up to 30%), unless the rest of the gap stands out by `REST_MARGIN` (3) times the hand's spread (its looseness, twice over).
     A rest is then of the plausible length nearest to it (1, 2, 3, 4, 6, 8, 12 or 16 steps) where that is within the spread, and of the whole steps nearest to it otherwise, since a tight hand that leaves five steps meant five.
     Bars right, bars with their rests where they were meant, nearest step against read whole: 10 ms 99.6% and 99.6% against 99.9% and 99.9%; 20 ms 69.1% and 70.4% against 84.4% and 87.9%; 30 ms 27.3% and 30.2% against 44.0% and 63.5%; 40 ms 9.1% and 11.6% against 20.1% and 43.9%; 60 ms 1.2% and 2.6% against 4.3% and 18.1%.
@@ -255,7 +255,7 @@ run; the others have.
     A larger margin declares fewer rests, so it costs a real rest that a loose hand can't tell from a release; the yardstick's rests are a minority, and a phrase that is mostly rests would want it smaller.
   - A note played staccato throughout is read as a full note (articulation), so a run of staccato eighths comes back as eighths, not as eighths and rests.
     Only a release that stands out is a rest.
-  - **#204 H2: the note value** (`snapToValues`, `packages/engine/src/lattice.ts`).
+  - **#204 H2: the note value** (`snapToValues`, cells' `src/engine/reading/lattice.ts`).
     A phrase's onsets are read on the lattice of a half, a quarter, an eighth or a sixteenth of the bar's own places, the one that describes them at the least cost: a place of the bar each (`16 / value` of them, in nats) and how far each is from it, over the hand's looseness, which is one for every lattice; the coarser wins a tie.
     Two onsets a step or more apart may not share a place (`MERGE_LIMIT`), which stops a loose hand's sixteenths being read as eighths with two notes on one place.
     The first onset stays where the beat prior put it.
@@ -286,7 +286,7 @@ run; the others have.
     The notes times the confidence, which keeps some richness, was in between (66.5% at 20 and 40 ms).
     This changes what the band takes, ahead of the evidence about real players: a clean three-note motif now beats a loose ten-note one.
     It is one comparison in `taken` to reverse.
-  - **#580: a hand late by a steady latency** (`offsetOf` in `phrase.ts`; the hands in `humanise.ts`, `handed`, and their table, [`hands.ts`](../packages/engine/experiments/hands.ts), under a minute).
+  - **#580: a hand late by a steady latency** (`offsetOf` in cells' `phrase.ts`; the hands in `humanise.ts`, `handed`, and their table, [`hands.ts`](../packages/engine/experiments/hands.ts), under a minute).
     A hand that hears the band late (its input, its audio, its own lead) is late by the same over a phrase. Past half a step every residual wraps, and the nearest steps read the phrase a step later: eighths `0 2 4 2 0` on the beat, 70 ms late at 120 bpm, came back as `step=16n ~ 0 ~ 2 ~ 4 …` (the owner's example, 2026-11-05).
     So a phrase is also read at half a step either way, each phase with its own offset under a prior on the latency (a fifth of a step late, 25 ms, spread half a step), its own looseness and what that looseness costs (a nat an onset an e-fold, quantised), its onsets on the lattice that describes them best (`leastCost`), and the beat's evidence on its first onset; the cheapest wins, and a phase that reads the hand later than 0.75 of a step (`LATEST`) or earlier than 0.6 (`EARLIEST`) is not taken, nor any for a phrase of fewer than 3 onsets (`PHASED_FEWEST`), whose lone notes say nothing of a steady latency.
     Four kinds of pattern (one value, beats that divide by themselves, a beginner's quarters and eighths on the beat, eight syncopations), bars right by the nearest step against a phrase read whole, a jitter of 10 ms: 0 ms late 100% / 99.8 to 100% in every kind; 60 ms 1.6 to 10.1% / 99.0 to 100%; 70 ms 0 to 0.2% / 98.7 to 100%; 80 ms 0% / 97.0 to 100%; 100 ms 0% / 0.7 to 10.0%, past `LATEST`, as the nearest step does.
@@ -315,7 +315,7 @@ run; the others have.
     H5 as one posterior over the reading is not done; the confidence is.
     That waits on a recording of real playing.
   - What is left is the per-onset jitter of a loose hand, which the equal lengths (H2) and their ratios (H3) address, and the rests a loose hand can't tell from a release.
-  - **Missteps** (#747, #580 rung 5): a slip the hand corrects at once is left out before a phrase is read (`withoutMissteps`, `missteps.ts`): a note off the key, sounding at most 0.6 of a step, followed within 0.6 of a step by the same source's note on the key at most 2 semitones away.
+  - **Missteps** (#747, #580 rung 5): a slip the hand corrects at once is left out before a phrase is read (`withoutMissteps`, cells', read against the key's scale by `missteps.ts`): a note off the key, sounding at most 0.6 of a step, followed within 0.6 of a step by the same source's note on the key at most 2 semitones away.
     Planted before half a pattern's notes, a neighbour off the key struck where the note was meant and the note meant 15 to 60 ms later, every one of 2,642 slips is left out at 0, 10 and 20 ms, and no note meant (bound: at least 90 %).
     A slipped bar reads as the pattern played exactly in 96.7 %, 85.5 % and 63.3 % of 890 bars, against 100 %, 99.8 % and 86.0 % with no slip: the note meant comes up to 60 ms late.
     A tight hand's chromatic passing sixteenths, a whole step before their neighbour, are all kept: 0 of 5,995 left out at 10 ms and at 20 ms (bound: at most 2 %).

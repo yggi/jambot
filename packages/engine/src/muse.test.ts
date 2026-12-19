@@ -10,7 +10,7 @@ import {
 } from '@jambot/theory';
 import { describe, expect, it } from 'vitest';
 import { barStart, clockOf } from './events.ts';
-import { readHeard } from './phrase.ts';
+import { readHeard } from '@yggi/cells/repository';
 import { COMPOSER_MODES, type Key, keyHelix } from './key.ts';
 import { type Script, lawBreaks } from './machine.ts';
 import {
