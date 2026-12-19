@@ -21,7 +21,7 @@ import {
   seedTextOf,
 } from './progressions.ts';
 import { PRESETS } from './style.ts';
-import { variations } from '@yggi/cells/edit';
+import { fixedStepsOf, variations } from '@yggi/cells/edit';
 import { VAMPS, VAMP_HARM, buildTheme } from './themes.ts';
 
 const range = (n: number) => [...Array(n).keys()];
@@ -215,12 +215,20 @@ describe('a progression varied as a line of slots, its cadence kept (#761, cells
     JSON.stringify(notes.filter((n) => Math.floor(n.step / 16) === bar));
   const options = { workbench: harmonyBench('4/4'), operators: PROGRESSION_OPERATORS };
 
-  it('reads back every variation of every seed it reads, by each of cells’ operators, and keeps each seed’s cadence, bars 4 and 8 (and 12 of a lap of 12), as the seed plays them', () => {
+  it('reads back every variation of every seed it reads, by each of cells’ operators, and keeps each seed’s cadence, the bars cells reads from its chords (yggi/cells#948), as the seed plays them', () => {
     let count = 0;
     const by = new Set<string>();
     const unread: string[] = [];
     for (const seed of READ_SEEDS) {
       const source = readProgression(seed.text, METERS['4/4'])!;
+      // (cells' cadence, in the steps of its `&harm` (a bar, or a half: `step=1m`, `step=2n`), as bars: the lap's last bar always
+      // among them, so its lap ends there)
+      const [, every, unit] = /step=(\d+)([mn])/.exec(seed.text)!;
+      const stepBars = unit === 'm' ? Number(every) : 1 / Number(every);
+      const steps = fixedStepsOf(seed.text, { workbench: options.workbench })['&harm'] ?? [];
+      const cadence = new Set(steps.map((k) => Math.floor(k * stepBars + 1e-9)));
+      const lap = Math.round((Math.max(...steps) + 1) * stepBars);
+      expect(source.bars % lap, `${seed.id}: its lap of ${lap}`).toBe(0);
       for (const v of variations(seed.text, options)) {
         const read = readProgression(v.apply(seed.text), METERS['4/4']);
         if (read === null) {
@@ -231,15 +239,16 @@ describe('a progression varied as a line of slots, its cadence kept (#761, cells
         by.add(v.by.split(' ')[0]!);
         expect(read.bars, `${seed.id} ${v.by}`).toBe(source.bars);
         expect(read.notes, `${seed.id} ${v.by}`).not.toEqual(source.notes);
-        // (the last bar of each phrase of four, the twelve-bar's 12th too)
-        for (let bar = 3; bar < source.bars; bar += 4)
-          expect(slotsIn(read.notes, bar), `${seed.id} ${v.by} bar ${bar + 1}`).toBe(
-            slotsIn(source.notes, bar),
-          );
+        // (each cadence bar, in every lap the section reads)
+        for (let bar = 0; bar < source.bars; bar++)
+          if (cadence.has(bar % lap))
+            expect(slotsIn(read.notes, bar), `${seed.id} ${v.by} bar ${bar + 1}`).toBe(
+              slotsIn(source.notes, bar),
+            );
       }
     }
-    // (634 since #761, was 575: the twelve-bar blues' 59, read as its lap of 12)
-    expect([count, [...by].sort()]).toEqual([634, [...PROGRESSION_OPERATORS].sort()]);
+    // (696 since yggi/cells#948's cadences, fewer bars fixed; 634 since #761, was 575: the twelve-bar blues' 59, read as its lap of 12)
+    expect([count, [...by].sort()]).toEqual([696, [...PROGRESSION_OPERATORS].sort()]);
     // (a dominant on the half of a slot that is a half bar already writes a quarter, which a theme's slots can't hold)
     expect(unread).toEqual(['turnaround: dominant &harm 0']);
   });

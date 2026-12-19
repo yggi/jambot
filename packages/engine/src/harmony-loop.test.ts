@@ -492,8 +492,8 @@ describe('the composer varies a progression it tires of, where no song holds it 
     const read = HARMONY_REPOSITORY.read(filed!.fragment.id, METERS['4/4'], layer)!;
     expect(start.output.plan.theme.bars).toEqual(barsOf(read.notes, read.bars));
     const source = HARMONY_REPOSITORY.read('vamp_to_the_seventh', METERS['4/4'])!;
-    for (const bar of [3, 7])
-      expect(barsOf(read.notes, 8)[bar]).toEqual(barsOf(source.notes, 8)[bar]);
+    // (its cadence, as cells reads it from its chords: the lap's last bar alone, yggi/cells#948; bar 4 was one too before)
+    for (const bar of [7]) expect(barsOf(read.notes, 8)[bar]).toEqual(barsOf(source.notes, 8)[bar]);
     expect(read.notes).not.toEqual(source.notes);
   });
 });
