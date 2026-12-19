@@ -550,7 +550,7 @@ describe('a slip the hand corrects at once, left out (E17, #747)', () => {
   });
 });
 
-describe('a slip off the chord in force, left out (E17, #580 rung 5)', () => {
+describe('a slip off the chord in force, left out (E17, #580)', () => {
   // (the bar's chords, A minor's i then iv, `BAR_CHORDS`; a slip is a neighbour off the chord, on the key or not)
   const slips = [0, 10, 20].map((ms) => slipRate(ms, KEY, 1, BAR_CHORDS));
 
