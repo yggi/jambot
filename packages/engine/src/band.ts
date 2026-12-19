@@ -60,7 +60,7 @@ import {
   clockOf,
   withMeter,
 } from './events.ts';
-import { SECTION_BARS, barEnergy } from './form.ts';
+import { SECTION_BARS, barEnergy, barOfSection, sectionBars, sectionStart } from './form.ts';
 import type { HeardBars } from './facet.ts';
 import { type HarmonicWeights, NO_HISTORY, foldBar } from './history.ts';
 import type { KeyWish } from './key.ts';
@@ -162,7 +162,13 @@ export interface HeardSection<Bar> {
  * after the section is filed, and isn't heard.
  */
 export interface Ear {
+  /** The index of the section it heard. */
   readonly section: number;
+  /** Its section's first bar and its count of bars (#777). */
+  readonly start: number;
+  readonly bars: number;
+  /** The section before's first bar and count of bars, where an ear heard it: its chords are filed once this one ends. */
+  readonly earlier: { readonly start: number; readonly bars: number } | null;
   readonly drums: HeardSection<readonly FragmentHit[]>;
   readonly bass: HeardSection<readonly LineNote[]>;
   readonly lead: HeardSection<LeadBar>;
@@ -287,48 +293,51 @@ function decide(
   history: HarmonicWeights,
   ear: Ear | null = null,
 ): { plans: PlanCarried; decided: DecidedBar; history: HarmonicWeights } {
-  const barInSection = bar % SECTION_BARS;
-  const next =
-    barInSection === 0
-      ? planner.advance(
-          {
-            seed,
-            index: bar / SECTION_BARS,
-            style,
-            wish,
-            history,
-            meter,
-            swing: swing.level,
-            repository,
-            layer,
-            rhythms,
-            heard: ear && ear.section === bar / SECTION_BARS - 1 ? heardOf(ear.drums, DRUMMER) : [],
-            session,
-            share: swing.share,
-            bassLines,
-            bassHeard:
-              ear && ear.section === bar / SECTION_BARS - 1 ? heardOf(ear.bass, BASSIST) : [],
-            leads,
-            // (the lead's own only where players answered it: a section where she heard a player's motif)
-            leadHeard:
-              ear && ear.section === bar / SECTION_BARS - 1 && ear.lead.players.length
-                ? heardOf({ ...ear.lead, own: leadOwn(ear.leadBars) }, SOLOIST)
-                : [],
-            harmonies,
-            harmonyHeard:
-              ear && bar >= 2 * SECTION_BARS
-                ? sectionHarmony(ear.harmony, bar - 2 * SECTION_BARS)
-                : [],
-          },
-          plans,
-          null,
-        ).carried
-      : plans;
+  // A section starts where the one before ends, or a whole number of its lengths on, where a held loop let the clock
+  // pass its end (#628, #777): on a song of 8-bar sections, every eighth bar.
+  const before = plans.before?.section;
+  const since = before ? bar - sectionStart(before) : 0;
+  const starts = !before || (since >= sectionBars(before) && since % sectionBars(before) === 0);
+  const index = before ? before.index + since / sectionBars(before) : 0;
+  const next = starts
+    ? planner.advance(
+        {
+          seed,
+          index,
+          start: bar,
+          style,
+          wish,
+          history,
+          meter,
+          swing: swing.level,
+          repository,
+          layer,
+          rhythms,
+          heard: ear && ear.section === index - 1 ? heardOf(ear.drums, DRUMMER) : [],
+          session,
+          share: swing.share,
+          bassLines,
+          bassHeard: ear && ear.section === index - 1 ? heardOf(ear.bass, BASSIST) : [],
+          leads,
+          // (the lead's own only where players answered it: a section where she heard a player's motif)
+          leadHeard:
+            ear && ear.section === index - 1 && ear.lead.players.length
+              ? heardOf({ ...ear.lead, own: leadOwn(ear.leadBars) }, SOLOIST)
+              : [],
+          harmonies,
+          harmonyHeard: ear?.earlier
+            ? sectionHarmony(ear.harmony, ear.earlier.start, ear.earlier.bars)
+            : [],
+        },
+        plans,
+        null,
+      ).carried
+    : plans;
   const plan = next.before!;
   const { key, theme, lapBar } = plan;
   const chords = barChords({
     seed,
-    barInSection,
+    barInSection: barOfSection(plan.section, bar),
     key,
     theme,
     ...(lapBar === undefined ? {} : { lapBar }),
@@ -349,7 +358,7 @@ const barSwing = ({ swing = STRAIGHT }: BandEnv, plan: Plan): MeterSwing => ({
  * resolves and performs there; the planner composed it at the style unshifted.
  */
 function barEnvOf(env: BandEnv, here: DecidedBar, next: readonly BarChord[]): BarEnv {
-  const barInSection = env.bar % SECTION_BARS;
+  const barInSection = barOfSection(here.plan.section, env.bar);
   const style = here.plan.mix
     ? writtenStyle(styleShifted(env.style, here.plan.mix.shift))
     : env.style;
@@ -402,21 +411,26 @@ function withPlayer<Bar>(heard: HeardSection<Bar>, source: string, bar: Bar): He
 function heard(env: BandEnv, here: DecidedBar, plans: PlanCarried, ear: Ear | null): Ear | null {
   if ((!env.rhythms && !env.bassLines && !env.leads && !env.harmonies) || plans.layer === null)
     return null;
-  const section = Math.floor(here.bar / SECTION_BARS);
+  const { index: section } = here.plan.section;
+  const start = sectionStart(here.plan.section);
+  const bars = sectionBars(here.plan.section);
+  const inSection = (bar: number) => bar >= start && bar < start + bars;
   let now: Ear =
     ear?.section === section
       ? ear
       : {
           section,
+          start,
+          bars,
+          earlier: ear?.section === section - 1 ? { start: ear.start, bars: ear.bars } : null,
           drums: NOTHING_HEARD,
           bass: NOTHING_HEARD,
           lead: NOTHING_HEARD,
           unheard: null,
           leadBars: [],
           // (the chords heard in the section before stay, to be filed once this one's next is planned)
-          harmony: (ear?.harmony ?? []).filter(
-            (h) => Math.floor(h.bar / SECTION_BARS) >= section - 1,
-          ),
+          harmony:
+            ear?.section === section - 1 ? ear.harmony.filter((h) => h.bar >= ear.start) : [],
         };
   if (now.unheard) {
     const bar = { ...now.unheard, next: here.chords };
@@ -439,17 +453,15 @@ function heard(env: BandEnv, here: DecidedBar, plans: PlanCarried, ear: Ear | nu
   if (env.leads && plans.leadFragment === null)
     now = { ...now, leadBars: [...now.leadBars, barEnvOf(env, here, [])] };
   for (const { source, bar, hits } of env.drumsHeard ?? [])
-    if (Math.floor(bar / SECTION_BARS) === section)
-      now = { ...now, drums: withPlayer(now.drums, source, hits) };
+    if (inSection(bar)) now = { ...now, drums: withPlayer(now.drums, source, hits) };
   for (const { source, bar, notes } of env.bassHeard ?? [])
-    if (Math.floor(bar / SECTION_BARS) === section)
-      now = { ...now, bass: withPlayer(now.bass, source, notes) };
+    if (inSection(bar)) now = { ...now, bass: withPlayer(now.bass, source, notes) };
   for (const { source, bar, notes, origin, confidence } of env.leadHeard ?? [])
-    if (Math.floor(bar / SECTION_BARS) === section)
+    if (inSection(bar))
       now = { ...now, lead: withPlayer(now.lead, source, { bar, origin, notes, confidence }) };
   if (env.harmonies) {
     const chords = (env.harmonyHeard ?? []).filter(
-      (h) => Math.floor(h.bar / SECTION_BARS) >= section - 1,
+      (h) => h.bar >= (now.earlier?.start ?? start - SECTION_BARS),
     );
     if (chords.length) now = { ...now, harmony: [...now.harmony, ...chords] };
   }

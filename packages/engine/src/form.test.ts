@@ -6,9 +6,13 @@ import {
   SECTION_BARS,
   SECTION_TYPES,
   barEnergy,
+  barOfSection,
+  bounded,
   chain,
   followers,
   form,
+  sectionBars,
+  sectionStart,
 } from './form.ts';
 import { songFormAt, songSections } from './section-kinds.ts';
 import { type Script, lawBreaks } from './machine.ts';
@@ -229,5 +233,27 @@ describe('the form: a song at a time, the song form cells finds at the style (#6
     expect(played.slice(0, 6).map((s) => s.song)).toEqual(Array(6).fill(undefined));
     expect(played.slice(0, 6)).toEqual(run(2, () => far, 6));
     expect(played[6]!.song).toEqual({ form: 'verse_chorus', at: 0, of: 8 });
+  });
+});
+
+describe("a section's bounds (#777)", () => {
+  const groove: Section = { type: 'groove', index: 3 };
+
+  it('reads 8 bars from its index where it writes none', () => {
+    expect([sectionStart(groove), sectionBars(groove)]).toEqual([24, SECTION_BARS]);
+  });
+
+  it('writes a start and a count only where they differ from its index', () => {
+    expect(bounded(groove, 24, 8)).toEqual(groove);
+    expect(bounded(groove, 28, 12)).toEqual({ ...groove, start: 28, bars: 12 });
+    expect(bounded({ ...groove, start: 28, bars: 12 }, 24, 8)).toEqual(groove);
+  });
+
+  it('counts a bar from its start, and again from its top past its end', () => {
+    const blues = bounded(groove, 28, 12);
+    expect([27, 28, 39, 40, 52].map((bar) => barOfSection(blues, bar))).toEqual([11, 0, 11, 0, 0]);
+    expect(range(17).map((bar) => barOfSection({ type: 'groove', index: 0 }, bar))).toEqual(
+      range(17).map((bar) => bar % SECTION_BARS),
+    );
   });
 });

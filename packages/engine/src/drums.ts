@@ -55,7 +55,7 @@ import {
 } from './events.ts';
 import { fillHits } from './fills.ts';
 import { nameOf } from './line-repository.ts';
-import { SECTION_BARS, type SectionType } from './form.ts';
+import { type SectionType, sectionBars } from './form.ts';
 import { type Stream, chance, draw, heldDraw } from './random.ts';
 import { type Regroup, readOnMeter } from './regroup.ts';
 import { eighthSwing } from './swing.ts';
@@ -232,7 +232,7 @@ export function drums(env: BarEnv, regroup: Regroup = 'cycle'): WrittenNote[] {
   const { sync, artic, harm, entropy } = style;
   // A meter swung on 8n brings in the jazz kit (#360).
   const eighth = eighthSwing(env.swing);
-  const last = barInSection === SECTION_BARS - 1;
+  const last = barInSection === sectionBars(section) - 1;
   const density = smooth((energy - 0.05) / 0.5);
 
   /** Whether a role plays on a step with probability p. */

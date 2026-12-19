@@ -81,7 +81,7 @@ import {
   clockOf,
   withMeter,
 } from './events.ts';
-import { SECTION_BARS, type Section, barEnergy } from './form.ts';
+import { type Section, barEnergy, barOfSection } from './form.ts';
 import type { Key, KeyWish } from './key.ts';
 import type { Machine } from './machine.ts';
 import { type Hands, NO_HANDS, handsAfter } from './hand.ts';
@@ -685,7 +685,7 @@ export function forecast(
     barEnergy: barEnergy(
       writtenStyle(styleAt(env.track, song.barStart(bar.bar))).energy,
       bar.plan.section.type,
-      bar.bar % SECTION_BARS,
+      barOfSection(bar.plan.section, bar.bar),
     ),
   }));
   return [...composed, ...ahead];
