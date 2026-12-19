@@ -155,9 +155,9 @@ This primitive is the root of the project and the core of the language design
   (`dropped`). The web app supplies the clock and plays what it schedules
   (`apps/web/src/player.svelte.ts`), and passes on the notes played.
 - **Renderers**: turn timed events into sound or MIDI messages. The web app's
-  output routes an event by its part: the drums to a synthesised kit, the bass,
-  chords and lead to voices that the bar's `sound` colours (`soundOf`, from the
-  style). MIDI out, with channel allocation and note-off bookkeeping, is #24.
+  output presses each event into cells' live player: the drums into `gm_kit`'s
+  members, the bass, chords and lead into the rig's voices, cells' instruments
+  at the style point (`apps/web/src/audio/rig.ts`). MIDI out, with channel allocation and note-off bookkeeping, is #24.
 - **UI**: reads what the player has heard and sends intents (a preset, which
   also wishes for its mode, a slider move, a key picked, a motif forgotten;
   takeovers later). It never mutates engine state. The Muse panel draws the

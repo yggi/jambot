@@ -9,9 +9,8 @@ import type { SectionType } from './form.ts';
 import { feelOf } from './licence.ts';
 import { LEAD_LEVEL, composedLevel, perform } from './performer.ts';
 import { presetSwing } from './repository.ts';
-import { timbreOf } from './sound.ts';
 import { PRESETS, type Style } from './style.ts';
-import { type MeterSwing, STRAIGHT, shareOfLean } from './swing.ts';
+import { type MeterSwing, STRAIGHT } from './swing.ts';
 import { presetMode } from './mode-repository.ts';
 
 /** A style and the swing of its meter. */
@@ -262,25 +261,6 @@ describe('the performer', () => {
       }).length;
     expect(stab(0)).toBe(2.5);
     expect(stab(1)).toBeCloseTo(0.45, 9);
-  });
-
-  it('gives every dough note its part’s timbre, the way `timbreOf` colours it', () => {
-    const env = barOf('groove', 0.7, {
-      artic: 0.4,
-      swing: { level: '8n', share: shareOfLean(0.2) },
-    });
-    expect(perform(env, { part: 'lead', step: 0, note: 64, length: 4 })).toMatchObject(
-      timbreOf('lead', env.style, env.swing, env.barEnergy),
-    );
-    expect(perform(env, { part: 'bass', step: 0, note: 40, length: 4 })).toMatchObject(
-      timbreOf('bass', env.style, env.swing, env.barEnergy),
-    );
-    expect(perform(env, { part: 'pad', step: 0, note: 60, length: 4 })).toMatchObject(
-      timbreOf('pad', env.style, env.swing, env.barEnergy),
-    );
-    expect(perform(env, hit('kick', 0))).toMatchObject(
-      timbreOf('drums', env.style, env.swing, env.barEnergy),
-    );
   });
 
   it('carries a drum hit’s role and a lead note’s accent through to the dough note, unchanged (L7)', () => {

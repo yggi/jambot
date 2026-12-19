@@ -8,7 +8,7 @@
  * moved, or sent elsewhere; one is held at a time.
  */
 
-import { INITIAL_STYLE, type Part, STRAIGHT, type Timbre, timbreOf } from '@jambot/engine';
+import type { Part } from '@jambot/engine';
 import { nibble } from '../midi/channels.ts';
 import type { MidiPort, PortOption } from '@yggi/webmidi/core';
 
@@ -33,14 +33,7 @@ const ALL_SOUND_OFF = 120;
 /** What of the synth the sender plays: the part of `Output` it needs. */
 export interface SynthLike {
   readonly currentTime: number;
-  play(
-    part: Part,
-    note: number,
-    velocity: number,
-    seconds: number,
-    duration: number,
-    timbre: Timbre,
-  ): void;
+  play(part: Part, note: number, velocity: number, seconds: number, duration: number): void;
   silence(): void;
 }
 
@@ -57,9 +50,6 @@ export interface Destination {
   id: string;
   name: string;
 }
-
-/** The lead's colour at the style the band starts in, so the note sounds as the band's lead does. */
-const LEAD = timbreOf('lead', INITIAL_STYLE, STRAIGHT, 0.5);
 
 export class ToneSender {
   #deps: SenderDeps;
@@ -90,7 +80,7 @@ export class ToneSender {
     const { destination, channel, note } = this;
     if (destination === SYNTH) {
       const synth = this.#deps.synth();
-      synth.play('lead', note, VELOCITY, synth.currentTime + AHEAD, HOLD_SECONDS, LEAD);
+      synth.play('lead', note, VELOCITY, synth.currentTime + AHEAD, HOLD_SECONDS);
     } else {
       const port = this.#deps.port(destination);
       if (!port) {

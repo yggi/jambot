@@ -15,13 +15,7 @@
  * what plays next pass through one gain, and a silence waits for the next note.
  */
 
-import {
-  INITIAL_STYLE,
-  type Part,
-  type ScheduledStep,
-  type Style,
-  type TimbreFor,
-} from '@jambot/engine';
+import { INITIAL_STYLE, type Part, type ScheduledStep, type Style } from '@jambot/engine';
 import type { Weight } from '@jambot/theory';
 import { type LivePlayer, type ShellHeardOnset, createLivePlayer } from '@yggi/cells/web';
 import type { MemberRow } from '../midi/channels.ts';
@@ -44,14 +38,7 @@ export interface Output {
    * Play a part's note at a time on the clock, for a duration in seconds,
    * as its bar sounds. The drums play General MIDI drum notes.
    */
-  play<P extends Part>(
-    part: P,
-    note: number,
-    velocity: number,
-    seconds: number,
-    duration: number,
-    timbre: TimbreFor<P>,
-  ): void;
+  play(part: Part, note: number, velocity: number, seconds: number, duration: number): void;
   /**
    * The style the band plays in from a time on the clock (now where left out):
    * the built-in synth voices each part as cells does at it (`rigOf`). MIDI
@@ -119,7 +106,7 @@ export const PROBE = 'jambotOnsets';
 
 /**
  * Beside it, where it is an array too, what the band asks of the synth as it asks it, ahead of its time: each note (its
- * part, pitch, velocity, time and length, and the timbre it gives) with the voice it is pressed into, and each style it
+ * part, pitch, velocity, time and length) with the voice it is pressed into, and each style it
  * plays in from a time. A check that must act on a note before it is heard reads it here, and a measurement replays it.
  */
 export const PRESSED = 'jambotPressed';
@@ -134,7 +121,6 @@ export type Asked =
       readonly velocity: number;
       readonly asked: number;
       readonly duration: number | null;
-      readonly timbre?: unknown;
     }
   | { readonly kind: 'style'; readonly style: Style; readonly asked: number };
 
@@ -419,7 +405,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       else bus.gain.setTargetAtTime(BUS_GAIN * gain, ctx.currentTime, seconds / 4);
     },
     style: (style, seconds) => restyle(style, seconds),
-    play(part, note, velocity, seconds, duration, timbre) {
+    play(part, note, velocity, seconds, duration) {
       if (pressed) {
         const voice =
           part === 'drums'
@@ -433,7 +419,6 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
           velocity,
           asked: seconds,
           duration,
-          timbre,
         });
       }
       if (part === 'drums') {

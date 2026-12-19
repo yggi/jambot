@@ -158,9 +158,9 @@ export class TimingTest {
     const zero = base.currentTime + LEAD_SECONDS + COUNT_IN_BARS * plan.barSeconds;
     plan.countIn.forEach((at, k) => {
       const seconds = zero + at;
-      base.play('drums', DRUM_NOTES.closedHat, k % 4 === 0 ? 118 : 96, seconds, 0.1, {});
+      base.play('drums', DRUM_NOTES.closedHat, k % 4 === 0 ? 118 : 96, seconds, 0.1);
     });
-    for (const e of plan.expected) base.play('drums', e.note, 112, zero + e.at, 0.25, {});
+    for (const e of plan.expected) base.play('drums', e.note, 112, zero + e.at, 0.25);
     this.plan = plan;
     this.taps = [];
     this.last = null;

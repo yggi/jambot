@@ -40,7 +40,6 @@ import {
   resolveSeed,
   INSTRUMENT_REACH,
   PERFORMER_VOICES,
-  bandAt,
   instrumentsAt,
   resolveBand,
   scoreStyle,
@@ -55,7 +54,6 @@ import {
   lineReader,
   mismatches,
   playSection,
-  soundOf,
   withClick,
 } from './section-play.ts';
 import {
@@ -1203,141 +1201,6 @@ describe('the instruments the band plays a score on, found at its style (#497, #
       lead: { id: 'test whistle', line: whistle.text },
     });
     expect(instrumentsAt(off(0.31), [whistle])).toEqual({});
-  });
-});
-
-describe('a voice’s own sound, read off the text for the built-in synth (#497)', () => {
-  // (a stab with a clarinet's vibrato, and a bass whose cutoff moves: Funk's first section plays the two)
-  const STAB =
-    '&keysV s=square loop=C3 lpf=2400 lpq=3 env=&(map=adsr .02 .2 .7 .15) pitch=&(ramp loop=5.5 0 .12 0 -.12 0)';
-  const BASS = '&bassV s=saw loop=C2 lpf=300..1200 * &bassMove';
-
-  // (the instruments found at presets' points, yggi/cells#366 and, since cells v0.23.0, #572, by the waveform each
-  // plays, and since cells v0.25.1 those placed by idiom within `INSTRUMENT_REACH`, yggi/cells#540: elsewhere a voice is
-  // the performer's own instrument, and the synth colours it by the style)
-  const WAVES: Record<string, Record<string, string>> = {
-    Ambient: { bass: 'sine' },
-    Funk: { stab: 'sawtooth' },
-    'Swing jazz': { bass: 'sawtooth', lead: 'sawtooth' },
-    'Electro swing': { bass: 'sawtooth', lead: 'square', stab: 'sawtooth' },
-    Spooky: { bass: 'triangle', lead: 'sine', pad: 'square', stab: 'sine' },
-    Kinderlied: { bass: 'sine', lead: 'triangle' },
-    Acid: { bass: 'sawtooth' },
-    'Happy hardcore': { lead: 'sawtooth' },
-    Elektro: { bass: 'square' },
-    'Dark ambient': { pad: 'sawtooth', lead: 'triangle' },
-    // (and its pad a square, heard in its first solo before cells v0.30.0, whose solos rest the pad: none of its first
-    // three sections plays one since)
-    'Blues shuffle': { bass: 'sawtooth', lead: 'sawtooth' },
-    Chiptune: { bass: 'square', lead: 'square' },
-    // (the leads below, Chiptune's and Baroque's stab, heard since the first three sections are played, #655)
-    Baroque: { stab: 'sine', lead: 'sawtooth' },
-    'Sea shanty': { lead: 'sawtooth' },
-    Waltz: { lead: 'square' },
-    March: { lead: 'sawtooth' },
-    'Trip-hop': { lead: 'sine' },
-    Salsa: { stab: 'sawtooth', lead: 'square' },
-  };
-
-  it.each(PRESETS.map((p) => p.name))(
-    'gives %s’s pitched notes the sound of the instrument found at its style, every note of the performer, and no drum hit one',
-    (name) => {
-      // (the first three sections, each stated alone: a song's first may be an intro of the drums, the bass and the
-      // stab, the pad and the lead coming in later, #655; the first section alone before its song forms)
-      const waves = new Map<string, Set<string | undefined>>();
-      for (const k of [0, 1, 2]) {
-        const bars = section(name, undefined, 1, 3 * SECTION_BARS).slice(
-          k * SECTION_BARS,
-          (k + 1) * SECTION_BARS,
-        );
-        const played = playSection(sectionTextOf(sectionAsCells(bars)), bars);
-        for (const b of played.bars)
-          b.sounds.forEach((sound, j) => {
-            const line = b.lines[j]!;
-            if (!waves.has(line)) waves.set(line, new Set());
-            waves.get(line)!.add(sound?.wave);
-          });
-      }
-      const want = WAVES[name] ?? {};
-      for (const [line, heard] of waves)
-        expect([...heard], `${name}: ${line}`).toEqual([want[line]]);
-      // (and heard: every line given an instrument plays in the first three sections)
-      expect(
-        Object.keys(want).filter((line) => !waves.has(line)),
-        name,
-      ).toEqual([]);
-    },
-  );
-
-  it.each(['Electro swing', 'Spooky'])(
-    'plays %s’s section on the instruments the band finds at its style with the same notes as on the band’s defaults (yggi/cells#350)',
-    (name) => {
-      const bars = section(name);
-      const text = sectionTextOf(sectionAsCells(bars));
-      expect(Object.keys(instrumentsAt(scoreStyle(text)!)).length).toBeGreaterThan(0);
-      const voiced = playSection(text, bars);
-      expect(voiced.diagnostics).toEqual([]);
-      // (the band as cells' library holds it, each performer on its own instrument)
-      const plain = playSection(text, bars, compileSection(text, resolveSeed));
-      expect(plain.diagnostics).toEqual([]);
-      expect(voiced.bars.map((b) => b.notes)).toEqual(plain.bars.map((b) => b.notes));
-      expect(bandAt(scoreStyle(text)!)).not.toBe(resolveSeed('band'));
-    },
-  );
-
-  it('gives each note its voice’s sound where the text writes one, and sends the same notes', () => {
-    const bars = section('Funk');
-    const text = sectionTextOf(sectionAsCells(bars));
-    // (a voice the score writes is the one the band's performer plays: the band's own line for it gives way)
-    const voiced = `${text}\n${STAB}\n${BASS}\n&bassMove step=1m 0 1`;
-    const plain = playSection(text, bars);
-    const played = playSection(voiced, bars);
-    expect(played.diagnostics).toEqual([]);
-    expect(played.bars.map((b) => b.notes)).toEqual(plain.bars.map((b) => b.notes));
-    const stab = played.bars.flatMap((b) => b.sounds.filter((_, j) => b.lines[j] === 'stab'));
-    const bass = played.bars.flatMap((b) => b.sounds.filter((_, j) => b.lines[j] === 'bass'));
-    const rest = played.bars.flatMap((b) =>
-      b.sounds.filter((_, j) => b.lines[j] !== 'stab' && b.lines[j] !== 'bass'),
-    );
-    expect(stab.length).toBeGreaterThan(0);
-    expect(bass.length).toBeGreaterThan(0);
-    for (const sound of stab) {
-      expect(sound).toMatchObject({
-        wave: 'square',
-        lpf: 2400,
-        lpq: 3,
-        env: { attack: 0.02, decay: 0.2, sustain: 0.7, release: 0.15 },
-      });
-      // (the vibrato, as cells bends it, from the note's start on: a stab is short enough to end on its way up)
-      expect(Math.max(...sound!.bends!.map((b) => Math.abs(b.cents)))).toBeGreaterThan(0);
-      expect(Math.min(...sound!.bends!.map((b) => b.at))).toBeGreaterThanOrEqual(0);
-    }
-    // (a moving cutoff at where its range starts; no envelope written, none carried)
-    for (const sound of bass) expect(sound).toEqual({ wave: 'sawtooth', lpf: 300 });
-    expect(rest.filter((s) => s !== undefined)).toEqual([]);
-  });
-
-  it('reads none off a voice with no waveform of the four: a register alone, or a noise', () => {
-    const plan = planOf(
-      [
-        '&bar meter("4/4") step=120bpm',
-        '&line step=4n 0 2',
-        '&av loop=C4',
-        '&bv s=white',
-        '&cv s=tri',
-        '&out map=sample [&line * &av, &line * &bv, &line * &cv]',
-      ].join('\n'),
-    );
-    expect(plan.result.diagnostics).toEqual([]);
-    const notes = notesOf(plan, { to: 0.4 });
-    expect(
-      ['av', 'bv', 'cv'].map((v) =>
-        soundOf(
-          notes.find((n) => n.voice === v)!,
-          plan.result,
-        ),
-      ),
-    ).toEqual([undefined, undefined, { wave: 'triangle' }]);
   });
 });
 

@@ -159,8 +159,8 @@ export function bandOutput(
     level: (gain, seconds) => base.level?.(gain, seconds),
     // The style is the built-in synth's alone: MIDI sends notes, and the device makes the sound.
     style: (style, seconds) => base.style?.(style, seconds),
-    play(part, note, velocity, seconds, duration, timbre) {
-      if (settings.internal(part)) base.play(part, note, velocity, seconds, duration, timbre);
+    play(part, note, velocity, seconds, duration) {
+      if (settings.internal(part)) base.play(part, note, velocity, seconds, duration);
       for (const out of outs.values()) {
         // (a part not routed to an output sends it nothing; on several channels it plays on each, ascending, at one moment)
         for (const channel of channelsOfPart(out.channels, part))

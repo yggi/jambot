@@ -960,16 +960,14 @@ export class Shadow {
     const note = p.notes[j]!;
     const line = p.lines[j];
     const role = p.roles[j];
-    const sound = p.sounds[j];
     const given = {
       step: Math.round(note.step),
       note: note.note,
-      ...(sound !== undefined && { sound }),
       velocity: note.velocity,
       length: note.length,
     };
     return line === undefined
-      ? asCellsGives(bar, note.part, given)
+      ? asCellsGives(note.part, given)
       : performCells(bar, { ...given, part: line, ...(role !== undefined && { role }) });
   }
 

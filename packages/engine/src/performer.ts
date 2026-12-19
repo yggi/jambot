@@ -26,8 +26,8 @@
  *   seeded velocity delta, ghost notes on off-beat 16ths and a push on the
  *   off-beat 8th, as wide as the feel and exactly 0 at feel 0.
  *
- * The instrument's colour is the style's own, shaped continuously
- * (`sound.ts`, C1, C2). Swing and tempo, the performance of time, are the
+ * The instrument's colour is cells' (the app's rig voices each part at the
+ * style point). Swing and tempo, the performance of time, are the
  * transport's time maps (`swing.ts`, `tempo.ts`). These are the
  * prototype's accents and gates.
  *
@@ -50,7 +50,6 @@ import { type DoughNote, PARTS, type Part, type WrittenNote } from './events.ts'
 import { baseLengthOf, baseVelocityOf } from './dynamics.ts';
 import { feelOf } from './licence.ts';
 import { draw, type Stream } from './random.ts';
-import { timbreOf } from './sound.ts';
 
 const clampVelocity = (v: number) => Math.max(1, Math.min(127, Math.round(v)));
 
@@ -211,7 +210,6 @@ function gateOf(
 
 /** A played note: its velocity and length, and the rest a dough note carries. */
 function played(
-  env: BarEnv,
   { part, step, note, role }: Pick<WrittenNote, 'part' | 'step' | 'note' | 'role'>,
   velocity: number,
   length: number,
@@ -223,7 +221,6 @@ function played(
     length,
     velocity,
     gain: velocity / 127,
-    ...timbreOf(part, env.style, env.swing, env.barEnergy),
     ...(role !== undefined && { role }),
   };
 }
@@ -233,7 +230,6 @@ export function perform(env: BarEnv, written: WrittenNote): DoughNote {
   const feel = feelOf(env.style, env.swing);
   return {
     ...played(
-      env,
       written,
       velocityOn(env, written, composedLevel(env, written), feel),
       baseLengthOf(env, written) * gateOf(env, written, feel),

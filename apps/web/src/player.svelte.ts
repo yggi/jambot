@@ -109,7 +109,6 @@ import {
   type ScheduledStep,
   type SongClock,
   styleAt,
-  timbreOf,
   type Style,
   type StyleTrack,
   type Nudged,
@@ -157,7 +156,6 @@ import {
   stepSeconds,
   transport,
   transportOver,
-  swingAt,
   valueAt,
   writtenAt,
   type Loop,
@@ -1205,9 +1203,7 @@ export class Player {
   async playAlong(part: AlongPart, note: number, velocity: number) {
     const output = (this.#output ??= this.#surroundings.output());
     await output.resume();
-    const energy = this.hud.bar?.energy ?? 0.6;
-    const timbre = timbreOf(part, styleAt(this.track, this.heard ?? 0), this.#swingHeard(), energy);
-    output.play(part, note, velocity, output.currentTime, ALONG_DURATION[part], timbre);
+    output.play(part, note, velocity, output.currentTime, ALONG_DURATION[part]);
   }
 
   /**
@@ -1318,12 +1314,11 @@ export class Player {
     this.#metronome?.countIn(clicks);
     const style = styleAt(this.track, 0);
     const count = countAt(stylePoint(writtenStyle(style)), meter);
-    const timbre = timbreOf('drums', style, this.#swingHeard(), 0.6);
     for (const note of countInNotes(this.track, this.#start, meter, count)) {
       const seconds = note.seconds - this.skew;
       const velocity = velocityFor(this.mix, 'drums', Math.round(note.velocity * 127));
       if (seconds >= now && sounds(this.mix, 'drums') && velocity > 0)
-        output.play('drums', note.note, velocity, seconds, ALONG_DURATION.drums, timbre);
+        output.play('drums', note.note, velocity, seconds, ALONG_DURATION.drums);
     }
   }
 
@@ -1664,13 +1659,6 @@ export class Player {
     };
   }
 
-  /** The meter's swing heard: the bar heard's (its section's share where the repository gave it), or before anything is, what is asked for where the song stands. */
-  #swingHeard(): MeterSwing {
-    const asked = swingAt(this.swing, this.heard ?? 0);
-    const bar = this.hud.bar;
-    return bar ? { level: bar.swingLevel, share: bar.swingShare ?? asked.share } : asked;
-  }
-
   /**
    * Decide the bars ahead again: from the transport while it plays, and from
    * the song's start while it doesn't. The bars before the first composed
@@ -2007,7 +1995,7 @@ export class Player {
       const performer = performerOf(event.part);
       const velocity = velocityFor(this.mix, performer, event.velocity);
       if (sounds(this.mix, performer) && velocity > 0) {
-        output.play(event.part, event.note, velocity, seconds - skew, duration, event);
+        output.play(event.part, event.note, velocity, seconds - skew, duration);
         this.#sounding.push({ performer, note: event.note, seconds: seconds - skew, duration });
       }
       this.#pattern.push(performer, bar, {
@@ -2020,15 +2008,9 @@ export class Player {
       this.pattern = this.#pattern.get();
     }
     if (this.rhythmPlays && this.rhythm.length > 0) {
-      const timbre = timbreOf(
-        'drums',
-        styleAt(this.track, this.heard ?? 0),
-        this.#swingHeard(),
-        this.hud.bar?.energy ?? 0.6,
-      );
       for (const { step, seconds } of scheduled.steps)
         for (const note of this.#rhythmAt(step))
-          output.play('drums', note, RHYTHM_VELOCITY, seconds - skew, ALONG_DURATION.drums, timbre);
+          output.play('drums', note, RHYTHM_VELOCITY, seconds - skew, ALONG_DURATION.drums);
     }
     output.tick?.(
       skew === 0

@@ -1,10 +1,10 @@
 /**
- * Just enough of Web Audio for the built-in synth to run: every method
- * `webAudioOutput` calls, doing nothing but keep what was set on each gain,
- * what each node was connected to, and each oscillator started; and a shell
- * of cells' live player that keeps what it is asked (`fakeShell`). A value that is not a finite number throws, as it does
- * in Chromium (Web IDL's `float`), so a voice asked for one is heard nowhere
- * here either. Only tests import it.
+ * Just enough of Web Audio for the output around cells' live player: every
+ * method `webAudioOutput` calls, doing nothing but keep what was set on each
+ * gain and what each node was connected to; and a shell of cells' live player
+ * that keeps what it is asked (`fakeShell`). A value that is not a finite
+ * number throws, as it does in Chromium (Web IDL's `float`). Only tests
+ * import it.
  */
 
 import type { LivePlayer } from '@yggi/cells/web';
@@ -13,21 +13,6 @@ export interface FakeParam {
   value: number;
   /** What was scheduled on it, in order: the method and its arguments. */
   readonly events: [string, ...number[]][];
-}
-
-/** An oscillator, its type, frequency and detune as set, and when it was started, if it was. */
-export interface FakeOscillator extends FakeNode {
-  type: string;
-  readonly frequency: FakeParam;
-  readonly detune: FakeParam;
-  started: number | null;
-}
-
-/** A filter, its type, cutoff and Q as set. */
-export interface FakeFilter extends FakeNode {
-  type: string;
-  readonly frequency: FakeParam;
-  readonly Q: FakeParam;
 }
 
 export interface FakeNode {
@@ -39,8 +24,6 @@ export interface FakeNode {
 export function fakeAudioContext() {
   const gains: (FakeNode & { gain: FakeParam })[] = [];
   const compressors: FakeNode[] = [];
-  const oscillators: FakeOscillator[] = [];
-  const filters: FakeFilter[] = [];
   const finite = (where: string, ...args: number[]) => {
     if (!args.every(Number.isFinite))
       throw new TypeError(`${where}: the provided float value is non-finite.`);
@@ -97,32 +80,9 @@ export function fakeAudioContext() {
       gains.push(gain);
       return gain;
     },
-    createBiquadFilter: () => {
-      const filter: FakeFilter = { ...node(), type: '', Q: param(), frequency: param() };
-      filters.push(filter);
-      return filter;
-    },
-    createOscillator: () => {
-      const oscillator: FakeOscillator & { start(t: number): void; stop(t: number): void } = {
-        ...node(),
-        type: '',
-        frequency: param(),
-        detune: param(),
-        started: null,
-        start(t: number) {
-          finite('start', t);
-          oscillator.started = t;
-        },
-        stop: (t: number) => finite('stop', t),
-      };
-      oscillators.push(oscillator);
-      return oscillator;
-    },
-    createBuffer: () => ({ getChannelData: () => new Float32Array(1) }),
-    createBufferSource: () => ({ ...node(), buffer: null, start() {}, stop() {} }),
     resume: () => Promise.resolve(),
   };
-  return { context, gains, compressors, oscillators, filters };
+  return { context, gains, compressors };
 }
 
 /** A shell that keeps what it was asked, its worklet standing `ahead` frames of the context behind the player's 0. */

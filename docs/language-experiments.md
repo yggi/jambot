@@ -1096,21 +1096,20 @@ run; the others have.
   held by [`packages/engine/experiments/section-intensity.test.ts`](../packages/engine/experiments/section-intensity.test.ts) (about 2 s under vitest; `E46_REPORT=1` prints the tables):
   - **The question** (yggi/cells#571): before a section's style is spelled as an offset from the song's, is a section's intensity one scalar that drives everything the band plays, or more than one?
   - **The runs:** the band held at each of the prototype's eight presets, entropy 0.3, in the preset's swing and mode, seeds 1 to 3, 64 bars each: 1,536 bars of cells' song forms (#655), 312 intro, 48 verse, 168 chorus, 408 groove, 144 solo, 48 bridge, 48 build, 48 drop, 120 breakdown and 192 outro, and no coro or mambo, Salsa's, which no prototype preset plays (552 groove and no solo before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`; 192 intro, 448 groove, 256 bridge, 192 build, 256 drop and 192 breakdown of the section chain's six kinds before #655's song forms).
-  - **Each bar is read for** its density (onsets per step, every part, a chord one onset), its layers (parts sounding), its mean velocity, its register (the mean pitch of the parts but the drums), the lead's filter (its mean cutoff, where it plays) and cells' reading of it (`readStyle`: `sync` and `bite`).
+  - **Each bar is read for** its density (onsets per step, every part, a chord one onset), its layers (parts sounding), its mean velocity, its register (the mean pitch of the parts but the drums) and cells' reading of it (`readStyle`: `sync` and `bite`).
     The tempo is no component: no section kind moves it.
   - **What the kind explains** (η², the share of a component's variance its section kind explains), what it explains past the bar's energy (`barEnergy`, the style's shaped by the kind), and each component's correlation with that energy:
 
-    | component | η² of the kind | past the energy | r with the energy | groove   | solo     | breakdown        |
-    | --------- | -------------- | --------------- | ----------------- | -------- | -------- | ---------------- |
-    | density   | 0.612          | 0.032           | 0.907             | 1.272    | 1.309    | 0.278            |
-    | layers    | 0.583          | 0.277           | 0.482             | 4.159    | 3.410    | 2.425            |
-    | velocity  | 0.718          | 0.214           | 0.694             | 74.0     | 70.8     | 53.2             |
-    | register  | 0.386          | 0.192           | 0.349             | 61.0     | 59.5     | 56.4             |
-    | filter    | 0.414          | 0.000           | 1.000             | 2,591 Hz | 2,665 Hz | (the lead rests) |
-    | sync      | 0.143          | 0.147           | 0.370             | 0.175    | 0.194    | 0.062            |
-    | bite      | 0.384          | 0.247           | 0.716             | 0.348    | 0.264    | 0.041            |
+    | component | η² of the kind | past the energy | r with the energy | groove | solo  | breakdown |
+    | --------- | -------------- | --------------- | ----------------- | ------ | ----- | --------- |
+    | density   | 0.612          | 0.032           | 0.907             | 1.272  | 1.309 | 0.278     |
+    | layers    | 0.583          | 0.277           | 0.482             | 4.159  | 3.410 | 2.425     |
+    | velocity  | 0.718          | 0.214           | 0.694             | 74.0   | 70.8  | 53.2      |
+    | register  | 0.386          | 0.192           | 0.349             | 61.0   | 59.5  | 56.4      |
+    | sync      | 0.143          | 0.147           | 0.370             | 0.175  | 0.194 | 0.062     |
+    | bite      | 0.384          | 0.247           | 0.716             | 0.348  | 0.264 | 0.041     |
 
-    The filter is read in the 912 bars where the lead plays (1,005 before #655's song forms); it rests in an intro, a breakdown and an outro.
+    The lead's filter, the old synth's cutoff, was a component until #811 took the cutoff out with the synth: 0.414, 0.000 and 1.000 over the 912 bars the lead played, the energy's alone.
     Before the found parts (#540, #643, #644, #646: the rhythm, bass, lead and harmony drawn among the fragments on offer, and the lead's melodic scale, the fills and the endings the ones cells finds at the style), the velocity read 0.719, 0.214 and 0.695 and `sync` 0.142, 0.146 and 0.372; the groove's density 1.271 and the solo's velocity 70.9.
     Before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, 0.05 hotter and without the pad, where they were grooves, the density read 0.612, 0.036 and 0.910, the layers 0.563, 0.235 and 0.499, the velocity 0.681, 0.188 and 0.692, the register 0.380, 0.184 and 0.353, the filter 0.426, `sync` 0.139, 0.144 and 0.366, and the bite 0.373, 0.226 and 0.726; the groove 1.276, 4.152, 72.6, 60.6, 2,581 Hz, 0.179 and 0.326, the breakdown's velocity 53.1.
     Before the station's rotation (#547 rung 5), the density read 0.611, 0.036 and 0.909, the velocity 0.681, the register 0.376, 0.187 and 0.347, and `sync` 0.138, 0.144 and 0.367.

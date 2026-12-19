@@ -63,11 +63,10 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
       ['layers', 1536, 0.583, 0.277, 0.482],
       ['velocity', 1536, 0.718, 0.214, 0.694],
       ['register', 1536, 0.386, 0.192, 0.349],
-      ['filter', 912, 0.414, 0, 1],
       ['sync', 1536, 0.143, 0.147, 0.37],
       ['bite', 1536, 0.384, 0.247, 0.716],
     ]);
-    // (the lead's filter is the energy's alone; the breakdown is where the kind says most: two parts in five rest, the
+    // (the lead's filter, the old synth's cutoff, read 912 bars at 0.414, 0 and 1 until it went, #811; the breakdown is where the kind says most: two parts in five rest, the
     // velocity falls 19 steps under the groove's, and the bite reads 0.04 where every other kind reads 0.31 to 0.69;
     // 2.344, 53.471, 0.042 and the groove's 4.067, 72.433, 0.363 before #655's song forms; 53.143 and the groove's 4.152,
     // 72.601, 0.326 before cells v0.30.0, whose groove no longer holds the jazz solos)

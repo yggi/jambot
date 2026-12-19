@@ -49,7 +49,7 @@ describe('the built-in synth’s level', () => {
     output.silence();
     expect(hush.gain.events.at(-1)).toEqual(['setTargetAtTime', 0, 2, SILENCE_FADE]);
     expect(bus().gain.events).toEqual([['setValueAtTime', BUS_GAIN * 0.5, 2]]);
-    output.play('drums', 36, 100, 3, 0.1, {});
+    output.play('drums', 36, 100, 3, 0.1);
     expect(hush.gain.events.at(-1)).toEqual(['setTargetAtTime', 1, 2.99, 0.002]);
   });
 });
@@ -59,12 +59,7 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
 
   it('holds the rig at the opening style once it is resumed, and plays nothing before', async () => {
     const { output, asked } = synth();
-    output.play('bass', 40, 127, 1, 0.5, {
-      saw: 1,
-      triangle: 0,
-      cutoff: 1,
-      resonance: 1,
-    });
+    output.play('bass', 40, 127, 1, 0.5);
     expect(asked('press')).toEqual([]);
     await output.resume();
     expect(asked('load')).toEqual([[rigOf(INITIAL_STYLE), undefined]]);
@@ -74,8 +69,8 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
     // (the worklet stands 4410 frames of the context ahead of the player: a tenth of a second at 44.1 kHz)
     const { fake, output, asked } = synth(4410);
     await output.resume();
-    output.play('lead', 72, 127, 2, 0.5, { triangle: 1, square: 0, cutoff: 1000, attack: 0.01 });
-    output.play('stab', 64, 0, 2, 0.25, { attack: 0.01, release: 0.1 });
+    output.play('lead', 72, 127, 2, 0.5);
+    output.play('stab', 64, 0, 2, 0.25);
     expect(asked('press')).toEqual([
       ['leadV', 12, 1, 1.9],
       ['keysV', 4, 0, 1.9],
@@ -96,10 +91,9 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
   it('presses a second note of one pitch while the first sounds a hair apart, so each end lets go of its own', async () => {
     const { output, asked } = synth();
     await output.resume();
-    const pad = { attack: 0.01, release: 0.1 };
-    output.play('pad', 60, 100, 1, 1, pad);
-    output.play('pad', 60, 100, 1.5, 1, pad);
-    output.play('pad', 60, 100, 3, 1, pad);
+    output.play('pad', 60, 100, 1, 1);
+    output.play('pad', 60, 100, 1.5, 1);
+    output.play('pad', 60, 100, 3, 1);
     const keys = asked('press').map((c) => c[1] as number);
     expect(keys[0]).toBe(0);
     expect(keys[1]).toBeGreaterThan(0);
@@ -110,9 +104,9 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
   it('strikes a drum on cells’ kit by its General MIDI note, never let go, and none it lacks', async () => {
     const { output, asked } = synth();
     await output.resume();
-    output.play('drums', 36, 127, 1, 0.1, {});
-    output.play('drums', 42, 127, 1, 0.1, {});
-    output.play('drums', 20, 127, 1, 0.1, {});
+    output.play('drums', 36, 127, 1, 0.1);
+    output.play('drums', 42, 127, 1, 0.1);
+    output.play('drums', 20, 127, 1, 0.1);
     expect(asked('press')).toEqual([
       ['bd', undefined, 1, 1],
       ['hh', undefined, 1, 1],
@@ -143,8 +137,8 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
   it('lets every key go at a silence: one sounding now, one pressed ahead at its press', async () => {
     const { fake, output, asked } = synth();
     await output.resume();
-    output.play('bass', 40, 100, 1, 2, { saw: 1, triangle: 0, cutoff: 1, resonance: 1 });
-    output.play('bass', 43, 100, 2.5, 1, { saw: 1, triangle: 0, cutoff: 1, resonance: 1 });
+    output.play('bass', 40, 100, 1, 2);
+    output.play('bass', 43, 100, 2.5, 1);
     fake.context.currentTime = 2;
     output.silence();
     expect(asked('release')).toEqual([

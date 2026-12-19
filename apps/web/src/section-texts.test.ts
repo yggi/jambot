@@ -168,8 +168,9 @@ describe('a section’s score on the wire, host to client (#446, #553)', () => {
   // playing 6.44 times its text and Electro swing 28.8; since #531 the section is a score, its performers and cards the
   // band's and its levels the shortest decimals: Chiptune 3,126, Ambient the shortest, 1,644, playing 6.93 times its
   // text, and Electro swing 35.4; measured as the score's message since #553, its section, energies and lock beside the
-  // text and no frame: Elektro the longest, 3,353, Waltz the shortest, 1,942, Ambient playing 7.74 times it and Funk 29.1)
-  it('sends the score, 1.9 to 3.3 KB a section as JSON, under 3.4 KB, where what cells plays from it is 7.7 to 29 times that', () => {
+  // text and no frame: Elektro the longest, 3,353, Waltz the shortest, 1,942, Ambient playing 7.74 times it and Funk 29.1;
+  // since #811 what cells plays carries no voice sound beside its notes: Kinderlied playing 7.22 times its text, and Acid 26.7)
+  it('sends the score, 1.9 to 3.3 KB a section as JSON, under 3.4 KB, where what cells plays from it is 7.2 to 26 times that', () => {
     const sizes = PRESETS.map((p) => {
       const bars = section(p.name, SECTION_BARS);
       const stated = stateSection(bars);
@@ -180,12 +181,12 @@ describe('a section’s score on the wire, host to client (#446, #553)', () => {
     });
     for (const { text, events } of sizes) {
       expect(text).toBeLessThan(3.4 * 1024);
-      expect(events / text).toBeGreaterThan(7.7);
+      expect(events / text).toBeGreaterThan(7.2);
     }
     expect(Math.min(...sizes.map((s) => s.text))).toBeGreaterThan(1.85 * 1024);
     // (35 before #645, whose section writes its intensity: a line or two more of text; 34.6 before #655's song forms,
-    // whose first sections play other kinds; 30 of the text alone, before #553's score)
-    expect(Math.max(...sizes.map((s) => s.events / s.text))).toBeGreaterThan(29);
+    // whose first sections play other kinds; 30 of the text alone, before #553's score; 29 before #811)
+    expect(Math.max(...sizes.map((s) => s.events / s.text))).toBeGreaterThan(26);
   });
 
   it('plays the guides a page passes its band, and sends none: two clients with different guides play the same parts (#784)', () => {
