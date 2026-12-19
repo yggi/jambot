@@ -121,7 +121,7 @@ export function readProgression(text: string, meter: Meter): HarmonyRead | null 
   const barWhole = cellMeter.pulses / cellMeter.unit;
   const lap = (cell.steps * whole) / barWhole;
   // (a lap that fills a section a whole number of times is read again to its end, as the cell plays it; another of whole
-  // bars is read as its own, which runs on through the sections that play it, `Plan.lapBar`, #761)
+  // bars is read as its own, and a section that plays it lasts whole laps of it, #761, #777)
   const fills = SECTION_BARS / lap;
   const filled = Math.abs(fills - Math.round(fills)) < 1e-9;
   if (!filled && Math.abs(lap - Math.round(lap)) > 1e-9) return null;

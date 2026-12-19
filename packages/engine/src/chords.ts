@@ -46,8 +46,6 @@ export interface ChordEnv {
   readonly barInSection: number;
   readonly key: Key;
   readonly theme: Theme;
-  /** The bar of the theme's lap the section starts on (`Plan.lapBar`, #761): 0 where absent, as an 8-bar theme's always is. */
-  readonly lapBar?: number;
   /** The harmony it is coloured at: where the bar before it starts (`band.ts`). */
   readonly harm: number;
 }
@@ -100,17 +98,10 @@ export function dominantTarget(slot: Slot, scale: Helix): number | undefined {
 }
 
 /** The chords of one bar, one per slot of the theme's bar. */
-export function barChords({
-  seed,
-  barInSection,
-  key,
-  theme,
-  lapBar = 0,
-  harm,
-}: ChordEnv): BarChord[] {
+export function barChords({ seed, barInSection, key, theme, harm }: ChordEnv): BarChord[] {
   const scale = keyHelix(key);
-  // (the bar of the theme's lap: the section's own where the lap is its 8 bars)
-  const inLap = (lapBar + barInSection) % theme.bars.length;
+  // (the bar of the theme's lap: a section plays whole laps from its top, #777)
+  const inLap = barInSection % theme.bars.length;
   const slots = theme.bars[inLap]!;
   const seventh = smooth((harm - 0.25) / 0.5);
   const ninth = clamp01((harm - 0.75) / 0.25) * 0.7;

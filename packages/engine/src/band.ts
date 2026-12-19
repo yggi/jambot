@@ -334,13 +334,12 @@ function decide(
       ).carried
     : plans;
   const plan = next.before!;
-  const { key, theme, lapBar } = plan;
+  const { key, theme } = plan;
   const chords = barChords({
     seed,
     barInSection: barOfSection(plan.section, bar),
     key,
     theme,
-    ...(lapBar === undefined ? {} : { lapBar }),
     harm: style.harm,
   });
   return { plans: next, decided: { bar, plan, chords }, history: foldBar(history, chords) };

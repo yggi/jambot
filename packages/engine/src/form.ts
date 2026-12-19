@@ -1,14 +1,15 @@
 /**
  * Form: which section follows which.
  *
- * A song is a chain of sections, eight bars each. Which section comes next
+ * A song is a chain of sections, eight bars each, or as many whole laps of the progression a section plays as reach
+ * eight (12 bars for the twelve-bar blues, #777). Which section comes next
  * is a Markov chain over six kinds, weighted by the style's energy and
  * entropy: high energy builds and drops, low entropy stays in the groove.
  * An intro always leads into a groove, and a build always drops.
  *
  * The chain is a machine at section rate: it reads the seed, the section's
  * index and the style where the section starts, and carries the section
- * before. The band holds its output for the section's eight bars.
+ * before. The band holds its output for the section's bars.
  */
 
 import type { Machine } from './machine.ts';

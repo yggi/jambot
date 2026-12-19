@@ -74,7 +74,7 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // variations a run's most used theme no longer plays; 2,714 before #761 read the twelve-bar blues, a lap of 12; 2,715
     // before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (2,709 and 8,043 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect([sections, mostUsed, fromRepository]).toEqual([8533, 2840, 8047]);
+    expect([sections, mostUsed, fromRepository]).toEqual([8533, 2841, 8049]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -87,7 +87,7 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // (−1.06 and 0.98 before the found parts, #540, #643, #644, #646; 0.63 and 0.96 before the harmony ladder varied a progression, #761;
     // −2.98 and 1.43 before #761 read the twelve-bar blues; −2.95 and 1.43 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (−2.31 and 1.38 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-0.89', '1.50']);
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-0.96', '1.50']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 });
@@ -134,11 +134,11 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // band's meters on top of v0.25.0, #652; 2,596 before #655's song forms; 2,553 before the station's rotation, #547 rung 5, whose songs keep their themes; 3,549 before a worn song rested, step 3; 3,140 before cells v0.30.0; 3,147 before cells v0.31.0)
     // (3,195 before the found parts, #540, #643, #644, #646; 3,320 before the harmony ladder varied a progression, #761)
     // (2,972 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect([sections, mostUsed]).toEqual([8533, 2957]);
+    expect([sections, mostUsed]).toEqual([8530, 2959]);
     expect(share).toBeLessThan(0.6);
   });
 
-  it('moves the share among a run’s 3 most used themes −7.0 points (2.3 error) with the player’s progressions filed: cells’ harmonies placed above VAMP_HARM outrank them, the player’s taken first where on offer', () => {
+  it('moves the share among a run’s 3 most used themes −7.3 points (2.3 error) with the player’s progressions filed: cells’ harmonies placed above VAMP_HARM outrank them, the player’s taken first where on offer', () => {
     // (until cells v0.25.0 the player's progressions, filed, were the only fits above VAMP_HARM but where the walk came
     // near Spooky's haunted progression, yggi/cells#409, and each section that played one was a use: the share rose
     // 12.93 points (2.66), 13.42 (2.69) before v0.24.0, what was heard returning, the loop doing its job, as the owner
@@ -153,7 +153,7 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // (−4.97 and 1.26 before the found parts, #540, #643, #644, #646; −2.36 and 2.37 before the harmony ladder varied a progression, #761;
     // −6.31 and 2.51 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (−6.05 and 2.37 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-7.03', '2.31']);
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-7.25', '2.30']);
   });
 
   it('files the player’s progressions under the player’s name, each reading back as filed', () => {
@@ -164,7 +164,7 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // iv V read twice, is one of the player's eight, known now as the seed; 1,794 held before 2/4 and 2/2 were among
     // the band's meters on top of v0.25.0, #652, over its 8,408; 280 and 1,827 before cells v0.31.0, whose Pop's two seeds,
     // I V vi IV and I IV V I, are two of the player's eight, known now as the seeds, yggi/cells#947)
-    expect([fresh.length, players.length - fresh.length]).toEqual([200, 1907]);
+    expect([fresh.length, players.length - fresh.length]).toEqual([207, 1896]);
     for (const { filing, id } of fresh) {
       expect(filing.source).toBe(PLAYER);
       const layer = PLAYED.find((r) => r.harmonyFilings.some((f) => f.id === id))!.learning!.layer;
