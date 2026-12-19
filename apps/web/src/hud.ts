@@ -7,7 +7,7 @@
  * numbers. The components lay it out and read nothing else.
  *
  * Every bar is shown the same way, whether it is heard, ahead or in the
- * song map: a `BarView`, and a section is its `SECTION_BARS`. Before anything is
+ * song map: a `BarView`, and a section is its bars (8, or its own count, #777). Before anything is
  * heard, the bar shown is the one the band opens on, from the same
  * forecast that then plays.
  *
@@ -23,7 +23,8 @@
  */
 
 import {
-  SECTION_BARS,
+  barOfSection,
+  sectionAt,
   SONG_CLOCK,
   type Axis,
   type ForecastBar,
@@ -97,8 +98,10 @@ export interface BarView {
     readonly rhythm: string | null;
     readonly clave: string | null;
   };
-  /** From 0 to `SECTION_BARS` - 1. */
+  /** From 0 to its section's count of bars - 1 (8, or its own, #777). */
   readonly barInSection: number;
+  /** Its section's count of bars, where it isn't `SECTION_BARS` (#777). */
+  readonly sectionBars?: number;
   readonly section: string;
   /** The meter it is in, which its bar's steps and pulses are of. */
   readonly meter: Meter;
@@ -423,7 +426,7 @@ export function hudOf({
     beat: heard === null ? null : clock.beatInBar(heard),
     chord: here && sounding ? chordView(sounding, here) : null,
     next: here ? bars.slice(at + 1, at + 1 + NEXT_BARS).map(barView) : [],
-    sections: here ? sectionViews(bars, Math.floor(here.bar / SECTION_BARS), barView) : [],
+    sections: here ? sectionViews(bars, here, barView) : [],
     style: styleView(track, heard ?? 0, tempoNudge, clock),
     heading: bars.at(-1)?.plan.key ?? null,
     headingMelodic: bars.at(-1)?.plan.melodic ?? null,
@@ -567,16 +570,21 @@ function museLines(
   return lines;
 }
 
-/** The sections from `first` on, as far as the bars hold all of each. */
+/** The sections from `here`'s on, each as long as its first bar's plan says (#777), as far as the bars hold all of each. */
 function sectionViews(
   bars: readonly ForecastBar[],
-  first: number,
+  here: ForecastBar,
   barView: (bar: ForecastBar) => BarView,
 ): SectionView[] {
   const byBar = new Map(bars.map((b) => [b.bar, b]));
   const sections: SectionView[] = [];
-  for (let index = first; sections.length < SECTIONS; index++) {
-    const own = Array.from({ length: SECTION_BARS }, (_, i) => byBar.get(index * SECTION_BARS + i));
+  let { index, start } = sectionAt(here.plan.section, here.bar);
+  for (; sections.length < SECTIONS; index++) {
+    const head = byBar.get(start);
+    if (!head) break;
+    const length = sectionAt(head.plan.section, start).bars;
+    const own = Array.from({ length }, (_, i) => byBar.get(start + i));
+    start += length;
     if (!own.every((b) => b !== undefined)) break;
     const views = own.map(barView);
     const before = sections.at(-1);
@@ -608,7 +616,8 @@ function chordView(
 function barViewOf(bar: ForecastBar, credited: (attribution: Attribution) => Credit): BarView {
   return {
     bar: bar.bar,
-    barInSection: bar.bar % SECTION_BARS,
+    barInSection: barOfSection(bar.plan.section, bar.bar),
+    ...(bar.plan.section.bars === undefined ? {} : { sectionBars: bar.plan.section.bars }),
     sectionIndex: bar.plan.section.index,
     fragments: {
       meter: bar.plan.meterFragment ?? null,

@@ -69,13 +69,29 @@ export function barOfSection(section: Section, bar: number): number {
 }
 
 /**
+ * The section a bar of the clock falls in, as the band counts it from a section's plan (#777): that section, or a whole
+ * number of its lengths on, where a held loop played it again past its end (#628). Its index, first bar and count of
+ * bars.
+ */
+export function sectionAt(
+  section: Section,
+  bar: number,
+): { readonly index: number; readonly start: number; readonly bars: number } {
+  const bars = sectionBars(section);
+  const laps = Math.floor((bar - sectionStart(section)) / bars);
+  return { index: section.index + laps, start: sectionStart(section) + laps * bars, bars };
+}
+
+/**
  * The section's bounds as a plan writes them (#777): its start and its count of bars each written only where it differs
  * from what its index gives, so a song of 8-bar sections reads as it did.
  */
 export function bounded(section: Section, start: number, bars: number): Section {
-  const { start: _start, bars: _bars, ...rest } = section;
+  const { type, index, song } = section;
   return {
-    ...rest,
+    type,
+    index,
+    ...(song === undefined ? {} : { song }),
     ...(start === section.index * SECTION_BARS ? {} : { start }),
     ...(bars === SECTION_BARS ? {} : { bars }),
   };

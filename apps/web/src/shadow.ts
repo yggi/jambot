@@ -94,6 +94,8 @@ import {
   clockOf,
   clockOfTransport,
   laidClock,
+  sectionAt,
+  sectionBars,
   tempoMap,
   valueIn,
   withMeter,
@@ -130,7 +132,10 @@ export type TextsFrom = 'asked' | 'scored';
 /** How many cost samples the readout keeps, the latest. */
 const SAMPLES_KEPT = 5000;
 
-/** The bar of a section, by its place, at which the band composing it asks for the next section's text: the middle one. */
+/**
+ * The bar of a section, by its place, at which the band composing it asks for the next section's text: the middle one
+ * of an 8-bar section, and as early in a longer one (#777).
+ */
 export const ASKED_AT = SECTION_BARS / 2;
 
 /** A cost's spread over its samples, in milliseconds. */
@@ -601,8 +606,9 @@ export class Shadow {
     bar: BandBar,
     { env: laidWith, next: env = laidWith, carried, envFrom }: ShadowTick,
   ): string {
-    const section = Math.floor(bar.bar / SECTION_BARS);
-    const last = (section + 1) * SECTION_BARS - 1;
+    // (the section on the clock: a bar a loop plays again carries the plan, and its place, of the bar it repeats)
+    const here = sectionAt(bar.plan.section, bar.bar);
+    const last = here.start + here.bars - 1;
     const end = carried.finale.bar === null ? last : Math.min(last, carried.finale.bar);
     const digest = this.#keep(bar);
     const foreseen = this.#foreseen(bar.bar);
@@ -612,15 +618,15 @@ export class Shadow {
       const ahead = this.#forecast(() => env, carried, bar.bar + 1, end);
       this.#state([bar, ...ahead], carried, asked);
     }
-    if (bar.bar % SECTION_BARS === ASKED_AT && !carried.finale.asked) {
+    if (bar.bar - here.start === ASKED_AT && !carried.finale.asked) {
       const first = last + 1;
       const walked = envFrom?.(first) ?? env;
-      const bars = this.#forecast(
-        (b) => (b > first ? walked : env),
-        carried,
-        first,
-        first + SECTION_BARS - 1,
-      );
+      const envAt = (b: number) => (b > first ? walked : env);
+      // (a section of 8 bars, else as many as its first bar's plan says, forecast again to its end, #777)
+      const eight = this.#forecast(envAt, carried, first, first + SECTION_BARS - 1);
+      const length = eight[0] ? sectionBars(eight[0].plan.section) : SECTION_BARS;
+      const bars =
+        length === SECTION_BARS ? eight : this.#forecast(envAt, carried, first, first + length - 1);
       this.#counted.ahead++;
       this.#state(bars, carried, 'ahead');
     }

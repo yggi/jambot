@@ -32,12 +32,12 @@ import {
   type LearnedLayer,
   NOTHING_LATELY,
   NO_LEAN,
-  SECTION_BARS,
   SHARE_BARS,
   bandOf,
   heardTexts,
   leanAt,
   playedInto,
+  sectionAt,
   regulated,
   shareOf,
   withLean,
@@ -87,8 +87,8 @@ export class Hearing {
   #clock: () => number;
   #lately: Lately = NOTHING_LATELY;
   #heard = new Map<number, BarRecognition>();
-  /** The players' entropy at each section's last bar composed and not yet read. */
-  #entropy = new Map<number, number>();
+  /** Each section's last bar composed and not yet read: the players' entropy there, the section's index and its count of bars (#777). */
+  #entropy = new Map<number, { entropy: number; section: number; bars: number }>();
   /** Each bar's cost on the page's thread so far, until its answer is taken. */
   #main = new Map<number, number>();
   /** The bar the band composes next, as of the latest bars composed. */
@@ -149,8 +149,14 @@ export class Hearing {
       const lately = this.#lately;
       this.#lately = playedInto(lately, texts);
       this.#nextBar = Math.max(this.#nextBar, bar.bar + 1);
-      if (bar.bar % SECTION_BARS === SECTION_BARS - 1)
-        this.#entropy.set(bar.bar, entropyAt(bar.bar));
+      // (the section on the clock: a bar a loop plays again carries its plan from the bar it repeats)
+      const here = sectionAt(bar.plan.section, bar.bar);
+      if (bar.bar === here.start + here.bars - 1)
+        this.#entropy.set(bar.bar, {
+          entropy: entropyAt(bar.bar),
+          section: here.index,
+          bars: here.bars,
+        });
       const bench = { meter: bar.plan.meter, meterFragment: bar.plan.meterFragment };
       const ask = { bar: bar.bar, texts, bench, layer, lately };
       this.#main.set(bar.bar, 0);
@@ -166,7 +172,8 @@ export class Hearing {
     if (!this.#main.has(bar)) return;
     const t0 = this.#clock();
     this.#heard.set(bar, recognition);
-    if (bar % SECTION_BARS === SECTION_BARS - 1) this.#read(bar);
+    const end = this.#entropy.get(bar);
+    if (end) this.#read(bar, end);
     const main = this.#main.get(bar)! + (this.#clock() - t0);
     this.#main.delete(bar);
     this.#costs.push({ bar, main, ear: cost });
@@ -178,24 +185,28 @@ export class Hearing {
     this.#costs[this.#costs.length - 1] = { ...cost, main: cost.main + main };
   }
 
-  /** The section ending at `last` read: its share over the last `SHARE_BARS`, the controller after it, and its lean from the first section it can reach. */
-  #read(last: number) {
-    const section = Math.floor(last / SECTION_BARS);
+  /**
+   * The section ending at `last` read: its share over the last `SHARE_BARS`, the controller after it, and its lean from
+   * the first section it can reach, the sections after it taken as long as it is (#777: their own lengths are not yet
+   * composed).
+   */
+  #read(
+    last: number,
+    { entropy, section, bars }: { entropy: number; section: number; bars: number },
+  ) {
     const window: BarRecognition[] = [];
     for (let bar = last - SHARE_BARS + 1; bar <= last; bar++) {
       const heard = this.#heard.get(bar);
       if (heard) window.push(heard);
       // (what the next reading hears again stays)
-      if (bar <= last - SHARE_BARS + SECTION_BARS) this.#heard.delete(bar);
+      if (bar <= last - SHARE_BARS + bars) this.#heard.delete(bar);
     }
     const share = shareOf(window);
-    const entropy = this.#entropy.get(last) ?? 0;
     this.#entropy.delete(last);
     this.#homeostat = regulated(this.#homeostat, share, entropy);
-    let reach = section + LEAN_AHEAD;
-    while ((reach - 1) * SECTION_BARS + ASKED_AT < this.#nextBar) reach++;
-    if (reach > section + LEAN_AHEAD) this.#late++;
-    const from = reach * SECTION_BARS;
+    let from = last + 1 + (LEAN_AHEAD - 1) * bars;
+    while (from - bars + ASKED_AT < this.#nextBar) from += bars;
+    if (from > last + 1 + (LEAN_AHEAD - 1) * bars) this.#late++;
     const leans = withLean(this.#leans, from, this.#homeostat.lean);
     this.#sections.push({ section, share, entropy, lean: leanAt(leans, from), from });
     if (this.#sections.length > KEPT_SECTIONS) this.#sections.shift();
