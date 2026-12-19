@@ -260,6 +260,18 @@
     font-weight: 800;
     letter-spacing: 0;
   }
+  /* The ink's edge round the pitch's colour, under it: the light page's letters read (app.css --pitch-edge). */
+  .spell b {
+    text-shadow:
+      0.04em 0 var(--pitch-edge),
+      -0.04em 0 var(--pitch-edge),
+      0 0.04em var(--pitch-edge),
+      0 -0.04em var(--pitch-edge),
+      0.03em 0.03em var(--pitch-edge),
+      -0.03em -0.03em var(--pitch-edge),
+      0.03em -0.03em var(--pitch-edge),
+      -0.03em 0.03em var(--pitch-edge);
+  }
   .over .spell {
     gap: 0.45em;
   }
