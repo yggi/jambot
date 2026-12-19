@@ -36,6 +36,12 @@ import {
  * sounds, against what the host sounds, on the clock both pages share.
  */
 
+/**
+ * Each check's time limit: the checks that wait for both pages to play `BARS_COMPARED` bars take 28 to 30 s on CI,
+ * at Playwright's default limit of 30 s (#810), so twice that. A check that needs longer sets its own.
+ */
+test.describe.configure({ timeout: 60_000 });
+
 /** The lobby server `playwright.config.ts` starts. */
 const LOBBY = 'ws://localhost:4319';
 
@@ -179,7 +185,9 @@ async function inStep(
       const end = performance.now() + ms;
       while (performance.now() < end);
     }, STALL);
-  await client.waitForTimeout(3000);
+  // Six seconds after the hold, so a loaded runner, its host stalling a dozen times, still settles more than 40 notes:
+  // three gave 35 and 40 where 69 to 90 is usual (#810).
+  await client.waitForTimeout(6000);
 
   // Each page's notes are read one after the other, and a note is heard
   // only once five pairings after it are sampled, so the last notes of the

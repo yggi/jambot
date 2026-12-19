@@ -28,6 +28,11 @@ const phases = (times: number[], bpm: number) =>
       : NaN;
   });
 
+/**
+ * How long, in milliseconds, a start may take to reach the second bar at Synth-pop's 108 bpm: the count-in's bar and
+ * the first, 4.4 s, after the rig compiles; 5 s was missed on a loaded runner (#810), so 10.
+ */
+const WARM_START = 10_000;
 const start = (page: Page) => page.getByRole('button', { name: 'Start the band' }).click();
 
 /**
@@ -478,7 +483,7 @@ test('takes a motif typed on the computer keys, and the lead plays it back from 
   await openCard(page, 'Muse');
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await start(page);
-  await expect(transport(page).getByText('Intro 2/8')).toBeVisible({ timeout: 5000 });
+  await expect(transport(page).getByText('Intro 2/8')).toBeVisible({ timeout: WARM_START });
   // Synth-pop at 108 bpm: a step is 15 / 108 s. Three notes four steps apart, in one bar.
   const step = 15 / 108;
   for (const key of ['a', 'd', 'g']) {
@@ -590,7 +595,7 @@ for (const input of INPUTS)
     await input.ready(page);
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
     await start(page);
-    await expect(transport(page).getByText('Intro 2/8')).toBeVisible({ timeout: 5000 });
+    await expect(transport(page).getByText('Intro 2/8')).toBeVisible({ timeout: WARM_START });
     // Synth-pop at 108 bpm: three notes four steps apart, in one bar.
     const step = 15 / 108;
     for (const note of [69, 72, 76]) {
