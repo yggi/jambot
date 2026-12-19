@@ -22,6 +22,9 @@
   --glyph-size: 52px;
   /* The glyph's size where height is short (a phone on its side): the two lines of a compact summary. */
   --glyph-compact: 40px;
+  /* The edge round a letter in its pitch's colour (`Song.svelte`): the pitch colours are one lightness on both pages
+     (the hub's contract, v2), too light to read alone on this one, so the ink outlines them; none on the dark page. */
+  --pitch-edge: color-mix(in oklab, var(--ink) 70%, transparent);
   /* The band's voices, as the roll outlines them: the band's amber, a shade each, so who plays reads as the band. */
   --voice-lead: #3b2a0a;
   --voice-comp: #9a6200;
@@ -40,6 +43,7 @@
     --on-amber: #131a2e;
     --teal: #6fd3c1;
     --teal-bg: #193a3a;
+    --pitch-edge: transparent;
     --source-0: #6fd3c1;
     --source-1: #b3a1ff;
     --source-2: #ff8fb8;
@@ -57,6 +61,7 @@
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
+  --pitch-edge: transparent;
   --bg: #131a2e;
   --surface: #1c2440;
   --ink: #ede7da;
