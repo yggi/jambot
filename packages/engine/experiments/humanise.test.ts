@@ -27,6 +27,7 @@ import {
   stepMs,
   syncopatedPattern,
   passingRate,
+  BAR_CHORDS,
   slipRate,
 } from './humanise.ts';
 
@@ -544,6 +545,36 @@ describe('a slip the hand corrects at once, left out (E17, #747)', () => {
     for (const jitterMs of [10, 20]) {
       const { passing, dropped } = passingRate({ lateMs: 0, jitterMs }, KEY);
       expect([passing, dropped]).toEqual([5995, 0]);
+      expect(dropped / passing).toBeLessThanOrEqual(0.02);
+    }
+  });
+});
+
+describe('a slip off the chord in force, left out (E17, #580 rung 5)', () => {
+  // (the bar's chords, A minor's i then iv, `BAR_CHORDS`; a slip is a neighbour off the chord, on the key or not)
+  const slips = [0, 10, 20].map((ms) => slipRate(ms, KEY, 1, BAR_CHORDS));
+
+  it('leaves out 100 %, 94.5 % and 95.6 % of the slips planted before half the chord tones at 0, 10 and 20 ms, and no note meant (bound: at least 90 %)', () => {
+    expect(slips.map((r) => [r.planted, r.dropped, r.meantDropped])).toEqual([
+      [1524, 1524, 0],
+      [1596, 1509, 0],
+      [1596, 1526, 0],
+    ]);
+    for (const rate of slips) expect(rate.dropped / rate.planted).toBeGreaterThanOrEqual(0.9);
+  });
+
+  it('reads a slipped bar as the pattern played exactly in 99.3 %, 84.2 % and 63.9 % of bars, and an unslipped one as it does against the key alone', () => {
+    expect(slips.map((r) => [r.bars, r.right, r.rightUnslipped])).toEqual([
+      [890, 884, 890],
+      [890, 749, 888],
+      [890, 569, 765],
+    ]);
+  });
+
+  it('keeps every passing sixteenth off the chord a tight hand plays, on the key or not, at 10 ms and at 20 ms (bound: at most 2 % left out)', () => {
+    for (const jitterMs of [10, 20]) {
+      const { passing, dropped } = passingRate({ lateMs: 0, jitterMs }, KEY, 1, BAR_CHORDS);
+      expect([passing, dropped]).toEqual([11400, 0]);
       expect(dropped / passing).toBeLessThanOrEqual(0.02);
     }
   });
