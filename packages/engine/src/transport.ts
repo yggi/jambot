@@ -102,6 +102,7 @@ import {
   keptAfter,
   muse,
 } from './muse.ts';
+import { chordsInForce } from './missteps.ts';
 import { type HeardDrumBar, heardDrums } from './muse-groove.ts';
 import { type HeardLineBar, heardBass } from './muse-line.ts';
 import { type HeardLeadBar, heardLead } from './muse-lead.ts';
@@ -594,7 +595,15 @@ function listen(
     bassBars = [...bassBars, ...lows];
     bass = bass.filter((n) => clock.barAt(heardStep(n)) > bar);
     const judgements = [
-      ...judgeBar(pending, bar, key, 'phrases', clock, hands),
+      ...judgeBar(
+        pending,
+        bar,
+        key,
+        'phrases',
+        clock,
+        hands,
+        chordsInForce(clock, bar, chords, after),
+      ),
       ...remote.filter((r) => r.bar === bar).map((r) => r.judgement),
     ];
     // (a lead: each motif judged, of a source not heard as a bass in the bar)

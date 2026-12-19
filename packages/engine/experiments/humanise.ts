@@ -46,6 +46,7 @@ import {
   phrasesOf,
   onKey,
   withoutMissteps,
+  type PitchClassesAt,
 } from '../src/index.ts';
 import { METERS, heightOf } from '@jambot/theory';
 const METERS_4_4 = METERS['4/4'];
@@ -751,6 +752,15 @@ export const SLIP_MS = [15, 60] as const;
 /** The share of a pattern's notes a slip is planted before: one in two. */
 export const SLIP_SHARE = 0.5;
 
+/**
+ * Two chords over the bar measured, for the slips read against the chord in force (#580 rung 5): A minor's i (A C E)
+ * over its first half and iv (D F A) over its second, and the key alone outside it.
+ */
+export const BAR_CHORDS: PitchClassesAt = (position) => {
+  if (position < barStart(BAR) || position >= barStart(BAR + 1)) return null;
+  return position - barStart(BAR) < BAR_STEPS / 2 ? [9, 0, 4] : [2, 5, 9];
+};
+
 /** A bar with slips planted: what was heard, and which of its notes are the slips. */
 export interface Slipped {
   readonly heard: HeardNote[];
@@ -769,12 +779,16 @@ export function slipped(
   key: Key,
   seed: number,
   trial: number,
+  chordAt?: PitchClassesAt,
 ): Slipped {
   const heard: HeardNote[] = [];
   const slips = new Set<HeardNote>();
   for (const [i, n] of humanise(exact, sloppiness, seed, trial).entries()) {
     const rng = keyedRng(seed, trial, 1000 + i);
-    const off = [-1, 1, -2, 2].map((d) => n.note + d).filter((m) => !onKey(m, key));
+    // (with chords, a slip is off the chord in force, on the key or not, before a note on it: what a player meant)
+    const chord = chordAt?.(n.position);
+    const fits = (m: number) => (chord ? chord.includes(((m % 12) + 12) % 12) : onKey(m, key));
+    const off = fits(n.note) ? [-1, 1, -2, 2].map((d) => n.note + d).filter((m) => !fits(m)) : [];
     if (off.length === 0 || rng() >= SLIP_SHARE) {
       heard.push(n);
       continue;
@@ -805,7 +819,12 @@ export interface SlipRate {
  * `withoutMissteps` leaves out, how many notes meant it leaves out too, and the bars the Muse's own judgement (`judgeBar`,
  * which leaves them out) reads as the pattern played exactly, slipped and not.
  */
-export function slipRate(sloppiness: number, key: Key, seed = 1): SlipRate {
+export function slipRate(
+  sloppiness: number,
+  key: Key,
+  seed = 1,
+  chordAt?: PitchClassesAt,
+): SlipRate {
   let [planted, dropped, meantDropped, bars, right, rightUnslipped] = [0, 0, 0, 0, 0, 0];
   for (let index = 0; index < PATTERNS; index++) {
     const exact = played(pattern(index), BAR, index);
@@ -817,8 +836,15 @@ export function slipRate(sloppiness: number, key: Key, seed = 1): SlipRate {
       read.degrees.join() === target.degrees.join() &&
       read.accidentals.join() === target.accidentals.join();
     for (let trial = 0; trial < TRIALS; trial++) {
-      const { heard, slips } = slipped(exact, sloppiness, key, seed, index * TRIALS + trial);
-      const kept = new Set(withoutMissteps(heard, key));
+      const { heard, slips } = slipped(
+        exact,
+        sloppiness,
+        key,
+        seed,
+        index * TRIALS + trial,
+        chordAt,
+      );
+      const kept = new Set(withoutMissteps(heard, key, chordAt));
       planted += slips.size;
       for (const n of heard)
         if (!kept.has(n)) {
@@ -826,9 +852,11 @@ export function slipRate(sloppiness: number, key: Key, seed = 1): SlipRate {
           else meantDropped++;
         }
       bars++;
-      if (same(motifOf(judgeBar(heard, BAR, key)))) right++;
+      const judged = (notes: HeardNote[]) =>
+        judgeBar(notes, BAR, key, 'phrases', SONG_CLOCK, undefined, chordAt);
+      if (same(motifOf(judged(heard)))) right++;
       const plain = humanise(exact, sloppiness, seed, index * TRIALS + trial);
-      if (same(motifOf(judgeBar(plain, BAR, key)))) rightUnslipped++;
+      if (same(motifOf(judged(plain)))) rightUnslipped++;
     }
   }
   return { planted, dropped, meantDropped, bars, right, rightUnslipped };
@@ -867,15 +895,20 @@ export function passingRate(
   hand: Hand,
   key: Key,
   seed = 1,
+  chordAt?: PitchClassesAt,
 ): { readonly passing: number; readonly dropped: number } {
   let [passing, dropped] = [0, 0];
   for (let index = 0; index < PATTERNS; index++) {
     const run = passingRun(index, key);
     for (let trial = 0; trial < TRIALS; trial++) {
       const heard = handed(run, hand, seed, index * TRIALS + trial);
-      const kept = new Set(withoutMissteps(heard, key));
-      for (const n of heard)
-        if (!onKey(n.note, key)) {
+      const kept = new Set(withoutMissteps(heard, key, chordAt));
+      // (a passing note is off the key, or, with chords, off the chord in force where it was meant)
+      for (const [i, n] of heard.entries())
+        if (
+          !onKey(n.note, key) ||
+          (chordAt && !chordAt(run[i]!.position)!.includes(((n.note % 12) + 12) % 12))
+        ) {
           passing++;
           if (!kept.has(n)) dropped++;
         }

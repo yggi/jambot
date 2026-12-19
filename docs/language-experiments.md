@@ -319,7 +319,9 @@ run; the others have.
     Planted before half a pattern's notes, a neighbour off the key struck where the note was meant and the note meant 15 to 60 ms later, every one of 2,642 slips is left out at 0, 10 and 20 ms, and no note meant (bound: at least 90 %).
     A slipped bar reads as the pattern played exactly in 96.7 %, 85.5 % and 63.3 % of 890 bars, against 100 %, 99.8 % and 86.0 % with no slip: the note meant comes up to 60 ms late.
     A tight hand's chromatic passing sixteenths, a whole step before their neighbour, are all kept: 0 of 5,995 left out at 10 ms and at 20 ms (bound: at most 2 %).
-    Off the chord isn't read yet: the reader holds no chord where it hears, which the lift into cells brings (rung 7, yggi/cells#512).
+    **Off the chord** (#580 rung 5, through cells' `chordAt` since rung 7): the transport gives the Muse the chord in force over the bar it judges and the bar after (`chordsInForce`), and a note is read against it there, against the key elsewhere.
+    Over the bar's chords (`BAR_CHORDS`, A minor's i then iv), a neighbour off the chord, on the key or not, planted before half the chord tones, is left out in 1,524 of 1,524 at 0 ms, 1,509 of 1,596 (94.5 %) at 10 ms and 1,526 of 1,596 (95.6 %) at 20 ms, and no note meant (bound: at least 90 %); a slipped bar reads as played in 99.3 %, 84.2 % and 63.9 %, an unslipped one as against the key alone.
+    A tight hand's passing sixteenths off the chord, on the key or not, are all kept: 0 of 11,400 left out at 10 ms and at 20 ms (bound: at most 2 %).
 
 - **E18. The lead driven by the style** (T4; #168 step 2), in
   [`packages/engine/experiments/lead-style.ts`](../packages/engine/experiments/lead-style.ts)

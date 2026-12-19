@@ -55,7 +55,7 @@ import { A_HAND, phrasesOf, readHeardWithMargins } from '@yggi/cells/repository'
 import { SONG_CLOCK, type SongClock } from './events.ts';
 import { fold } from './fading.ts';
 import { type Key, keyHelix } from './key.ts';
-import { withoutMissteps } from './missteps.ts';
+import { type PitchClassesAt, withoutMissteps } from './missteps.ts';
 import type { Machine } from './machine.ts';
 import { type Hands, NO_HANDS, priorOf } from './hand.ts';
 
@@ -163,7 +163,8 @@ export interface HeardBar {
  * what is judged are this. Each source is read under its hand's memory
  * where `hands` has one (`hand.ts`, #580), else as a hand not yet heard.
  * Where the key is given, a misstep the player corrected at once is left out
- * first (`withoutMissteps`, #747).
+ * first (`withoutMissteps`, #747), against the chord in force where `chordAt`
+ * gives one (#580 rung 5).
  */
 export function heardInBar(
   notes: readonly HeardNote[],
@@ -172,10 +173,11 @@ export function heardInBar(
   clock: SongClock = SONG_CLOCK,
   hands: Hands = NO_HANDS,
   key?: Key,
+  chordAt?: PitchClassesAt,
 ): HeardBar[] {
   const edge = clock.barStart(bar + 1);
   const before = notes.filter((n) => n.position < edge);
-  const upTo = key ? withoutMissteps(before, key) : before;
+  const upTo = key ? withoutMissteps(before, key, chordAt) : before;
   const sources = [...new Set([...heardIn(upTo, bar, clock), ...upTo].map((n) => n.source))];
   return sources.flatMap((source): HeardBar[] => {
     const own = upTo.filter((n) => n.source === source);
@@ -195,7 +197,7 @@ export function heardInBar(
   });
 }
 
-/** Each source's notes in a bar, judged, in the order their first notes arrived (`heardInBar`). */
+/** Each source's notes in a bar, judged, in the order their first notes arrived (`heardInBar`); its missteps read against `chordAt`'s chord in force where given. */
 export function judgeBar(
   notes: readonly HeardNote[],
   bar: number,
@@ -203,8 +205,9 @@ export function judgeBar(
   reading: Reading = 'phrases',
   clock: SongClock = SONG_CLOCK,
   hands: Hands = NO_HANDS,
+  chordAt?: PitchClassesAt,
 ): Judgement[] {
-  return heardInBar(notes, bar, reading, clock, hands, key).map(
+  return heardInBar(notes, bar, reading, clock, hands, key, chordAt).map(
     ({ source, notes: heard, confidence }) => judge(source, heard, bar, key, clock, confidence),
   );
 }
