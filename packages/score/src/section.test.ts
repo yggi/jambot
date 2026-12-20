@@ -17,6 +17,7 @@ import {
   PRESETS,
   TOM_NOTES,
   SECTION_BARS,
+  sectionBars,
   LEAD_LEVEL,
   MISS_DISTANCE,
   type MeterSwing,
@@ -134,9 +135,12 @@ function sections(name: string, seed: number, count: number, found = false): Ban
     carried = made.carried;
     return made.output;
   });
-  return Array.from({ length: count / SECTION_BARS }, (_, i) =>
-    bars.slice(i * SECTION_BARS, (i + 1) * SECTION_BARS),
-  );
+  // (each section whole, as long as its plan says, 8 bars or a lap's 12, #777; one the count cuts short left out)
+  const out: BandBar[][] = [];
+  for (const bar of bars)
+    if (out.at(-1)?.[0]!.plan.section.index === bar.plan.section.index) out.at(-1)!.push(bar);
+    else out.push([bar]);
+  return out.filter((section) => section.length === sectionBars(section[0]!.plan.section));
 }
 
 /** The bars with a tempo that glides through them, a bpm higher each bar. */
@@ -689,8 +693,9 @@ describe('what the composer took, written as its `from` line (#531, yggi/cells#7
         }
     // (18 of 24 at cells v0.25.1, where a section whose rim wins a step of the clave writes it out, shown below; in
     // #655's songs every one of these sections plays its clave whole, 16 of 16, of 192 stated, 184 before cells v0.31.0's
-    // Pop)
-    expect([stated, claves, taken]).toEqual([192, 16, 16]);
+    // Pop; 190 since a section is as long as its progression's lap, #777, so Blues shuffle's 32 bars are 3 whole sections,
+    // 12, 8 and 12 bars, 192 before)
+    expect([stated, claves, taken]).toEqual([190, 16, 16]);
     // (every preset's sections written and read back, the package's heaviest: 10.4 s alone, 8.9 s before the found parts,
     // #540, #643, #644, #646, whose fills, endings and scales each section finds; about eight times that, as the
     // package's timeout is for its slowest, #325, where 20 s timed it out on CI at 20.7 s)
@@ -813,23 +818,26 @@ describe('a part the composer took, written as its `from` line with the band’s
     // times whole and Pop's four chords once over)
     // (50 whole and 33 over since cells v0.37.0, 52 and 30 before: a style's name carries its area, cells decision 132,
     // so Synth-pop and Deep house find Pop's authentic cadence among their progressions on offer)
+    // (95 sections, 50 whole and 32 over since a section is as long as its progression's lap, #777: Blues shuffle's 32
+    // bars are its intro and a solo of 12 bars, each the twelve-bar blues taken whole, and a chorus of 8; 96, 50 and 33
+    // before, where a section started at the lap's 9th bar took it over)
     expect(count([1])).toEqual({
       'harmony whole': 50,
-      'harmony over': 33,
-      'bass over': 96,
-      'lead over': 96,
-      'drums over': 96,
+      'harmony over': 32,
+      'bass over': 95,
+      'lead over': 95,
+      'drums over': 95,
     });
     // (85, 65 and 184 before cells v0.31.0, whose Pop adds 8 sections and whose Waltz takes Pop's progressions at seed
     // 2, yggi/cells#947, #764; 45, 30 and 92 at seed 1, before Pop's 4)
     // (89 whole since #761, 91 before, Blues shuffle's twelve-bar blues; 87 and 79 since cells v0.37.0, 89 and 75
-    // before, as at seed 1)
+    // before, as at seed 1; 87 and 77 of 190 since a section is as long as its progression's lap, #777, 79 of 192 before)
     expect(count([1, 2])).toEqual({
       'harmony whole': 87,
-      'harmony over': 79,
-      'bass over': 192,
-      'lead over': 192,
-      'drums over': 192,
+      'harmony over': 77,
+      'bass over': 190,
+      'lead over': 190,
+      'drums over': 190,
     });
   });
 
@@ -1274,5 +1282,24 @@ describe('the click a client passes its band (#765)', () => {
     const clicked = withClick(text);
     expect(withClick(clicked)).toBe(clicked);
     expect(withClick('&bar meter("4/4") step=120bpm')).toBe('&bar meter("4/4") step=120bpm');
+  });
+});
+
+describe('a section as long as its progression’s lap (#777)', () => {
+  it('writes every twelve-bar blues section at Blues shuffle, seeds 1 and 2, 96 bars, as its 12 bars, the blues taken whole by its `from` line', () => {
+    let blues = 0;
+    for (const seed of [1, 2])
+      for (const bars of sections('Blues shuffle', seed, 96, true)) {
+        if (bars[0]!.derivedFrom?.harmony !== 'twelve_bar') continue;
+        blues++;
+        const text = sectionTextOf(sectionAsCells(bars, { tempo: 'first' }));
+        const at = `seed ${seed} bar ${bars[0]!.bar}`;
+        expect(bars.length, at).toBe(12);
+        expect(text, at).toMatch(/^&harm from twelve_bar &key$/m);
+        const played = playSection(text, bars);
+        for (const [i, bar] of bars.entries())
+          expect(mismatches(writtenNotes(bar), played.bars[i]!.notes, true), at).toEqual([]);
+      }
+    expect(blues).toBe(12);
   });
 });

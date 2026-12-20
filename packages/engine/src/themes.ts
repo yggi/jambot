@@ -1,7 +1,7 @@
 /**
  * Themes: the harmony a section plays, as degrees of its key.
  *
- * A theme is eight bars of chord slots, or a progression's lap of its own (12, `Plan.lapBar`, #761). Each slot is a degree of the key,
+ * A theme is eight bars of chord slots, or a progression's lap of its own (12, #761), which its section plays whole (#777). Each slot is a degree of the key,
  * or a stack written on one, a secondary dominant among them (#761), and starts on step 0 or on the
  * bar's half, step 8. There are three kinds: A for the grooves and drops, B
  * for contrast (the bridge and the breakdown), and a fresh one for each

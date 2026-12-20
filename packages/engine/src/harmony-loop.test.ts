@@ -347,39 +347,44 @@ function play(bars: number, style: Style, extra: Partial<BandEnv> = {}, seed = 1
   });
 }
 
-describe('a lap of 12 bars runs on through the sections that play it (#761)', () => {
+describe('a section as long as its progression’s lap: the twelve-bar blues 12 bars (#777)', () => {
   const BLUES = PRESETS.find((p) => p.name === 'Blues shuffle')!;
+  const LAP = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
 
-  it('plays the twelve-bar blues at Blues shuffle, held at entropy 0, seeds 1 and 2, over 48 bars: its 12 chords in order, a lap running on through the A sections in a row and from its top after the B', () => {
-    const LAP = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
+  /** Each section of a run: its kind, its progression, its bars' first degrees. */
+  const sectionsOf = (bars: ReturnType<typeof planned>) => {
+    const sections: { kind: string; fragment: string | null; degrees: number[] }[] = [];
+    bars.forEach(({ bar, plans }, i) => {
+      if (i === 0 || bar.plan.section.index !== bars[i - 1]!.bar.plan.section.index)
+        sections.push({
+          kind: bar.plan.section.type,
+          fragment: plans.progressionFragment,
+          degrees: [],
+        });
+      const first = bar.chords[0]!.slot;
+      sections.at(-1)!.degrees.push('degree' in first ? first.degree : -1);
+    });
+    return sections;
+  };
+
+  it('plays every section of the twelve-bar blues at Blues shuffle, held at entropy 0, seeds 1 and 2, over 96 bars, as whole laps from its first chord to its last: 0 cut short', () => {
     for (const seed of [1, 2]) {
-      const bars = planned(BLUES, seed, 48, { harmonies: HARMONY_REPOSITORY });
-      // (each section's progression and the bar of its lap it starts on: intro, chorus, three solos, chorus)
-      expect(
-        range(6).map((s) => {
-          const { bar, plans } = bars[s * SECTION_BARS]!;
-          return `${bar.plan.section.type} ${plans.progressionFragment} ${bar.plan.lapBar ?? 0}`;
-        }),
-        `seed ${seed}`,
-      ).toEqual([
-        'intro twelve_bar 0',
-        'chorus null 0',
-        'solo twelve_bar 0',
-        'solo twelve_bar 8',
-        'solo twelve_bar 4',
-        'chorus null 0',
-      ]);
-      // (the chord of each bar the blues plays, a run of them where they follow on: the intro's 8 bars of the lap, and
-      // the three solos' 24 bars, the lap twice)
-      const runs: number[][] = [];
-      bars.forEach(({ bar, plans }, i) => {
-        if (plans.progressionFragment !== 'twelve_bar') return;
-        const degree = bar.chords.map((c) => ('degree' in c.slot ? c.slot.degree : -1));
-        if (i === 0 || bars[i - 1]!.plans.progressionFragment !== 'twelve_bar') runs.push([]);
-        runs.at(-1)!.push(...degree);
-      });
-      expect(runs, `seed ${seed}`).toEqual([LAP.slice(0, 8), [...LAP, ...LAP]]);
+      const sections = sectionsOf(planned(BLUES, seed, 96, { harmonies: HARMONY_REPOSITORY }));
+      // (the last section may run past the 96 bars)
+      const whole = sections.slice(0, -1);
+      const blues = whole.filter((s) => s.fragment === 'twelve_bar');
+      expect(blues.length, `seed ${seed}`).toBeGreaterThan(1);
+      for (const { degrees } of blues) expect(degrees, `seed ${seed}`).toEqual(LAP);
+      for (const s of whole.filter((s) => s.fragment !== 'twelve_bar'))
+        expect(s.degrees.length, `seed ${seed}`).toBe(SECTION_BARS);
     }
+  });
+
+  it('keeps every section of every other preset 8 bars, seeds 1 and 2, over 64 bars', () => {
+    for (const preset of PRESETS.filter((p) => p.name !== 'Blues shuffle'))
+      for (const seed of [1, 2])
+        for (const s of sectionsOf(planned(preset, seed, 64, { harmonies: HARMONY_REPOSITORY })))
+          expect(s.degrees.length, `${preset.name} seed ${seed}`).toBe(SECTION_BARS);
   });
 });
 

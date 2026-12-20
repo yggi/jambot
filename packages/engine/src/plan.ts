@@ -267,12 +267,6 @@ export interface Plan {
   readonly melodicFragment?: string;
   readonly theme: Theme;
   /**
-   * The bar of its theme's lap the section starts on, where the lap is other than a section's 8 bars (#761): a lap of 12
-   * runs on through the sections that play its progression one after another, from where the section before left it,
-   * and starts at its top where its progression comes in after another, so 3 sections play 2 laps. Absent at the top.
-   */
-  readonly lapBar?: number;
-  /**
    * What a mix of a song plays at, where its version moves it (#547 step 2b): its tempo, a share of the one the style
    * sets, which the player glides to, and its style shift, which the band adds to the style it writes; none where a
    * section plays a song's original, or no song.
@@ -927,7 +921,6 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
       bassFragment,
       leadFragment,
       themeFragments,
-      progressionFragment,
       earlier,
       rotation,
       song,
@@ -1222,14 +1215,13 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
         }
       : themed;
     const { theme } = built;
+    // A section plays the fewest whole laps of its progression that reach 8 bars (#777): a lap that divides 8 is read
+    // again to 8 (`readProgression`), and the twelve-bar blues lasts 12, so every section starts at its lap's top.
     const lap = theme.bars.length;
-    const lapBar =
-      before && built.fragment !== null && built.fragment === progressionFragment
-        ? ((before.lapBar ?? 0) + sectionBars(before.section)) % lap
-        : 0;
+    const length = SECTION_BARS % lap === 0 ? SECTION_BARS : Math.ceil(SECTION_BARS / lap) * lap;
     const mixed = current !== null && (tempo !== 1 || Object.keys(shift).length > 0);
     const plan = {
-      section: bounded(section, given.start ?? index * SECTION_BARS, SECTION_BARS),
+      section: bounded(section, given.start ?? index * SECTION_BARS, length),
       key,
       ...composed.meter,
       ...rhythm,
@@ -1238,7 +1230,6 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
       melodic,
       ...(melodicFragment === undefined ? {} : { melodicFragment }),
       theme,
-      ...(lapBar === 0 ? {} : { lapBar }),
       ...(mixed ? { mix: { tempo, shift } } : {}),
     };
     const themesAfter = kind === 'build' ? songThemes : { ...songThemes, [kind]: theme };

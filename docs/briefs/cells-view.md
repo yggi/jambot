@@ -56,7 +56,7 @@ It feeds #624, the inventory by part, but not that issue's numbers (the share of
 | Part                         | Decided by                                                                                  | A fragment?                             | Reaches a client         | Issue                    |
 | ---------------------------- | ------------------------------------------------------------------------------------------- | --------------------------------------- | ------------------------ | ------------------------ |
 | Song form                    | `form.ts` `form`, a Markov chain over 6 section types                                       | no                                      | the section's name       | #633, #547 rung 5        |
-| Section length               | `form.ts` `SECTION_BARS` = 8                                                                | no                                      | –                        | #633                     |
+| Section length | `form.ts` `SECTION_BARS` = 8, or whole laps of its progression (`plan.ts`, #777) | no | – | #633, #777 |
 | Meter and swing              | `meter-query.ts` `composedMeter`                                                            | yes, `Plan.meterFragment`, `Plan.share` | yes                      | #444 (distance)          |
 | Tempo                        | the style's `bpm`, `tempo.ts`                                                               | no, by ruling (D6)                      | as bpm                   | #617                     |
 | Mode                         | `mode-repository.ts` `presetMode`, at a preset's choice only                                | yes, but its id is dropped              | no                       | #531 (asked)             |
