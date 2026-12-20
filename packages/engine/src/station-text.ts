@@ -18,9 +18,8 @@
  *   walks don't draw alike.
  *
  * The text is derived from a few numbers (the anchor, the seed, the drift), which are what a session keeps (the
- * owner, 2026-12-20, on #617). The band doesn't play it yet: the session's station walks `walkRadio` until it is
- * switched to the text (#617's second step), and the experiments measure it as `brown` (`radio-brown.ts`). Pure: it
- * writes and reads text.
+ * owner, 2026-12-20, on #617). The session's station plays it (`packages/session/src/station.ts`), and the experiments
+ * measure it as `brown` (`radio-brown.ts`). Pure: it writes and reads text.
  */
 
 import { styleAt } from '@yggi/cells';

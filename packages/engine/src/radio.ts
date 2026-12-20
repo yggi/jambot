@@ -47,7 +47,9 @@
  *
  * The player glides to each section's style with `glideTo` (`conductRadio`),
  * and the session, not the band, carries the station (the owner, #313;
- * `packages/session/src/station.ts`).
+ * `packages/session/src/station.ts`). Since #617 the station reads a cells
+ * text (`station-text.ts`) rather than this walk, whose tempo it keeps
+ * (`walkTempo`); the experiments still walk it, as E30's baseline.
  */
 
 import type { Machine } from './machine.ts';
@@ -127,6 +129,20 @@ export function walkRadio(
     next[axis] = move === 0 ? style[axis] : Math.max(min, Math.min(max, quantize(Math.exp(at))));
   }
   return next;
+}
+
+/**
+ * The tempo a section on, as `walkRadio` steps it, every other axis held: the radio's tempo, which stays Jambot's when
+ * its other axes are a cells text (decision 037 D6, `station-text.ts`).
+ */
+export function walkTempo(
+  style: Style,
+  seed: number,
+  section: number,
+  params: RadioParams = RADIO,
+): number {
+  const step = { sync: 0, harm: 0, artic: 0, energy: 0, entropy: 0, mood: 0, bpm: params.step.bpm };
+  return walkRadio(style, seed, section, { ...params, step }).bpm;
 }
 
 /** What the radio reads at a section's start. */

@@ -22,7 +22,6 @@ import {
   type LearnedLayer,
   lookAhead,
   styleAt,
-  walkRadio,
   leaned,
   BAR_LOOPS,
   loopEnd,
@@ -36,6 +35,7 @@ import {
   type SentBar,
   type Station,
   memoryLayerStore,
+  onward,
   releaseNudges,
   tuneIn,
 } from '@jambot/session';
@@ -1641,9 +1641,10 @@ describe('the radio (#313)', () => {
     expect(player.station!.walked).toBe(0);
 
     let style: Style = opening;
+    let station = tuneIn(seed);
     for (let n = 0; n < 5; n++) {
       run(SECTION);
-      style = walkRadio(style, seed, n);
+      ({ station, style } = onward(station, style));
       expect(player.station!.walked, `after section ${n + 1}`).toBe(n + 1);
       expect(targetOf(player.track), `section ${n + 1}`).toEqual(style);
     }
@@ -1662,12 +1663,16 @@ describe('the radio (#313)', () => {
       run(OPENING + 0.9 * SECTION);
       expect(targetOf(player.track), `${tuned}: nothing moves within the section`).toEqual(opening);
       let style: Style = opening;
+      let station = tuneIn(seed);
       let nudges = player.nudges;
       for (let n = 0; n < 8; n++) {
         run(SECTION);
         const { lean, nudges: kept } = releaseNudges(nudges);
         nudges = kept;
-        style = leaned(tuned ? walkRadio(style, seed, n) : style, lean);
+        // (a lean moves the style off the station's text, so it is anchored again where the lean left it)
+        const walked = tuned ? onward(station, style) : null;
+        if (walked) station = walked.station;
+        style = leaned(walked?.style ?? style, lean);
         const target = targetOf(player.track);
         for (const axis of AXIS_NAMES)
           expect(target[axis], `${tuned}: section ${n + 1}, ${axis}`).toBeCloseTo(style[axis], 9);
@@ -1724,8 +1729,7 @@ describe('the radio (#313)', () => {
   });
 
   it('stays on the air through a preset or any axis a person sets, and walks on from there at the next section (#627)', async () => {
-    const { player, said, run, world } = await playing();
-    const seed = world.seeds.at(-1)!;
+    const { player, said, run } = await playing();
     run(OPENING + 1.5 * SECTION);
     player.apply({ kind: 'axis', axis: 'energy', value: 0.9 });
     player.apply({ kind: 'tempo', nudge: 0.05 });
@@ -1737,15 +1741,16 @@ describe('the radio (#313)', () => {
     expect(player.station).not.toBeNull();
     expect(said.some((s) => s.station === null)).toBe(false);
 
-    // The walk goes on from the preset: the next section's style is a step of it.
-    const walked = player.station!.walked;
+    // The walk goes on from the preset: the station is anchored there, and the next section's style is a step of it.
+    const before = player.station!;
     const from = radioStyle(player.track, player.tempoNudge);
     expect(from).toMatchObject(PRESETS[1]!.style);
     run(SECTION);
-    expect(player.station!.walked).toBe(walked + 1);
+    expect(player.station!.walked).toBe(before.walked + 1);
+    expect(player.station!.anchor!.at).toBe(before.walked);
     // The tempo goes through the players' nudge and back, so it is compared to 3 decimals.
     const { bpm, ...reached } = radioStyle(player.track, player.tempoNudge);
-    const { bpm: walkedBpm, ...walkedTo } = walkRadio(from, seed, walked);
+    const { bpm: walkedBpm, ...walkedTo } = onward(before, from).style;
     expect(reached).toEqual(walkedTo);
     expect(bpm).toBeCloseTo(walkedBpm, 3);
   });
@@ -1795,7 +1800,7 @@ describe('the radio (#313)', () => {
     const { world, s } = surroundings();
     void world;
     const player = new Player(s);
-    const kept = { seed: 5, walked: 12 };
+    const kept: Station = { seed: 5, walked: 12, drift: 1, anchor: null };
     player.restore({
       track: holding(INITIAL_STYLE),
       wish: player.wish,
