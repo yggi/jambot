@@ -3,9 +3,12 @@ import { RADIO } from './radio.ts';
 import {
   STATION_AXES,
   type StationAnchor,
+  STATION_LAP,
   stationAt,
   stationStep,
   stationText,
+  stationWalk,
+  walkAt,
 } from './station-text.ts';
 import { AXES, PROTOTYPE_PRESETS } from './style.ts';
 
@@ -78,5 +81,18 @@ describe('the radio’s station as a cells text (#617)', () => {
     expect(() => stationText({ ...hot, drift: -0.1 })).toThrow(/drift/);
     expect(() => stationAt(stationText(hot), -1)).toThrow(/count of sections/);
     expect(() => stationAt(stationText(hot), 1.5)).toThrow(/count of sections/);
+  });
+
+  it(`computes what cells reads from the text, to the last place: ${SECTIONS} sections from the anchor and the lap's last 8, stepping, at half the drift and held`, () => {
+    const lastLap = Array.from({ length: 8 }, (_, i) => STATION_LAP - 8 + i);
+    for (const anchor of [hot, { ...hot, drift: 0.5, seed: 3 }, { ...hot, drift: 0 }]) {
+      const text = stationText(anchor);
+      const walk = stationWalk(anchor);
+      for (const k of [...Array.from({ length: SECTIONS }, (_, i) => i), ...lastLap])
+        expect(walkAt(walk, k), `section ${k} at drift ${anchor.drift}`).toEqual(
+          stationAt(text, k),
+        );
+    }
+    expect(() => walkAt(stationWalk(hot), STATION_LAP)).toThrow(/lap/);
   });
 });

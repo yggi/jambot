@@ -1,7 +1,11 @@
 /**
  * The radio's station as a cells text (#617): each axis but tempo a `brown` walk from where the station was anchored,
  * `brown(n, step, lo..hi, start)` (yggi/cells decision 109), one value a section, read at a section's start through
- * cells' `styleAt`, as a frontend reads a score's style.
+ * cells' `styleAt`, as a frontend reads a score's style (`stationAt`).
+ * - **The band reads it cheaply** (`stationWalk`): the same values computed as cells computes `brown`, lifted, and a
+ *   test holds them equal to `stationAt`'s, to the last place. Reading the text through `styleAt` compiles it first,
+ *   about 100 ms on a page, at the section line where the band lays its next notes, and late notes are heard late;
+ *   cells' cheap read is yggi/cells#1224.
  *
  * - **The step** of an axis is its `RADIO` step times the entropy times the drift (#631), a share of the axis. Where
  *   that is 0 (entropy 0, or drift 0), the axis is written as its number, held: cells' `brown` takes no step of 0,
@@ -19,7 +23,7 @@
  *
  * The text is derived from a few numbers (the anchor, the seed, the drift), which are what a session keeps (the
  * owner, 2026-12-20, on #617). The session's station plays it (`packages/session/src/station.ts`), and the experiments
- * measure it as `brown` (`radio-brown.ts`). Pure: it writes and reads text.
+ * measure it as `brown` (`radio-brown.ts`). Pure: it writes and reads text, and computes what the text plays.
  */
 
 import { styleAt } from '@yggi/cells';
@@ -126,4 +130,87 @@ export function stationAt(text: string, since: number): StationPoint {
     >),
     energy: energy[0]!,
   };
+}
+
+/** cells' `seeded` (mulberry32). Lifted from yggi/cells src/engine/seeded.ts @ 0eaaf43. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** cells' `seedOf` (32-bit FNV-1a). Lifted from yggi/cells src/engine/seeded.ts @ 0eaaf43. */
+function seedOf(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/**
+ * `brown(n, step, lo..hi, from)`'s n values for a cell's `seed=`, as cells writes them: a walk from `from`, each step
+ * uniform in ±step, bridged, folded back at the range's ends, each value to six places.
+ * Lifted from yggi/cells src/engine/parser/generators.ts @ 0eaaf43 (`noiseValues`, its brown).
+ */
+export function brownValues(
+  n: number,
+  seed: number,
+  step: number,
+  [lo, hi]: readonly [number, number],
+  from: number,
+): number[] {
+  const draw = seeded(seedOf(`brown|${seed}`));
+  const walk = [hi === lo ? 0.5 : (from - lo) / (hi - lo)];
+  for (let i = 1; i <= n; i++) walk.push(walk[i - 1]! + (2 * draw() - 1) * step);
+  const drift = walk[n]! - walk[0]!;
+  const fold = (x: number) => {
+    const m = ((x % 2) + 2) % 2;
+    return m <= 1 ? m : 2 - m;
+  };
+  return Array.from(
+    { length: n },
+    (_, i) => +(lo + (hi - lo) * fold(walk[i]! - (drift * i) / n)).toFixed(6) + 0,
+  );
+}
+
+/** What a station's text plays at each section of its lap, axis by axis: what `stationAt` reads, computed. */
+export type StationWalk = Readonly<Record<StationAxis, readonly number[]>>;
+
+/**
+ * Each axis's values over the station's lap, as its text plays them: `brownValues` where the axis steps, its number,
+ * held, where it doesn't. A section's point is each axis's value at its index (`walkAt`), what `stationAt` reads
+ * from `stationText(anchor, params, lap)` at that section.
+ */
+export function stationWalk(
+  anchor: StationAnchor,
+  params: RadioParams = RADIO,
+  lap = STATION_LAP,
+): StationWalk {
+  return Object.fromEntries(
+    STATION_AXES.map((axis) => {
+      const step = stationStep(anchor, axis, params);
+      const at = r6(anchor.style[axis]);
+      const { min, max } = AXES[axis];
+      return [
+        axis,
+        step === 0
+          ? Array.from({ length: lap }, () => at)
+          : brownValues(lap, stationSeed(anchor.seed, axis), step, [min, max], at),
+      ];
+    }),
+  ) as Record<StationAxis, number[]>;
+}
+
+/** The point a station's walk plays `since` sections after its anchor. */
+export function walkAt(walk: StationWalk, since: number): StationPoint {
+  const lap = walk.sync.length;
+  if (!(Number.isInteger(since) && since >= 0 && since < lap))
+    throw new Error(`walkAt: ${since} is not a section of a lap of ${lap}`);
+  return Object.fromEntries(STATION_AXES.map((a) => [a, walk[a][since]!])) as Record<
+    StationAxis,
+    number
+  >;
 }

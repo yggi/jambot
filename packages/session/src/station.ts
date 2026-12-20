@@ -6,7 +6,9 @@
  * host sends, so it follows the station exactly; the station is the host's alone, and never on the wire.
  *
  * **The station is a cells text** (the owner, 2026-12-20, on #617): each axis but tempo a `brown` walk from where it
- * was anchored (`stationText`, `station-text.ts`), read through cells' `styleAt`. Tempo steps as the radio's walk
+ * was anchored (`stationText`, `station-text.ts`). The band reads what the text plays as cells computes it
+(`stationWalk`, held equal to cells' `styleAt` by a test), since compiling the text at the section line, where the
+band lays its next notes, would make them late. Tempo steps as the radio's walk
  * steps it (`walkTempo`), leaned by energy, since cells has no tempo axis (decision 037 D6).
  *
  * **It is anchored again** wherever the style moved by anything but the station: a preset or a slider a player set, a
@@ -25,9 +27,11 @@ import {
   STATION_AXES,
   STATION_LAP,
   type StationPoint,
+  type StationWalk,
   type Style,
-  stationAt,
   stationText,
+  stationWalk,
+  walkAt,
   walkTempo,
 } from '@jambot/engine';
 
@@ -61,26 +65,41 @@ export const tuneIn = (seed: number, drift = 1): Station => ({
 export const anchorSeed = (seed: number, at: number): number =>
   (((seed >>> 0) ^ Math.imul(at + 1, 0x9e3779b1)) >>> 0) % 100_000_000;
 
-/** The station's text from an anchor: the cells text it reads. */
-export function textOf(station: Pick<Station, 'seed' | 'drift'>, anchor: StationAnchor): string {
-  const style = { ...anchor.point, entropy: anchor.entropy, bpm: 0 } as Style;
-  return stationText({ style, seed: anchorSeed(station.seed, anchor.at), drift: station.drift });
-}
+/** What the station's text is written from at an anchor. */
+const writtenFrom = (station: Pick<Station, 'seed' | 'drift'>, anchor: StationAnchor) => ({
+  style: { ...anchor.point, entropy: anchor.entropy, bpm: 0 } as Style,
+  seed: anchorSeed(station.seed, anchor.at),
+  drift: station.drift,
+});
+
+/** The station's text from an anchor: the cells text it plays. */
+export const textOf = (station: Pick<Station, 'seed' | 'drift'>, anchor: StationAnchor): string =>
+  stationText(writtenFrom(station, anchor));
 
 const pointOf = (style: Style): StationPoint =>
   Object.fromEntries(STATION_AXES.map((a) => [a, style[a]])) as StationPoint;
 
-/**
- * What each station read last, kept beside it and not in it: a station that walked here reads its text once a section;
- * one resumed from a snapshot reads its last section again.
- */
-const lastRead = new WeakMap<Station, StationPoint>();
+/** The walks computed last, by the text they play: a station reads its anchor's walk once a section. */
+const walks = new Map<string, StationWalk>();
+const KEPT_WALKS = 4;
+
+/** What the station's text plays `since` sections after its anchor. */
+function readAt(station: Station, anchor: StationAnchor, since: number): StationPoint {
+  const text = textOf(station, anchor);
+  let walk = walks.get(text);
+  if (!walk) {
+    walk = stationWalk(writtenFrom(station, anchor));
+    if (walks.size >= KEPT_WALKS) walks.delete(walks.keys().next().value!);
+    walks.set(text, walk);
+  }
+  return walkAt(walk, since);
+}
 
 /** Whether `style` is where the station's text left it: the same entropy, and every axis where it read. */
 function onStation(station: Station, anchor: StationAnchor, style: Style): boolean {
   const since = station.walked - anchor.at;
   if (style.entropy !== anchor.entropy || since + 1 >= STATION_LAP) return false;
-  const read = lastRead.get(station) ?? stationAt(textOf(station, anchor), since);
+  const read = readAt(station, anchor, since);
   return STATION_AXES.every((a) => Math.abs(read[a] - style[a]) < 1e-9);
 }
 
@@ -90,11 +109,9 @@ export function onward(station: Station, style: Style): { station: Station; styl
     station.anchor && onStation(station, station.anchor, style)
       ? station.anchor
       : { point: pointOf(style), entropy: style.entropy, at: station.walked };
-  const read = stationAt(textOf(station, anchor), station.walked - anchor.at + 1);
-  const next = { ...station, walked: station.walked + 1, anchor };
-  lastRead.set(next, read);
+  const read = readAt(station, anchor, station.walked - anchor.at + 1);
   return {
-    station: next,
+    station: { ...station, walked: station.walked + 1, anchor },
     style: { ...style, ...read, bpm: walkTempo(style, station.seed, station.walked) },
   };
 }
