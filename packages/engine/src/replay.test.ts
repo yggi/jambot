@@ -9,7 +9,8 @@ import {
   passBar,
 } from './band.ts';
 import { cadence } from './ending.ts';
-import { SECTION_BARS } from './form.ts';
+import { SECTION_BARS, slid } from './form.ts';
+import { HARMONY_REPOSITORY } from './progressions.ts';
 import { MELODIC_SCALES } from './key.ts';
 import {
   type Loop,
@@ -87,12 +88,14 @@ describe('a loop (#628)', () => {
     expect(() => repeatSection(-8, 1)).toThrow();
     expect(() => repeatSection(8, 0)).toThrow();
     expect(() => repeatSection(8, 1.5)).toThrow();
-    expect(() => repeatSection(4, 1)).toThrow();
+    expect(() => repeatSection(4, 1, 2 * SECTION_BARS + 1)).toThrow();
     expect(() => barLoop(1, 2)).toThrow();
-    expect(() => barLoop(20, 9)).toThrow();
+    expect(() => barLoop(20, 2 * SECTION_BARS + 1)).toThrow();
     for (const bars of BAR_LOOPS)
       expect(barLoop(20, bars)).toEqual({ bars, at: 20, laps: null, song: 'runs' });
-    expect(KEPT_BARS).toBe(SECTION_BARS);
+    // (two 8-bar sections' worth, past a twelve-bar blues section's 12, #821)
+    expect(KEPT_BARS).toBe(2 * SECTION_BARS);
+    expect(repeatSection(12, 1, 12)).toEqual({ bars: 12, at: 24, laps: 1, song: 'held' });
   });
 
   it('is released at the end of the lap playing, so nothing jumps; released before it plays, it is none', () => {
@@ -128,18 +131,58 @@ describe('a loop (#628)', () => {
       );
     });
 
+  it('repeats a twelve-bar blues section whole, then plays on from the section after it (#821)', () => {
+    const blues = PRESETS.find((p) => p.name === 'Blues shuffle')!;
+    const env = (bar: number, loop?: Loop): BandEnv => ({
+      seed: 1,
+      bar,
+      style: { ...blues.style, entropy: 0 },
+      wish: { tonic: null, mode: presetMode(blues)!, melodic: null },
+      offer: null,
+      harmonies: HARMONY_REPOSITORY,
+      ...(loop ? { loop } : {}),
+    });
+    const loop = repeatSection(0, 1, 12);
+    let carried = band.initial;
+    const played: BandBar[] = [];
+    for (const bar of range(32)) {
+      const made = band.advance(env(bar, loop), carried, null);
+      carried = made.carried;
+      played.push(made.output);
+    }
+    expect(played[0]!.plan.section.bars).toBe(12);
+    for (const bar of range(12))
+      expect(sound(played[12 + bar]!), `bar ${12 + bar}`).toEqual(sound(played[bar]!));
+    // (the section the band had decided after it, the chorus, plays from its first bar where the repeat ends, 8 bars)
+    expect(played[24]!.plan.section.type).toBe('chorus');
+    expect(range(8).map((i) => played[24 + i]!.barInSection)).toEqual(range(8));
+    expect(played[24]!.plan.section.index).toBe(played[12]!.plan.section.index + 1);
+  });
+
   it('holds a section locked for as long as it is, and holds what the band plans', () => {
     const { played, carried } = run(4, 16 + 5 * SECTION_BARS + 3, repeatSection(8, null));
     for (const bar of range(played.length - 16).map((b) => b + 16))
       expect(sound(played[bar]!), `bar ${bar}`).toEqual(sound(played[8 + (bar % 8)]!));
     const before = run(4, 16).carried;
-    for (const held of ['plans', 'history', 'parts', 'ear'] as const)
+    for (const held of ['history', 'parts', 'ear'] as const)
       expect(carried[held], held).toEqual(before[held]);
-    // The bar decided next moves on with the clock, and the bars kept are the last played.
-    expect(carried.next).toEqual({ ...before.next!, bar: played.length });
+    // The bar decided next moves on with the clock, its section with it (#821), and the bars kept are the last played.
+    const by = played.length - 16;
+    const section = slid(before.next!.plan.section, by);
+    expect(carried.plans).toEqual({
+      ...before.plans,
+      before: { ...before.plans.before!, section },
+    });
+    expect(carried.next).toEqual({
+      ...before.next!,
+      bar: played.length,
+      plan: { ...before.next!.plan, section },
+    });
+    // (held a whole number of its lengths, the section is as it was)
+    expect(slid(section, SECTION_BARS - (by % SECTION_BARS))).toEqual(before.next!.plan.section);
     expect(carried.nextBar).toBe(played.length);
     expect(carried.kept.map((k) => k.decided.bar)).toEqual(
-      range(8).map((i) => played.length - 8 + i),
+      range(KEPT_BARS).map((i) => played.length - KEPT_BARS + i),
     );
   });
 
@@ -184,8 +227,14 @@ describe('a loop (#628)', () => {
     const loop = repeatSection(8, null);
     const { carried } = run(6, 18, loop);
     const passed = passBar(envAt(6, loop)(18), carried);
-    for (const held of ['plans', 'history', 'parts', 'ear'] as const)
+    for (const held of ['history', 'parts', 'ear'] as const)
       expect(passed[held], held).toEqual(carried[held]);
+    // (its section moved on a bar with the clock, #821)
+    const section = slid(carried.plans.before!.section, 1);
+    expect(passed.plans).toEqual({
+      ...carried.plans,
+      before: { ...carried.plans.before!, section },
+    });
     expect(passed.nextBar).toBe(19);
   });
 

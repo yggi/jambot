@@ -888,7 +888,20 @@ export class Player {
     const carried = this.#carried;
     if (this.mode === 'client' || this.status !== 'playing' || !carried) return;
     const next = carried.nextBar;
-    this.loop = askedSection(this.loop, ask, this.hud.bar?.bar ?? Math.max(0, next - 1), next);
+    // (each section as long as the bars decided say, #821: a twelve-bar blues section repeats its 12)
+    const sectionOf = (bar: number) => {
+      const decided = this.#bars.find((b) => b.bar === bar);
+      return decided
+        ? sectionAt(decided.plan.section, bar)
+        : { start: Math.floor(bar / SECTION_BARS) * SECTION_BARS, bars: SECTION_BARS };
+    };
+    this.loop = askedSection(
+      this.loop,
+      ask,
+      this.hud.bar?.bar ?? Math.max(0, next - 1),
+      next,
+      sectionOf,
+    );
     this.#loopOn(next);
     this.#decide();
   }

@@ -24,6 +24,23 @@ describe('the loop menu (#628, #629)', () => {
         }
   });
 
+  it('repeats a section of its own length (#821): a twelve-bar blues section from its first bar, or the next where the band is past it', () => {
+    // (a song of a 12-bar section, then 8-bar ones: 0 to 11, 12 to 19, 20 to 27)
+    const sectionOf = (bar: number) =>
+      bar < 12 ? { start: 0, bars: 12 } : { start: 12 + Math.floor((bar - 12) / 8) * 8, bars: 8 };
+    for (const heard of range(12))
+      for (const next of [heard + 1, heard + 2]) {
+        const loop = askedSection(null, 'repeat', heard, next, sectionOf)!;
+        const at = `heard ${heard}, next ${next}`;
+        expect(loop, at).toEqual(next <= 12 ? repeatSection(0, 1, 12) : repeatSection(12, 1, 8));
+        expect(loop.at, at).toBeGreaterThanOrEqual(next);
+        // (every bar it plays again is the section's own, from its first)
+        expect(replayOf(loop, loop.at), at).toBe(loop.at - loop.bars);
+      }
+    // A section longer than the band keeps is not repeated.
+    expect(askedSection(null, 'repeat', 3, 4, () => ({ start: 0, bars: 24 }))).toBeNull();
+  });
+
   it('turns a repeat into a lock, calls a repeat off before it starts, and lets a lock go at its lap’s end', () => {
     const once = askedSection(null, 'repeat', 10, 11)!;
     expect(loopState(once, 11)).toBe('repeat');
