@@ -137,7 +137,7 @@ import {
   played,
   versioned,
 } from './rotation.ts';
-import { songFormAt } from './section-kinds.ts';
+import { songFormAt, songSections } from './section-kinds.ts';
 
 export interface PlanEnv {
   readonly seed: number;
@@ -1053,7 +1053,10 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
     const { meterFragment } = composed.meter;
     const bench = { meter: composed.meter.meter, meterFragment };
     const rejected = rejectedOf(boredom, claveOwners);
-    const kind = themeKind(section.type);
+    const kind = themeKind(
+      section.type,
+      section.song ? songSections(section.song.form) : undefined,
+    );
     // (a song plays its own themes, a build's too: a new one writes them as its sections come, one played again has
     // them, #547 rung 5; the chain's sections keep the themes before, as they did)
     const songThemes = current ? { A: current.themes.A, B: current.themes.B } : themes;

@@ -1,3 +1,4 @@
+import { songSections } from './section-kinds.ts';
 import { describe, expect, it } from 'vitest';
 import { offeredScales } from './melodic.ts';
 import { stylePoint } from './meter-query.ts';
@@ -180,7 +181,9 @@ describe('the section plan', () => {
   it("plays the theme of its section's kind, in its key's mode", () => {
     for (const seed of [1, 2, 3])
       for (const plan of run(tour(seed))) {
-        expect(plan.theme.kind).toBe(themeKind(plan.section.type));
+        expect(plan.theme.kind).toBe(
+          themeKind(plan.section.type, plan.section.song && songSections(plan.section.song.form)),
+        );
         expect(plan.theme.mode).toBe(plan.key.mode);
       }
   });

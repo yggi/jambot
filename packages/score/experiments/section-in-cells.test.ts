@@ -151,7 +151,8 @@ describe('the band writes a whole section as one cells text, every part, the lea
     const notes = MEASURED.reduce((n, m) => n + m.notes, 0);
     // (18,200 before #655's song forms; 13,684 before the station's rotation, #547 rung 5, whose songs start from their
     // lead; 13,700 before cells v0.30.0's solos, hotter and without the pad; 13,576 before the found parts, #540, #643, #644, #646; 13,588 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(notes).toBe(13453);
+    // (13453 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(notes).toBe(13467);
     const byPart = (part: string) =>
       SECTIONS.reduce(
         (n, s) =>
@@ -161,7 +162,8 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // (9,617, 2,336, 4,288 and 1,959 before #655's song forms; the lead's 1,314 before the station's rotation, #547 rung 5;
     // 6,822, 1,933, 3,615 and 1,330 before cells v0.30.0's solos, hotter and without the pad; the drums 6,880 before the
     // found parts, #540, #643, #644, #646; the drums 6,892 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(['drums', 'bass', 'comp', 'lead'].map(byPart)).toEqual([6757, 1935, 3383, 1378]);
+    // ([6757, 1935, 3383, 1378] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(['drums', 'bass', 'comp', 'lead'].map(byPart)).toEqual([6757, 1937, 3395, 1378]);
     for (const s of SECTIONS) expect(s.text.cuts, `${s.run.preset} ${s.section}`).toEqual([]);
   });
 
@@ -178,10 +180,12 @@ describe('the band writes a whole section as one cells text, every part, the lea
     }
     // (18,200 before #655's song forms; 13,684 before the station's rotation, #547 rung 5; 13,700 before cells v0.30.0;
     // 13,576 before the found parts, #540, #643, #644, #646; 13,588 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(TABLE.reduce((n, row) => n + row.timed, 0)).toBe(13453);
+    // (13453 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(TABLE.reduce((n, row) => n + row.timed, 0)).toBe(13467);
     const swung = SECTIONS.filter((s) => s.bars[0]!.swing.share !== STRAIGHT.share);
     // (10,906; 7,907 in 5 before cells v0.30.0, whose jazz song form plays its solos as the kind `solo` and whose Ambient 4/4 is straight; 7,227 before the found parts, #540, #643, #644, #646; 7,220 before a ghost kept to the 8ths, #345)
-    expect(swung.reduce((n, s) => n + s.offsets.length, 0)).toBe(7085);
+    // (7085 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(swung.reduce((n, s) => n + s.offsets.length, 0)).toBe(7137);
     expect(SECTIONS.every((s) => s.unmatched === 0)).toBe(true);
   });
 
@@ -201,7 +205,8 @@ describe('the band writes a whole section as one cells text, every part, the lea
           notes++;
           if (pinTone(bar.plan.key, w.note, 'lead').accidental !== 0) off++;
         }
-    expect([notes, off]).toEqual([1378, 6]); // (1,314 before the station's rotation, #547 rung 5)
+    // ([1378, 6] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([notes, off]).toEqual([1378, 0]); // (1,314 before the station's rotation, #547 rung 5)
     // Witness: Synth-pop's section 2 in A aeolian (a chorus since #655's song forms), its lead from C4 and its levels on
     // the beat and off it.
     const text = textOf(at('Synth-pop', 2).text);
@@ -250,15 +255,16 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // straight, and whose meter line is `&bar swing=16n:.6 from bar 104bpm` where it was `&bar from meter(swing=16n:.6)
     // 104bpm`, decision 103; 133,754 in all and the drums 48,501 before the found parts, #540, #643, #644, #646; 133,886
     // in all and the drums 48,633 before a ghost kept to the 8ths under swung 8ths, #345)
+    // ({ total: 132834, meter: 8072, key: 2204, harmony: 8297, drums: 47581, bass: 20356, comp: 20468, lead: 12468, band: 13388, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(e35).toEqual({
-      total: 132834,
+      total: 132780,
+      harmony: 8345,
       meter: 8072,
       key: 2204,
-      harmony: 8297,
       drums: 47581,
-      bass: 20356,
-      comp: 20468,
-      lead: 12468,
+      bass: 20361,
+      comp: 20487,
+      lead: 12342,
       band: 13388,
     });
     // E33 states every bar alone: its meter, key, harmony, voices, mix and card every bar, and no lead.
@@ -271,22 +277,26 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, hotter and without the pad, and whose
     // Ambient 4/4 is straight; 436,576 in all and the drums 222,162 before the found parts, #540, #643, #644, #646;
     // 436,718 in all and the drums 222,304 before a ghost kept to the 8ths under swung 8ths, #345)
+    // ({ total: 432502, meter: 18624, key: 11488, harmony: 17803, drums: 218088, bass: 82102, comp: 60983, card: 23414, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(e33).toEqual({
-      total: 432502,
+      total: 432586,
       meter: 18624,
       key: 11488,
-      harmony: 17803,
+      harmony: 17863,
       drums: 218088,
-      bass: 82102,
-      comp: 60983,
-      card: 23414,
+      bass: 82141,
+      comp: 60970,
+      card: 23412,
     });
     expect(TABLE.reduce((n, row) => n + row.e33, 0)).toBe(e33.total);
     // (2,073, 1,877 and 6,752 before the drummer wrote the rim's metric accent, #749; 2,072 before the station's rotation,
     // #547 rung 5; 2,112, 1,916 and 6,881 before cells v0.30.0; 2,090, 1,895 and 6,822 before the found parts, #540, #643, #644, #646; 2,092, 1,897 and 6,824 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(Math.round(e35.total / 64)).toBe(2076);
-    expect(Math.round((e35.total - e35.lead) / 64)).toBe(1881);
-    expect(Math.round(e33.total / 64)).toBe(6758);
+    // (2076 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(Math.round(e35.total / 64)).toBe(2075);
+    // (1881 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(Math.round((e35.total - e35.lead) / 64)).toBe(1882);
+    // (6758 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(Math.round(e33.total / 64)).toBe(6759);
     expect(Math.round((100 * (e33.total - (e35.total - e35.lead))) / e33.total)).toBe(72);
     expect(
       Object.fromEntries(TABLE.map((row) => [row.preset, [row.characters, row.withoutLead]])),
@@ -300,8 +310,8 @@ describe('the band writes a whole section as one cells text, every part, the lea
       Ambient: [9742, 8888], // (9,677 and 8,823 before the found parts; 9,658 and 8,804; 13,397 and 12,222)
       'Lo-fi hip hop': [15531, 14071], // (15,553 and 14,093 before the found parts; 15,577 and 14,117; 15,471 and 14,011 before #749; 20,902 and 18,570)
       Funk: [18804, 17423], // (18,828 and 17,447; 18,601 and 17,220 before #749; 22,320 and 20,494)
-      'Bossa nova': [18833, 17337], // (18,853 and 17,357 before the found parts; 19,497 and 17,949; 18,669 and 17,121 before #749; 22,308 and 20,196)
-      'Swing jazz': [14634, 12763], // (15,686 and 13,815 before a ghost kept to the 8ths, #345; 15,738 and 13,867 before the found parts; 16,413 and 14,542; 16,229 and 14,358 before #749; 17,652 and 15,157)
+      'Bossa nova': [18679, 17429], // (18,833 and 17,337 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 18,853 and 17,357 before the found parts; 19,497 and 17,949; 18,669 and 17,121 before #749; 22,308 and 20,196)
+      'Swing jazz': [14734, 12743], // (14,634 and 12,763 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 15,686 and 13,815 before a ghost kept to the 8ths, #345; 15,738 and 13,867 before the found parts; 16,413 and 14,542; 16,229 and 14,358 before #749; 17,652 and 15,157)
     });
   });
 
@@ -379,7 +389,8 @@ describe('the lead over its melodic scale (a probe off the corpus: the players w
     // (50 of 56 before #655's song forms: no lead line at seed 1 read the key since, below, until cells v0.30.0's hotter
     // solos, where 6 of Bossa nova's do, 38 of 38 before)
     expect(lines).toHaveLength(38);
-    expect(lines.filter((x) => x.p.table === 'melo')).toHaveLength(32);
+    // (32 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(lines.filter((x) => x.p.table === 'melo')).toHaveLength(38);
     // 10 notes take an accidental on their index: a degree of the key beside a tone of the scale (26 before #655's song
     // forms).
     expect(lines.reduce((n, x) => n + x.p.accidentals, 0)).toBe(10);
@@ -395,25 +406,15 @@ describe('the lead over its melodic scale (a probe off the corpus: the players w
 
   // (at seed 1 before #655's song forms, 6 lines and 8 notes: Synth-pop's pentatonic sections 2 and 7, Lo-fi hip hop's
   // 7 in both scales, Bossa nova's 5 in both. Since, no lead at seed 1 played a note off its scale's reach until cells
-  // v0.30.0's hotter solos, where Bossa nova's three solos in both scales do, 6 lines and 9 notes; so the gap is
-  // witnessed at seed 2 too, where Synth-pop's pentatonic run meets it in 6 sections)
-  it('gap: a note off the key that no tone of the scale carries has no index (an accidental on an index is a degree of the key), so its section’s lead reads the key: 6 lines and 9 notes in Bossa nova’s solos at seed 1, 6 lines and 10 notes in Synth-pop’s pentatonic at seed 2', () => {
+  // v0.30.0's hotter solos, where Bossa nova's three solos in both scales did, 6 lines and 9 notes, until its head
+  // played its solos' changes, a contrast with only A's on offer playing A's, the owner's ruling of 2026-12-20: since,
+  // none at seed 1 again; so the gap is witnessed at seed 2, where Synth-pop's pentatonic run meets it in 6 sections)
+  it('gap: a note off the key that no tone of the scale carries has no index (an accidental on an index is a degree of the key), so its section’s lead reads the key: none at seed 1, 6 lines and 10 notes in Synth-pop’s pentatonic at seed 2', () => {
     const keptOf = (of: readonly MeasuredSection[]) =>
       of.flatMap((s) =>
         s.text.pitched.filter((p) => p.part === 'lead' && p.table === 'key').map((p) => ({ s, p })),
       );
-    const solos = keptOf(sections);
-    expect(
-      solos.map((x) => `${name(x.s.run)} ${x.s.section} ${x.s.bars[0]!.plan.section.type}`),
-    ).toEqual([
-      'Bossa nova 1 pentatonic 2 solo',
-      'Bossa nova 1 pentatonic 3 solo',
-      'Bossa nova 1 pentatonic 4 solo',
-      'Bossa nova 1 blues 2 solo',
-      'Bossa nova 1 blues 3 solo',
-      'Bossa nova 1 blues 4 solo',
-    ]);
-    expect(solos.flatMap((x) => x.p.unreached)).toHaveLength(9);
+    expect(keptOf(sections)).toEqual([]);
     const kept = keptOf(measureRun({ preset: 'Synth-pop', seed: 2, melodic: 'pentatonic' }));
     expect(kept.map((x) => `${name(x.s.run)} ${x.s.section}`)).toEqual([
       'Synth-pop 2 pentatonic 1',
@@ -536,7 +537,8 @@ describe('what cells could not say (E35: the gaps)', () => {
     const lost = MEASURED.filter((m) => !m.functions);
     // (32 before #761, where the tables' dominant toward the tonic or toward a degree whose dominant the key holds was
     // named V7/I or V7/III, and read back as its stack; 28 before #655's song forms)
-    expect(lost).toHaveLength(28);
+    // (28 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(lost).toHaveLength(32);
     expect(new Set(lost.map((m) => m.run.preset))).toEqual(new Set(['Bossa nova', 'Swing jazz']));
     for (const m of lost) {
       expect(m.equal.harmony).toBe(true);
@@ -604,14 +606,16 @@ describe('what cells could not say (E35: the gaps)', () => {
         );
         notes++;
       }
-    expect(notes).toBe(54);
+    // (54 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(notes).toBe(59);
     // Witness: Bossa nova's section 5 in C, its bass's E♭2 (39) at step 13 of its last bar, over V7 (G7) (Funk's
     // section 5's stab before #655's song forms, its B♭3 over VII in D dorian).
     expect(kept[0]!.p.unreached).toEqual([{ step: 125, note: 39 }]);
     const last = kept[0]!.s.bars[7]!;
+    // ([ 'scale(ionian, C)', 'V7', ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect([keyText(last.plan.key), statedChords(last)[0]!.numeral]).toEqual([
       'scale(ionian, C)',
-      'V7',
+      'ii7',
     ]);
   });
 });

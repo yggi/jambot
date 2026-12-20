@@ -22,13 +22,15 @@ describe('the cells of the lead’s phrases, E20 and #207 M1 (#207, Q12)', () =>
     // (385 phrases, all joined, 1155 later, 443 repeated, 45 under an operator, 240 of A B A C before #655's song forms;
     // 352, 352, 1056, 366 repeated and 220 of A B A C before cells v0.30.0, whose jazz solos play hotter and without the
     // pad)
+    // (354, 354, 1062, 365 repeated and 42 under an operator before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(lead).toMatchObject({
-      phrases: 354,
-      joined: 354,
-      later: 1062,
-      repeated: 365,
-      underOp: 42,
+      phrases: 355,
+      joined: 355,
+      later: 1065,
+      repeated: 347,
+      underOp: 40,
     });
-    expect(lead.orders[0]).toEqual(['A B A C', 214]);
+    // (['A B A C', 214] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(lead.orders[0]).toEqual(['A B A C', 210]);
   });
 });

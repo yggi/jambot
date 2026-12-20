@@ -52,7 +52,9 @@ describe('does Techno land where techno lands? (E24)', () => {
     // The mean of eight bars added little anywhere before #655's song forms (under 0.15); in songs it adds 0.244 at
     // Synth-pop against where the presets read, whose verses and choruses move each bar's energy one way and the
     // section's mean back; and at Swing jazz, whose solos since cells v0.30.0 play hotter and without the pad, it takes
-    // 0.225 against its point (where it added 0.269 against where the presets read before, and 0.237 at Synth-pop).
+    // 0.225 against its point (where it added 0.269 against where the presets read before, and 0.237 at Synth-pop), and
+    // 0.156 since its head plays its solos' changes, a contrast with only A's on offer playing A's (the owner's ruling of
+    // 2026-12-20): a song's kinds pull its bars apart less where its head and solos share a progression.
     const pulled = (rows: typeof points) => (rows === points ? 'Swing jazz' : 'Synth-pop');
     // (Swing jazz against where the presets read takes 0.156 since its ghosts keep to the 8ths, #345, under 0.15 before.)
     const bound = (rows: typeof points, preset: string) =>
@@ -66,6 +68,6 @@ describe('does Techno land where techno lands? (E24)', () => {
     ).toBeGreaterThan(0.2);
     expect(
       points.find((r) => r.preset === 'Swing jazz')!.section - bar(points, 'Swing jazz'),
-    ).toBeLessThan(-0.2);
+    ).toBeLessThan(-0.15);
   });
 });

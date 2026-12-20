@@ -101,6 +101,7 @@ describe('the bass held at each preset, at entropy 0 (E41, #423)', () => {
     // (before #655's song forms: Synth-pop 0.794 and 0.775, Techno 0.812 and 0.625, Deep house 0.809 and 0.787, Ambient
     // 0.876 and 0.876, Lo-fi hip hop 0.575 and 0.565, Funk 0.68 and 0.567, Bossa nova 0.595 and 0.507, Swing jazz 1 and
     // 0.293)
+    // ({ 'Synth-pop': { onsets: 0.781, notes: 0.781 }, Techno: { onsets: 0.859, notes: 0.676 }, 'Deep house': { onsets: 0.828, notes: 0.828 }, Ambient: { onsets: 0.946, notes: 0.946 }, 'Lo-fi hip hop': { onsets: 0.64, notes: 0.64 }, Funk: { onsets: 0.667, notes: 0.601 }, 'Bossa nova': { onsets: 0.595, notes: 0.51 }, 'Swing jazz': { onsets: 1, notes: 0.258 }, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(kept(HELD)).toEqual({
       'Synth-pop': { onsets: 0.781, notes: 0.781 },
       Techno: { onsets: 0.859, notes: 0.676 },
@@ -108,8 +109,8 @@ describe('the bass held at each preset, at entropy 0 (E41, #423)', () => {
       Ambient: { onsets: 0.946, notes: 0.946 },
       'Lo-fi hip hop': { onsets: 0.64, notes: 0.64 },
       Funk: { onsets: 0.667, notes: 0.601 },
-      'Bossa nova': { onsets: 0.595, notes: 0.51 },
-      'Swing jazz': { onsets: 1, notes: 0.258 },
+      'Bossa nova': { onsets: 0.599, notes: 0.514 },
+      'Swing jazz': { onsets: 1, notes: 0.246 },
     });
   });
 });

@@ -48,7 +48,9 @@ describe('the key’s loop, left alone (E19)', () => {
       expect(m.centreLag, m.preset).toBeLessThan(4);
       expect(m.centreError, m.preset).toBeGreaterThan(0.2);
     }
-    expect(named('Swing jazz').centreMissed).toBe(0);
+    // (Swing jazz missed none before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; its
+    // head now plays its solos' changes, and the centre misses 0.0046 of its bars)
+    expect(named('Swing jazz').centreMissed).toBeLessThan(0.01);
     expect(named('Bossa nova').centreMissed).toBeLessThan(0.05);
     expect(named('Funk').centreMissed).toBeGreaterThan(0.2);
     expect(named('Ambient').centreMissed).toBeGreaterThan(0.4);

@@ -43,16 +43,19 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     ]);
     // (1,013 walked before the harmony ladder varied a progression, #761; 1,014 before v0.35.0; 1,013
     // before cells v0.37.0, where a style's name carries its area, cells decision 132)
-    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1021]);
+    // ([545, 1021] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1026]);
     expect([sum(held, 'overCap'), sum(walked, 'overCap')]).toEqual([0, 0]);
   });
 
   it('plays every song’s themes again as it first played them, and starts every later play from its lead line wherever it still reads, or a variation the ladder made of it at once', () => {
     // (27,694 and 26,312 compared, 4,039 and 3,813 lead lines, before step 3; 26,607 and 23,135, 3,896 and 3,312 before
     // v0.30.0; 26,613 and 23,336, 3,929 and 3,377 before v0.31.0; 24,327 and 3,501 walked before the found parts; 24,365 and 3,516 walked before the harmony ladder varied a progression, #761; 24,358 and 3,515 walked before v0.35.0; 24,365 and 3,516 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
-    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24286]);
+    // ([27751, 24286] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24249]);
     expect([sum(held, 'themesDiffering'), sum(walked, 'themesDiffering')]).toEqual([0, 0]);
-    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3490]);
+    // ([4072, 3490] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3485]);
     expect([sum(held, 'leadsDiffering'), sum(walked, 'leadsDiffering')]).toEqual([0, 0]);
     // (walked, a play of a 7/8 song back from its rest whose filed line no longer reads, so another plays; 6 before
     // v0.30.0, 4 before the found parts, 1 before cells v0.37.0, where a style's name carries its area, cells decision
@@ -69,7 +72,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // the found parts; 3,186 and 1,289 walked, 2.09, before the harmony ladder varied a progression, #761; 3,185 and
     // 1,295 walked, 2.1, before v0.35.0; 3,186 and 1,289 walked, 2.09,
     // before cells v0.37.0, where a style's name carries its area, cells decision 132)
-    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3163, 1287]);
+    // ([3163, 1287] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3157, 1288]);
     expect([sum(held, 'draws'), sum(held, 'nearest')]).toEqual([4109, 1157]);
     // The ratios within 0.03 of 2.09 walked and 2.16 held, not to two decimals (#788): with the same draws and the same
     // nearest, a uniform draw's take, how many songs fit at each draw, has varied between runs (held 2.162 here,
@@ -79,11 +83,12 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     for (const runs of [held, walked]) expect(ratio(runs)).toBeGreaterThanOrEqual(1.2);
   });
 
-  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,045 of 3,536 walked (0.3), at 0.3', () => {
+  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,044 of 3,531 walked (0.3), at 0.3', () => {
     // (1,127 of 4,086 and 1,117 of 3,835 before step 3; 1,068 of 3,933 and 983 of 3,360 before v0.30.0; 1,095 of 3,966
     // and 1,021 of 3,429 before v0.31.0; 3,552 plays walked before the found parts; 3,557 before the harmony ladder varied a progression, #761; 3,556 before v0.35.0; 1,038 of 3,557 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
     expect([sum(held, 'replays'), sum(held, 'mixed')]).toEqual([4109, 1125]);
-    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3536, 1045]);
+    // ([3536, 1045] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3531, 1044]);
     for (const runs of [held, walked])
       expect(Math.abs(sum(runs, 'mixed') / sum(runs, 'replays') - 0.3)).toBeLessThan(0.04);
   });
@@ -93,17 +98,20 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // v0.30.0; 3,054 and 2,460, 1,583 and 1,244, before v0.31.0; 2,567 walked compared, 1,622 and 1,293 rejected,
     // before the found parts; 2,572 walked compared and 1,133 rejected before the harmony ladder varied a progression, #761; 2,571
     // walked compared before v0.35.0; 2,572 walked compared, and 1,598 and 1,127 rejected, before cells v0.37.0, where a style's name carries its area, cells decision 132)
-    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2545]);
+    // ([3168, 2545] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2541]);
     expect([sum(held, 'versionsDiffering'), sum(walked, 'versionsDiffering')]).toEqual([0, 0]);
     // (where the band learns, the ladder tires of a drum bar or bass line across songs: a held station's songs mostly
     // share the preset's, so at about half the plays it is rejected, and the next nearest plays)
     // (1,608 and 1,157 before cells v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774)
-    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1616, 1152]);
+    // ([1616, 1152] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1616, 1159]);
   });
 
   it('makes every new mix differ from its original in what it changes, and keeps at most MIXES_KEPT mixes a song', () => {
     // (866 and 802 before step 3; 904 and 933 before v0.30.0; 912 and 969 before v0.31.0; 985 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
-    expect([sum(held, 'mixesMade'), sum(walked, 'mixesMade')]).toEqual([941, 991]);
+    // ([941, 991] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'mixesMade'), sum(walked, 'mixesMade')]).toEqual([941, 990]);
     expect([sum(held, 'mixesSame'), sum(walked, 'mixesSame')]).toEqual([0, 0]);
     expect(Math.max(...RUNS.map((r) => r.mostMixes))).toBe(MIXES_KEPT);
   });
@@ -121,7 +129,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // 280, 273, 280 and 273 walked, 30,270 and 30,195 marked, before v0.31.0; 281, 283, 288 and 270 walked before
     // the found parts; 282, 285, 286 and 270 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
     expect(changed(held)).toEqual({ key: 312, groove: 246, speed: 236, style: 279 });
-    expect(changed(walked)).toEqual({ key: 294, groove: 284, speed: 286, style: 274 });
+    // ({ key: 294, groove: 284, speed: 286, style: 274 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(changed(walked)).toEqual({ style: 275, speed: 286, key: 293, groove: 283 });
     expect([sum(held, 'speedsOutside'), sum(walked, 'speedsOutside')]).toEqual([0, 0]);
     expect([sum(held, 'sectionsMarked'), sum(walked, 'sectionsMarked')]).toEqual([31576, 31494]);
     expect([sum(held, 'marksDiffering'), sum(walked, 'marksDiffering')]).toEqual([0, 0]);
@@ -141,14 +150,16 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // 161, 183 and 213 held, 160, 175 and 222 walked, before v0.30.0; 104 and 265, and 160, 177 and 221 walked, before
     // v0.31.0; 273 walked before the found parts; 274 walked before cells v0.37.0, where a style's name carries its
     // area, cells decision 132)
-    expect([sum(held, 'returns'), sum(walked, 'returns')]).toEqual([108, 279]);
+    // ([108, 279] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'returns'), sum(walked, 'returns')]).toEqual([108, 276]);
     expect(span(all(held, 'restLengths'))).toEqual([161, 176, 213]);
     expect(span(all(walked, 'restLengths'))).toEqual([152, 177, 221]);
     expect([sum(held, 'restingStarts'), sum(walked, 'restingStarts')]).toEqual([0, 0]);
   });
 
-  it('brings a rested song back where it fits: walked, 52 come back where the radio has left them and leave at once as the songs on air are trimmed; held, none', () => {
+  it('brings a rested song back where it fits: walked, 55 come back where the radio has left them and leave at once as the songs on air are trimmed; held, none', () => {
     // (62 before v0.30.0; 49 before v0.31.0; 53 before the found parts)
-    expect([sum(held, 'leftOnReturn'), sum(walked, 'leftOnReturn')]).toEqual([0, 52]);
+    // ([0, 52] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([sum(held, 'leftOnReturn'), sum(walked, 'leftOnReturn')]).toEqual([0, 55]);
   });
 });
