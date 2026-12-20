@@ -1,4 +1,4 @@
-import { METERS } from '@jambot/theory';
+import { METERS, type MeterName, beatsOf } from '@jambot/theory';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeAudioContext, fakeShell } from '../audio/fake-context.ts';
 import { webAudioOutput } from '../audio/output.ts';
@@ -24,7 +24,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('the meter player', () => {
-  it('lays a bar of clicks from a moment after the press, at the tempo counted in quarters', async () => {
+  it('lays a bar of clicks from a moment after the press, at the tempo counted in 4/4’s beats, quarters', async () => {
     const { player, clicks, base } = setup();
     player.bpm = 120;
     const pressed = base.currentTime;
@@ -37,7 +37,19 @@ describe('the meter player', () => {
       .forEach((seconds, k) => expect(seconds).toBeCloseTo(pressed + LEAD_SECONDS + k * eighth, 9));
   });
 
-  it('keeps one bar between 6/8 and 3/4 at one tempo, six eighths of it', async () => {
+  it("counts the meter's beats, as the band does: a bar at bpm b lasts its beats × 60 / b in every meter (#370)", async () => {
+    for (const name of Object.keys(METERS) as MeterName[]) {
+      const { player, clicks, run } = setup();
+      player.name = name;
+      player.bpm = 90;
+      await player.start();
+      run(5000);
+      const bar = clicks[METERS[name].cycle]! - clicks[0]!;
+      expect(bar, name).toBeCloseTo((beatsOf(METERS[name]) * 60) / 90, 9);
+    }
+  });
+
+  it('plays 6/8 at a tempo as that many dotted quarters, so its bar is two thirds of 3/4’s at the same number', async () => {
     const barOf = async (name: '3/4' | '6/8') => {
       const { player, clicks, run } = setup();
       player.name = name;
@@ -46,7 +58,7 @@ describe('the meter player', () => {
       run(3000);
       return clicks[METERS[name].cycle]! - clicks[0]!;
     };
-    expect(await barOf('6/8')).toBeCloseTo(await barOf('3/4'), 9);
+    expect(await barOf('6/8')).toBeCloseTo(((await barOf('3/4')) * 2) / 3, 9);
   });
 
   it('goes on laying bars as the clock runs, a bar after a bar without a gap', async () => {
@@ -56,7 +68,7 @@ describe('the meter player', () => {
     await player.start();
     run(8000);
     expect(clicks.length).toBeGreaterThan(20);
-    const eighth = 60 / 100 / 2;
+    const eighth = (beatsOf(METERS['5/8']) * 60) / 100 / 5; // 3+2 at 100 beats a minute
     clicks.forEach((seconds, k) => expect(seconds).toBeCloseTo(clicks[0]! + k * eighth, 9));
   });
 
@@ -73,7 +85,7 @@ describe('the meter player', () => {
     run(2000);
     const bar = 8 * (60 / 120 / 2);
     expect(clicks[8]).toBeCloseTo(first[0]! + bar, 9);
-    expect(clicks[9]! - clicks[8]!).toBeCloseTo(60 / 60 / 2, 9);
+    expect(clicks[9]! - clicks[8]!).toBeCloseTo((3 * 60) / 60 / 7, 9); // 7/8's three beats at 60
     expect(clicks).toHaveLength(8 + 7);
   });
 
@@ -102,7 +114,7 @@ describe('the meter player', () => {
   it('shows the eighth heard as the clock reaches it, and the bar’s meter with it', async () => {
     const { player, run, base } = setup();
     player.name = '6/8';
-    player.bpm = 120;
+    player.bpm = 80; // dotted quarters: an eighth of 0.25 s
     await player.start();
     player.follow();
     expect(player.heard).toBeNull();

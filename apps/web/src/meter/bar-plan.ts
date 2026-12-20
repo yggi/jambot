@@ -35,7 +35,7 @@ export { SUBDIVISIONS, type Subdivision };
 export const LAYERS = ['click', 'drums', 'bass'] as const;
 export type Layer = (typeof LAYERS)[number];
 
-/** The tempos on offer, in quarters a minute. */
+/** The tempos on offer, in the meter's beats a minute. */
 export const BPM_RANGE = { min: 40, max: 208 } as const;
 
 /** Each meter that has one, and the meter whose pulses regroup its bar. */
