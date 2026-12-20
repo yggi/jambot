@@ -139,7 +139,8 @@ describe('a seed rhythm climbs the novelty ladder while a preset is held (E40, #
       Object.fromEntries(PROTOTYPE_PRESETS.map((p) => [p.name, 1])),
     );
     // (Techno 0.81 before cells v0.30.0; Deep house 0.86 before cells v0.37.0, where a style's name carries its area,
-    // cells decision 132, and the 89 % at the top Ambient's)
+    // cells decision 132, and the 89 % at the top Ambient's; Swing jazz 0.75 before a ghost kept to the 8ths under swung
+    // 8ths, #345)
     expect(drumOverlap(CLIMBING, MAIN)).toEqual({
       'Synth-pop': 0.83,
       Techno: 0.76,
@@ -148,7 +149,7 @@ describe('a seed rhythm climbs the novelty ladder while a preset is held (E40, #
       'Lo-fi hip hop': 0.74,
       Funk: 0.72,
       'Bossa nova': 0.76,
-      'Swing jazz': 0.73,
+      'Swing jazz': 0.75,
     });
   });
 

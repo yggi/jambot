@@ -326,13 +326,14 @@ describe('the fragment beside the drummer (E36)', () => {
       {
         preset: 'Swing jazz',
         fragment: 14,
-        drummer: 13.02,
-        overlap: 0.45,
-        self: 0.5,
+        drummer: 11.28,
+        overlap: 0.44,
+        self: 0.58,
         filled: 15,
         equal: 0,
         // (11.98, 0.41, 0.47, 23 before #655's song forms; 13.03 before cells v0.30.0's hotter solos; 13.06 before
-        // the found parts, #540, #643, #644, #646)
+        // the found parts, #540, #643, #644, #646; 13.02, 0.45 and 0.5 before a ghost kept to the 8ths under swung
+        // 8ths, #345)
       },
     ]);
   });
@@ -381,7 +382,7 @@ describe('the fragment beside the drummer (E36)', () => {
       ['Lo-fi hip hop', 0.62, 2.32, 0.59], // (0.68, 2.63, 0.5)
       ['Funk', 0.49, 6.53, 0.77], // (0.53, 6.09, 0.75; 6.57 before cells v0.29.0's accent, yggi/cells#890)
       ['Bossa nova', 0.58, 3.95, 0.61], // (0.6, 4.05, 0.54; 0.57, 3.92, 0.6 before cells v0.30.0's solos)
-      ['Swing jazz', 0.72, 2.07, 0.65], // (0.77, 1.78, 0.6)
+      ['Swing jazz', 0.77, 1.46, 0.68], // (0.77, 1.78, 0.6; 0.72, 2.07, 0.65 before a ghost kept to the 8ths, #345)
     ]);
     expect(
       COMPARED.filter((c) => c.entries.groove.overlap <= c.selfOverlap).map((c) => c.preset),

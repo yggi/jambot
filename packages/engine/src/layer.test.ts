@@ -104,18 +104,20 @@ const range = (n: number) => [...Array(n).keys()];
  * it fills move, at Ambient, Bossa nova, Lo-fi hip hop, Swing jazz and Techno; walked, the walk's events move too.
  * And at cells v0.37.0 (13,344 and afb0c5dc walked, before): a style's name carries its area (yggi/cells decision 132),
  * so the walk finds what is placed at a style anywhere in its area; held, nothing moves.
+ * And since a ghost keeps to the 8ths under swung 8ths (#345; 13,285 and 6a0cbdd8 held, 13,495 and 5e6ce1d4 walked,
+ * before): only the snares' ghosts on odd 16ths of a meter swung on 8n go.
  */
-const MAIN = { held: [13285, '6a0cbdd8'], walked: [13495, '5e6ce1d4'] } as const;
+const MAIN = { held: [13191, '95721172'], walked: [13427, 'cf6d9eef'] } as const;
 
 describe('the band given an empty learned layer plays exactly what main plays (#398)', () => {
-  it('over the 8 presets held, 2 seeds of 32 bars: 13,285 events, each to 1e-9 s', () => {
+  it('over the 8 presets held, 2 seeds of 32 bars: 13,191 events, each to 1e-9 s', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(0.3, false, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.held);
     }
   });
 
-  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,495 events', () => {
+  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,427 events', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(1, true, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.walked);
@@ -132,14 +134,16 @@ describe('the band given an empty learned layer plays exactly what main plays (#
  * then under cells v0.30.0, whose jazz song form plays its solos as the kind `solo` and whose Ambient 4/4 is straight
  * (13,891 and dd722c5f, 14,042 and d36a0dc8, before), as `MAIN` above;
  * then with cells' fills (#643; 13,730 and f13ba973, 13,917 and eb6a2554, before): only the drums of a section's last
- * bar where it fills move; the rhythm each preset draws among those on offer (#540) is the one it played.
+ * bar where it fills move; the rhythm each preset draws among those on offer (#540) is the one it played;
+ * then with a ghost kept to the 8ths under swung 8ths (#345; 13,746 and e11d5505, 13,938 and 2d9331b9, before): only
+ * the snares' ghosts on odd 16ths of a meter swung on 8n go.
  */
-const MAIN_RHYTHMS = { still: [13746, 'e11d5505'], bored: [13938, '2d9331b9'] } as const;
+const MAIN_RHYTHMS = { still: [13652, '443ea6c9'], bored: [13840, 'afcab60e'] } as const;
 
 describe('a seed rhythm climbs the ladder only where the entropy bores the composer (#414)', () => {
   const rhythms = { rhythms: RHYTHM_REPOSITORY, layer: EMPTY_LAYER };
 
-  it('plays what main plays at entropy 0, over the 8 presets held, 2 seeds of 32 bars: 13,746 events, each to 1e-9 s', () => {
+  it('plays what main plays at entropy 0, over the 8 presets held, 2 seeds of 32 bars: 13,652 events, each to 1e-9 s', () => {
     const all = runs(0, false, rhythms, true).flat();
     expect([all.length, hashOf(all)]).toEqual(MAIN_RHYTHMS.still);
   });

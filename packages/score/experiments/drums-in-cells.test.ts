@@ -96,8 +96,9 @@ describe("the band's drums as cells text, one bar per preset (E31)", () => {
       expect(w.band.length, w.preset).toBeGreaterThan(0);
       expect(mismatches(w.band, w.cells), w.preset).toEqual([]);
     }
-    // (144 before #655's song forms; 136 before cells v0.30.0, whose jazz song form plays its solos hotter)
-    expect(WITNESSES.reduce((n, w) => n + w.cells.length, 0)).toBe(138);
+    // (144 before #655's song forms; 136 before cells v0.30.0, whose jazz song form plays its solos hotter; 138 before a
+    // ghost kept to the 8ths under swung 8ths, #345, Swing jazz's ghost on an odd 16th gone)
+    expect(WITNESSES.reduce((n, w) => n + w.cells.length, 0)).toBe(137);
   });
 
   it("states each role as a line of its own name, which plays that role's hits alone", () => {
@@ -246,12 +247,12 @@ describe('what cells could not say (E31: the gaps)', () => {
           velocities: velocitiesOf(w.bar, role),
         })),
     );
-    // (the euclid's since #749 its written metric accent's as well as the licence's: Lo-fi hip hop's 5 velocities before)
+    // (the euclid's since #749 its written metric accent's as well as the licence's: Lo-fi hip hop's 5 velocities before;
+    // Swing jazz's ghost line of 2 hits, 2 velocities, before a ghost kept to the 8ths under swung 8ths, #345)
     expect(lines).toEqual([
       { at: 'Lo-fi hip hop euclid', hits: 5, velocities: 4 },
       { at: 'Funk euclid', hits: 7, velocities: 5 },
       { at: 'Bossa nova euclid', hits: 5, velocities: 4 },
-      { at: 'Swing jazz ghost', hits: 2, velocities: 2 },
       { at: 'Swing jazz pedal', hits: 2, velocities: 2 },
     ]);
   });

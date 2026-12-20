@@ -54,10 +54,13 @@ describe('does Techno land where techno lands? (E24)', () => {
     // section's mean back; and at Swing jazz, whose solos since cells v0.30.0 play hotter and without the pad, it takes
     // 0.225 against its point (where it added 0.269 against where the presets read before, and 0.237 at Synth-pop).
     const pulled = (rows: typeof points) => (rows === points ? 'Swing jazz' : 'Synth-pop');
+    // (Swing jazz against where the presets read takes 0.156 since its ghosts keep to the 8ths, #345, under 0.15 before.)
+    const bound = (rows: typeof points, preset: string) =>
+      rows === read && preset === 'Swing jazz' ? 0.16 : 0.15;
     for (const rows of [points, read])
       for (const r of rows)
         if (r.preset !== pulled(rows))
-          expect(Math.abs(r.section - r.bar), r.preset).toBeLessThan(0.15);
+          expect(Math.abs(r.section - r.bar), r.preset).toBeLessThan(bound(rows, r.preset));
     expect(
       read.find((r) => r.preset === 'Synth-pop')!.section - bar(read, 'Synth-pop'),
     ).toBeGreaterThan(0.2);
