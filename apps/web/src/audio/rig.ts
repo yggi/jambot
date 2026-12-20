@@ -118,7 +118,7 @@ export function rigOf(style: Pick<Style, StyleAxisName>): string {
     `&clicks [${Object.values(CLICK_VOICE)
       .map((v) => `&${v}`)
       .join(', ')}]`,
-    `&sound map=sample [&rest * &kit * ${LEVEL.drums}, &rest * &clicks, ${PITCHED.map(
+    `&sound map=sample postgain=.4 [&rest * &kit * ${LEVEL.drums}, &rest * &clicks, ${PITCHED.map(
       (part) => `&rest * &${VOICE_OF[part]} * ${LEVEL[part]}`,
     ).join(', ')}]`,
   ].join('\n');
