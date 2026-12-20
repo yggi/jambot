@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PROTOTYPE_PRESETS, type Style } from '../src/index.ts';
-import { brownStation, brownTables, brownValues, pointAt } from './radio-brown.ts';
+import { PROTOTYPE_PRESETS, type Style, stationAt } from '../src/index.ts';
+import { brownStation, brownTables, brownValues } from './radio-brown.ts';
 import { KIND_BOUND, kindsCompared, SETTINGS } from './radio-walk.ts';
 
 /** Ambient tuned in hot and low, so every axis's walk folds at an end within 64 sections. */
@@ -11,8 +11,8 @@ describe('the radio written as cells’ brown (#782)', () => {
     const text = brownStation(tuned, 7, 512);
     const tables = brownTables(tuned, 7, 512);
     for (let k = 0; k < 64; k++) {
-      const [sync, harm, artic, mood] = pointAt(text, k, 'mine');
-      expect([sync, harm, artic, mood, pointAt(text, k, 'energy')[0]], `section ${k}`).toEqual([
+      const { sync, harm, artic, mood, energy } = stationAt(text, k);
+      expect([sync, harm, artic, mood, energy], `section ${k}`).toEqual([
         tables.sync[k],
         tables.harm[k],
         tables.artic[k],
