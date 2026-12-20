@@ -55,7 +55,7 @@ describe("a host's conduct (#553)", () => {
 
 describe("a host's score (#553)", () => {
   const bars = [0.4, 0.6].map((barEnergy) => ({
-    plan: { section: { type: 'build' } },
+    plan: { section: { type: 'build', index: 1 } },
     barEnergy,
   })) as never;
 
@@ -75,6 +75,32 @@ describe("a host's score (#553)", () => {
     expect(readHostMessage(message)).toEqual(message);
     expect(message).not.toHaveProperty('filed');
     expect(message.fragments).toEqual([RIFF]);
+    // (an 8-bar section on the grid says no bounds)
+    expect(message).not.toHaveProperty('bounds');
+  });
+
+  it('says its section’s own bounds where they aren’t the 8-bar grid’s: a twelve-bar blues section, and one after it (minor 5, #820)', () => {
+    const stated = {
+      text: '* from band',
+      unstated: null,
+      lock: [],
+      filed: [],
+      foreseen: ['d0'],
+      cut: [],
+    };
+    const blues = [
+      { plan: { section: { type: 'solo', index: 2, start: 20, bars: 12 } }, barEnergy: 0.5 },
+    ] as never;
+    const hosted = hostScoreOf(24, 384, stated, blues);
+    expect(hosted.bounds).toEqual({ index: 2, start: 20, bars: 12 });
+    const message = { kind: 'score', ...scoreFor(hosted, []) };
+    expect(readHostMessage(message)).toEqual(message);
+    const after = [
+      { plan: { section: { type: 'chorus', index: 3, start: 32 } }, barEnergy: 0.5 },
+    ] as never;
+    expect(hostScoreOf(32, 512, stated, after).bounds).toEqual({ index: 3, start: 32, bars: 8 });
+    // The check can fail: bounds that don't hold the score's first bar are refused.
+    expect(readHostMessage({ ...message, bar: 40 })).toBeNull();
   });
 });
 

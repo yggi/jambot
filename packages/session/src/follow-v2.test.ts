@@ -284,13 +284,18 @@ describe('what a client keeps of what it was told (#553, #626)', () => {
     foreseen: Array.from({ length: bars }, (_, i) => digestOf(bar + i)),
   });
 
-  it('keeps the conducts of the last eight bars and on, and the scores in force for them', () => {
+  it('keeps the conducts of the last sixteen bars and on, and the scores in force for them (#821)', () => {
     const conducts = Array.from({ length: 30 }, (_, b) => conduct(b));
     const scores = [scoreOf(0, 8), scoreOf(8, 8), scoreOf(16, 8), scoreOf(20, 2), scoreOf(24, 8)];
     const kept = keptFrom(scores, conducts, 22);
-    expect(KEPT_BARS).toBe(8);
-    expect(kept.conducts.map((c) => c.bar)).toEqual(Array.from({ length: 16 }, (_, i) => 14 + i));
-    expect(kept.scores).toEqual([scores[1], scores[2], scores[3], scores[4]]);
-    expect(keptFrom(scores, conducts, 26).scores).toEqual([scores[2], scores[3], scores[4]]);
+    expect(KEPT_BARS).toBe(16);
+    expect(kept.conducts.map((c) => c.bar)).toEqual(Array.from({ length: 24 }, (_, i) => 6 + i));
+    expect(kept.scores).toEqual(scores);
+    expect(keptFrom(scores, conducts, 26).scores).toEqual([
+      scores[1],
+      scores[2],
+      scores[3],
+      scores[4],
+    ]);
   });
 });

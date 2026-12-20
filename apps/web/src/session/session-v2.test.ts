@@ -187,12 +187,12 @@ describe('a client playing its host’s scores (#553)', () => {
     const compared = versus(host, late);
     expect(compared.events).toBeGreaterThan(300);
     expect(compared).toMatchObject(AGREED);
-    // What it keeps: the conducts from eight bars before the bar playing on, and the scores in force for each of them.
+    // What it keeps: the conducts from sixteen bars before the bar playing on, and the scores in force for each of them.
     const kept = client.player.kept!;
     // (the bar its transport lays: the last it played)
     const playing = barsPlayed(client).at(-1)!;
     const bars = kept.conducts.map((c) => c.bar);
-    expect(KEPT_BARS).toBe(8);
+    expect(KEPT_BARS).toBe(16);
     expect(bars[0]).toBeLessThanOrEqual(playing - KEPT_BARS + 1);
     expect(bars[0]).toBeGreaterThanOrEqual(playing - KEPT_BARS - 1);
     for (const bar of bars)

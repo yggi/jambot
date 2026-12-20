@@ -50,7 +50,7 @@ import type { ForecastDelta } from './forecast.ts';
 
 /**
  * The protocol a peer carries in its join or welcome: version 2 of the
- * session contract at minor 4. Version 2 takes protocols 30 on
+ * session contract at minor 5. Version 2 takes protocols 30 on
  * (`FIRST_PROTOCOL`, the owner's ruling of 2026-11-06), and each is a minor
  * of it: 30 is minor 0, which sends a section's score and each bar's
  * conduct; 31 minor 1, which has a player nudge the key and the meter
@@ -62,7 +62,8 @@ import type { ForecastDelta } from './forecast.ts';
  * kind of a song form, `verse`, `chorus` or `outro` (#655,
  * yggi/music-commons#76); and 34 minor 4, which carries MIDI between
  * players through the host (`bridge`, `bridges`, `take`, `untake`, `midi`,
- * #785, yggi/music-commons#81, `bridges.ts`). A host admits a join of any of them, and a client
+ * #785, yggi/music-commons#81, `bridges.ts`); and 35 minor 5, which lets a score's section be a `solo`, a `coro` or a
+ * `mambo` and carries its own `bounds` where they aren't the 8-bar grid's (#820, yggi/music-commons#98). A host admits a join of any of them, and a client
  * stays with a host of any (`sameMajor`), each ignoring a kind it doesn't
  * know, so a minor that adds a kind deploys without every client in lockstep.
  *
@@ -72,7 +73,7 @@ import type { ForecastDelta } from './forecast.ts';
  * protocol, and bumps it (`protocol.test.ts` holds the shapes). So does a
  * change to what they mean.
  */
-export const PROTOCOL = 34;
+export const PROTOCOL = 35;
 
 /**
  * What a client may be seated as (docs/briefs/session-roles.md): a
@@ -242,6 +243,18 @@ export interface SectionScore {
   readonly foreseen: readonly string[];
   /** The bars, by their place from `bar`, a note was cut in. */
   readonly cut: readonly number[];
+  /**
+   * The section's own bounds, where they aren't the 8-bar grid's (minor 5, #820, since #777's sections as long as their
+   * lap): its index, its first bar and its count of bars. Absent, a client reads the grid's.
+   */
+  readonly bounds?: SectionBounds;
+}
+
+/** A section's index from the song's first, its first bar and its count of bars (#820). */
+export interface SectionBounds {
+  readonly index: number;
+  readonly start: number;
+  readonly bars: number;
 }
 
 export type HostMessage =
@@ -498,7 +511,18 @@ const isScore = (s: unknown): boolean =>
   each(s.fragments, isFragmentText) &&
   each(s.energy, Number.isFinite) &&
   each(s.foreseen, isString) &&
-  each(s.cut, Number.isInteger);
+  each(s.cut, Number.isInteger) &&
+  (s.bounds === undefined || isBounds(s.bounds, s.bar as number));
+
+/** A section's own bounds as a score of minor 5 says them (#820): integers, its bars positive, the score's first bar within them. */
+const isBounds = (b: unknown, bar: number): boolean =>
+  isObject(b) &&
+  Number.isInteger(b.index) &&
+  Number.isInteger(b.start) &&
+  Number.isInteger(b.bars) &&
+  (b.bars as number) > 0 &&
+  (b.start as number) <= bar &&
+  bar < (b.start as number) + (b.bars as number);
 
 /** A welcome's song: a song with its conducts and its scores, both always there. */
 const isPlaying = (s: unknown): boolean =>
