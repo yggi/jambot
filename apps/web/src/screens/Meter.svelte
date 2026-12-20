@@ -1,7 +1,7 @@
 <!--
   The metronome (#259): a bar of any meter, played over and over on this
   device's own synth, to hear a meter, its swing and its accents. A meter,
-  a tempo in quarters, the swing of the eighths and the secondary swing of the
+  a tempo in the meter's beats, the swing of the eighths and the secondary swing of the
   sixteenths (each the share of its span the first half holds: 50 straight, 67
   triplet, below 50 early), the lean of a pulse of three eighths (which the
   band's own swing plays straight) and how far the accents are spread; a
@@ -91,9 +91,10 @@
 <div class="page">
   <section class="card" aria-label="Metronome">
     <p class="message">
-      A bar of any meter, played over and over. The tempo counts quarters, so 6/8 and 3/4 at one
-      tempo are one bar. What the composer writes and what the players may bend are kept apart: the
-      signature, then the licence. A change takes hold at the next bar.
+      A bar of any meter, played over and over. The tempo counts the meter's beats, as the band's
+      does: 6/8 at 120 is 120 dotted quarters a minute. What the composer writes and what the
+      players may bend are kept apart: the signature, then the licence. A change takes hold at the
+      next bar.
     </p>
   </section>
 

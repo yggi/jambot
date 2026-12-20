@@ -155,8 +155,9 @@ describe('what the lean can reach: the band’s entropy from 0 to 1, and restles
       // 0.827 and 0.718 at the first and third before a mode's vamps drawn in the order cells' ask gives them, #761;
       // 0.828, 0.719 and 0.623 at the first, third and last before cells v0.37.0, where a style's name carries its area,
       // cells decision 132; 0.717 at the third before cells v0.38.0, where a progression's cadence is read from its
-      // chords, yggi/cells#948)
-    ).toEqual([0.829, 0.781, 0.718, 0.622]);
+      // chords, yggi/cells#948; 0.781, 0.718 and 0.622 at the last three before a ghost kept to the 8ths under swung
+      // 8ths, #345)
+    ).toEqual([0.829, 0.783, 0.72, 0.628]);
     for (const preset of new Set(held.open.map((r) => r.preset))) {
       const of = (runs: RegulatedRun[]) =>
         against(
@@ -189,17 +190,19 @@ describe('the controller closed (E45, #237)', () => {
     // asks; 0.172 and 0.625 before the harmony ladder varied a progression, #761, within the ±0.03; 0.169 and 0.744 before
     // a mode's vamps drawn in the order cells' ask gives them, #761, within it too; 0.172, 0.622 and 0.756 before cells
     // v0.37.0, where a style's name carries its area, cells decision 132, within it too; 0.628 and 0.753 before cells
-    // v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948, within it too)
+    // v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948, within it too; 0.631 and 0.75
+    // before a ghost kept to the 8ths under swung 8ths, #345, within it too)
     expect([held.open, held.closed, held.top].map((r) => fixed(insideOf(r)))).toEqual([
-      0.169, 0.631, 0.75,
+      0.169, 0.609, 0.725,
     ]);
     // (0.211 and 0.688 walked over 128 bars before #655; 0.212 and 0.688 before the station's rotation, #547 rung 5;
     // 0.216 and 0.672 before cells v0.29.0; 0.2 and 0.669 before cells v0.30.0; 0.2 and 0.678 before cells v0.31.0,
     // whose Pop's parts and progressions the walk finds, within the ±0.03 too; 0.209 and 0.675 before the found parts, #540, #643, #644, #646;
     // 0.188 and 0.691 before the harmony ladder varied a progression, #761, within the ±0.03; 0.181 and 0.7 before
     // a mode's vamps drawn in the order cells' ask gives them, #761, within it too; 0.194 open before cells v0.37.0,
-    // where a style's name carries its area, cells decision 132, so the walk finds a part at 0 across a wider span)
-    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.212, 0.681]);
+    // where a style's name carries its area, cells decision 132, so the walk finds a part at 0 across a wider span;
+    // 0.681 before a ghost kept to the 8ths under swung 8ths, #345, within the ±0.03)
+    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.212, 0.672]);
   });
 
   // (80 % ruled on #536; loosened to 79 % at cells v0.25.0, the owner on #660, 2026-11-12: six of the eight presets play
@@ -237,8 +240,9 @@ describe('the controller closed (E45, #237)', () => {
 
   it('measures how many sections a run leaned all the way down takes to come inside, and what a bar costs', () => {
     // ([3, 1, 2, 3, 1, 4, 4, 6] before cells v0.25.0; [3, 1, 3, 3, 5, 4, 4, 6] before #655, at a patience of 1;
-    // Ambient 7 before cells v0.29.0; Synth-pop 4 and Ambient 11 before the found parts, #540, #643, #644, #646)
-    expect(cameInside(held.fromDown)).toEqual([5, 1, 5, 17, 6, 5, 6, 6]);
+    // Ambient 7 before cells v0.29.0; Synth-pop 4 and Ambient 11 before the found parts, #540, #643, #644, #646; the
+    // last 6 before a ghost kept to the 8ths under swung 8ths, #345)
+    expect(cameInside(held.fromDown)).toEqual([5, 1, 5, 17, 6, 5, 6, 7]);
     for (const runs of [held.closed, walked.closed])
       expect(Number.isFinite(costOf(runs).p95)).toBe(true);
   });
@@ -249,13 +253,14 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     // (0.229, 0.635 and 0.698 held, 0.219, 0.641 and 0.711 walked, before cells v0.25.0; 0.604 and 0.646 held, and
     // 0.602 and 0.664 walked, before the walk rule retired on top of cells v0.25.1, #650; 0.594 held, and 0.609 and
     // 0.68 walked, before the ostinato on top of cells v0.25.1, #651)
-    // (0.198, 0.604 and 0.635 over 96 bars of the chain's sections before #655; 0.181, 0.628 and 0.634 before the station's rotation, #547 rung 5; 0.188, 0.628 and 0.625 before cells v0.29.0; 0.616 closed before the station's mixes, #547 step 2; 0.166, 0.625 and 0.634 before cells v0.30.0; 0.616 on the page before cells v0.31.0; 0.184, 0.619 and 0.631 before the found parts, #540, #643, #644, #646; 0.172, 0.603 and 0.625 before the harmony ladder varied a progression, #761; 0.169 open before a mode's vamps drawn in the order cells' ask gives them, #761; 0.172, 0.606 and 0.622 before cells v0.37.0, where a style's name carries its area, cells decision 132; 0.628 closed before cells v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948)
+    // (0.198, 0.604 and 0.635 over 96 bars of the chain's sections before #655; 0.181, 0.628 and 0.634 before the station's rotation, #547 rung 5; 0.188, 0.628 and 0.625 before cells v0.29.0; 0.616 closed before the station's mixes, #547 step 2; 0.166, 0.625 and 0.634 before cells v0.30.0; 0.616 on the page before cells v0.31.0; 0.184, 0.619 and 0.631 before the found parts, #540, #643, #644, #646; 0.172, 0.603 and 0.625 before the harmony ladder varied a progression, #761; 0.169 open before a mode's vamps drawn in the order cells' ask gives them, #761; 0.172, 0.606 and 0.622 before cells v0.37.0, where a style's name carries its area, cells decision 132; 0.628 closed before cells v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948; 0.613 and 0.631 before a ghost kept to the 8ths under swung 8ths, #345)
     expect([held.open, held.page, held.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.169, 0.613, 0.631,
+      0.169, 0.6, 0.609,
     ]);
     // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761; 0.659 at the page before the tables' secondary dominant was a written stack, #761; 0.181 and 0.7 open and closed before a mode's vamps drawn in the order cells' ask gives them, #761; 0.194 and 0.662 open and at the page before cells v0.37.0, where a style's name carries its area, cells decision 132)
+    // (0.678 and 0.681 at the page and closed before a ghost kept to the 8ths under swung 8ths, #345)
     expect([walked.open, walked.page, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.212, 0.678, 0.681,
+      0.212, 0.653, 0.672,
     ]);
   });
 

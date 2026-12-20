@@ -10,13 +10,16 @@
  * sixteenths between them where asked: swing moves only what is between the
  * pulses, so it is heard once something is.
  *
- * Its tempo counts quarters, four steps each, in every meter: 6/8 and 3/4
- * at one tempo have one bar, so the hemiola regroups the same bar. Each
+ * Its tempo counts the meter's beats, as the band's does (`stepSeconds`,
+ * cells decision 040, #370): 6/8 at 120 is 120 dotted quarters a minute,
+ * 3/4 at 120 is 120 quarters, and 7/8's three unequal beats keep their
+ * proportions. Each
  * eighth heard is kept (`Heard`) until the moment heard reaches it, for the
  * bar's drawing to light.
  */
 
 import { METERS, type MeterName, STEPS_PER_EIGHTH, stepsOf } from '@jambot/theory';
+import { stepSeconds } from '@jambot/engine';
 import type { ClockOffset } from '@yggi/webmidi/core';
 import type { Output } from '../audio/output.ts';
 import { Heard } from '../heard.ts';
@@ -47,7 +50,7 @@ export interface HeardEighth {
 export class MeterPlayer {
   #deps: MeterDeps;
   name: MeterName = $state('4/4');
-  /** Quarters a minute. */
+  /** The meter's beats a minute. */
   bpm = $state(100);
   /**
    * The swing: the share of a beat its first eighth holds, from 1/4 (the
@@ -122,10 +125,10 @@ export class MeterPlayer {
     const { name, bpm, swing, secondary, ternary, subdivision, grade, layers, hemiola } = this;
     const { mirror, volume } = this;
     const meter = METERS[name];
-    const stepSeconds = 60 / bpm / 4;
+    const step = stepSeconds(bpm, meter);
     const played = meterMap(meter, { eighth: swing, sixteenth: secondary }, ternary).played;
     const start = this.#next;
-    const at = (step: number) => start + played(step) * stepSeconds;
+    const at = (at: number) => start + played(at) * step;
     const plan = barPlan({ name, layers: { ...layers }, hemiola, subdivision, grade, mirror });
     for (const onset of plan) {
       if (onset.layer === 'click') {
@@ -140,6 +143,6 @@ export class MeterPlayer {
     }
     for (let eighth = 0; eighth < meter.cycle; eighth++)
       this.#heard.push(at(eighth * STEPS_PER_EIGHTH), { name, eighth });
-    this.#next = start + stepsOf(meter) * stepSeconds;
+    this.#next = start + stepsOf(meter) * step;
   }
 }

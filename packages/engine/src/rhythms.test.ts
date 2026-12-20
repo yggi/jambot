@@ -391,9 +391,9 @@ describe('the band with the rhythm against main: 8 presets held × 2 seeds × 32
       ['Lo-fi hip hop', 0.67, 2.36, 8.36, 0],
       ['Funk', 0.65, 5.25, 24.55, 2.5],
       // (Bossa nova 0.64, 3.31 and 14.08, and Swing jazz 0.78 and 12.66, before cells v0.30.0, whose jazz solos play
-      // 0.05 hotter)
+      // 0.05 hotter; Swing jazz 0.78, 1.44 and 12.66 before a ghost kept to the 8ths under swung 8ths, #345)
       ['Bossa nova', 0.66, 3.16, 14.5, 5],
-      ['Swing jazz', 0.78, 1.44, 12.66, 0],
+      ['Swing jazz', 0.84, 0.92, 11.19, 0],
     ]);
   });
 });

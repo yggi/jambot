@@ -156,7 +156,7 @@ describe('the share over entropy and tolerance (E44, #237)', () => {
   // (0.309, 0.346, 0.448 and 0.6 before cells v0.25.0, 63 % inside at 4 notes; 0.398, 0.439, 0.528 and 0.652, 48 %
   // inside, before #655's song forms; 0.421, 0.453, 0.544 and 0.693, 44 % inside, before cells v0.29.0; 0.702 and 0.153
   // at 4 notes before cells v0.30.0, whose jazz solos play hotter and without the pad)
-  it('rises with the tolerance, past the band’s middle at 4 notes, 43 % of sections inside it, over all members (held at 0.3)', () => {
+  it('rises with the tolerance, past the band’s middle at 4 notes, 44 % of sections inside it, over all members (held at 0.3)', () => {
     const means = [held[0.3]!, ...TOLERANCES.map((t) => tolerant[t]!)].map((r) =>
       Number(against(r, 'all').mean.toFixed(3)),
     );
@@ -165,9 +165,10 @@ describe('the share over entropy and tolerance (E44, #237)', () => {
     // (0.698, and at 4 notes 0.15, 48 % inside and 0.063 pinned, before the sensor heard a progression's variation by its operator, #761)
     // (0.73, and at 4 notes 0.161, 39 % inside and 0.102 pinned, before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (0.44, 0.479, 0.554 and 0.717 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(means).toEqual([0.448, 0.486, 0.561, 0.725]);
+    // (0.725 at 4 notes, and 0.162, 43 % inside and 0.094 pinned, before a ghost kept to the 8ths under swung 8ths, #345)
+    expect(means).toEqual([0.448, 0.486, 0.561, 0.72]);
     // (0.717, 0.163 and 0.438 at 4 notes before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.725, 0.162, 0.43, 0.094]);
+    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.72, 0.158, 0.438, 0.086]);
   });
 });
 

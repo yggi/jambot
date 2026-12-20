@@ -308,7 +308,12 @@ export function drums(env: BarEnv, regroup: Regroup = 'cycle'): WrittenNote[] {
     if (backbeat.has(s)) {
       if (energy > 0.25 && plays('backbeat', s, 1 - 0.8 * eighth))
         add(s, DRUM_NOTES.snare, 'backbeat');
-    } else if (plays('ghost', s, ghosts[s]! * sync * density * 0.9 + eighth * 0.12 * density))
+    } else if (
+      // Under swung 8ths a ghost keeps to the 8ths: no drummer of 231 swinging them plays 16ths too (#345,
+      // yggi/cells docs/notes/swing-research.md), and an odd 16th would be placed by the 8ths' swing.
+      !(eighth > 0 && s % 2 === 1) &&
+      plays('ghost', s, ghosts[s]! * sync * density * 0.9 + eighth * 0.12 * density)
+    )
       add(s, DRUM_NOTES.snare, 'ghost');
 
     let hat =

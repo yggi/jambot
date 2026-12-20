@@ -54,16 +54,17 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
   // wrote the rim's metric accent, #749; before cells v0.30.0, whose jazz solos play hotter and without the pad: density
   // 0.036 0.91, layers 0.563 0.235 0.499, velocity 0.681 0.188 0.692, register 0.38 0.184 0.353, filter 0.426, sync 0.139
   // 0.144 0.366, bite 0.373 0.226 0.726; before the found parts, #540, #643, #644, #646: velocity 0.719 0.214 0.695, sync
-  // 0.142 0.146 0.372)
+  // 0.142 0.146 0.372; before a ghost kept to the 8ths under swung 8ths, #345: density 0.612 0.032 0.907, velocity 0.718
+  // 0.214 0.694, sync 0.143 0.147 0.37)
   it('moves every component with the energy, and the kind moves layers, velocity, register and bite past it: more than one scalar', () => {
     expect(
       READ.map((c) => [c.component, c.n, fixed(c.eta2), fixed(c.eta2PastEnergy), fixed(c.r)]),
     ).toEqual([
-      ['density', 1536, 0.612, 0.032, 0.907],
+      ['density', 1536, 0.602, 0.033, 0.895],
       ['layers', 1536, 0.583, 0.277, 0.482],
-      ['velocity', 1536, 0.718, 0.214, 0.694],
+      ['velocity', 1536, 0.734, 0.206, 0.721],
       ['register', 1536, 0.386, 0.192, 0.349],
-      ['sync', 1536, 0.143, 0.147, 0.37],
+      ['sync', 1536, 0.13, 0.132, 0.358],
       ['bite', 1536, 0.384, 0.247, 0.716],
     ]);
     // (the lead's filter, the old synth's cutoff, read 912 bars at 0.414, 0 and 1 until it went, #811; the breakdown is where the kind says most: two parts in five rest, the
@@ -85,22 +86,24 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
   // (0.305 before #655's song forms, most into a breakdown, 0.638, and out of one into a groove, 0.462; bridge 0.107,
   // build 0.099, drop 0.136; into a build 0.456 and a drop 0.102 before the station's rotation, #547 rung 5; 0.282, into
   // a groove 0.227 and a chorus 0.257, before cells v0.30.0, whose jazz solos play hotter and without the pad; 0.28, into
-  // a breakdown 0.685 and an intro 0.097, before the found parts, #540, #643, #644, #646)
+  // a breakdown 0.685 and an intro 0.097, before the found parts, #540, #643, #644, #646; 0.281 before a ghost kept to
+  // the 8ths under swung 8ths, #345)
   it('steps between adjacent sections by 0.28 on sync, bite and density, most into a breakdown (0.686) and then into a build (0.461)', () => {
-    expect([ADJACENT.n, fixed(ADJACENT.mean)]).toEqual([168, 0.281]);
+    expect([ADJACENT.n, fixed(ADJACENT.mean)]).toEqual([168, 0.28]);
     expect(
       Object.fromEntries(Object.entries(ADJACENT.byKind).map(([k, v]) => [k, fixed(v!)])),
     ).toEqual({
-      intro: 0.098,
+      // (intro 0.098, chorus 0.247, outro 0.361 and solo 0.083 before a ghost kept to the 8ths under swung 8ths, #345)
+      intro: 0.096,
       groove: 0.276,
       bridge: 0.142,
       build: 0.461,
       drop: 0.093,
       breakdown: 0.686,
       verse: 0.293,
-      chorus: 0.247,
-      outro: 0.361,
-      solo: 0.083,
+      chorus: 0.248,
+      outro: 0.358,
+      solo: 0.084,
     });
   });
 });

@@ -365,6 +365,39 @@ describe('the jazz kit (#360)', () => {
   });
 });
 
+describe('ghosts under swung 8ths (#345)', () => {
+  it('keep to the 8ths in every meter swung on 8n: no ghost snare on an odd 16th, where they still fall straight', () => {
+    const jazz = PRESETS.find((p) => p.name === 'Swing jazz')!;
+    const ghostsOn = (swing: MeterSwing, odd: boolean) =>
+      (Object.values(METERS) as Meter[]).flatMap((meter) =>
+        (['groove', 'build', 'bridge'] as const).flatMap((type) =>
+          range(SECTION_BARS).flatMap((bar) =>
+            range(3).flatMap((seed) =>
+              drums(
+                envOf(
+                  seed,
+                  type,
+                  bar,
+                  { ...jazz.style, sync: 0.8, entropy: 0.3, swing },
+                  undefined,
+                  3,
+                  meter,
+                ),
+              ).filter((hit) => hit.role === 'ghost' && hit.step % 2 === (odd ? 1 : 0)),
+            ),
+          ),
+        ),
+      ).length;
+    const swung = presetSwing(jazz)!;
+    expect(swung.level).toBe('8n');
+    expect(ghostsOn(swung, true)).toBe(0);
+    expect(ghostsOn(swung, false)).toBeGreaterThan(0);
+    // The check can fail: straight, or swung on the 16ths, ghosts fall on odd 16ths.
+    expect(ghostsOn(STRAIGHT, true)).toBeGreaterThan(0);
+    expect(ghostsOn({ ...swung, level: '16n' }, true)).toBeGreaterThan(0);
+  });
+});
+
 describe('the drums on other meters (#260)', () => {
   const named = Object.entries(METERS) as [string, Meter][];
 
