@@ -60,7 +60,7 @@ import {
   clockOf,
   withMeter,
 } from './events.ts';
-import { SECTION_BARS, barEnergy, barOfSection, sectionBars, sectionStart } from './form.ts';
+import { SECTION_BARS, barEnergy, barOfSection, sectionBars, sectionStart, slid } from './form.ts';
 import type { HeardBars } from './facet.ts';
 import { type HarmonicWeights, NO_HISTORY, foldBar } from './history.ts';
 import type { KeyWish } from './key.ts';
@@ -493,13 +493,7 @@ function step(
     // Held, the bar decided next moves on with the clock, so wherever the loop lets go it plays
     // there; running beneath, the band decides the bar as it passes one.
     const beneath =
-      env.loop!.song === 'runs'
-        ? step(env, carried, false).carried
-        : {
-            ...carried,
-            next: carried.next && { ...carried.next, bar: env.bar + 1 },
-            nextBar: env.bar + 1,
-          };
+      env.loop!.song === 'runs' ? step(env, carried, false).carried : held(carried, env.bar + 1);
     return {
       here,
       at: kept.plans,
@@ -533,6 +527,25 @@ function step(
       nextBar: env.bar + 1,
     },
   };
+}
+
+/**
+ * The band held while a loop plays (#628): the bar it decided next moves on with the clock to `bar`, and its section
+ * with it (`slid`, #821), so where the loop lets go that section plays on from where it was; a section held for a
+ * whole number of its lengths, as an 8-bar section under an 8-bar repeat, is as it was.
+ */
+function held(carried: BandCarried, bar: number): BandCarried {
+  const next = carried.next;
+  if (!next) return { ...carried, nextBar: bar };
+  const by = bar - next.bar;
+  const section = slid(next.plan.section, by);
+  const plan = { ...next.plan, section };
+  const before = carried.plans.before;
+  const plans =
+    before && before.section.index === section.index
+      ? { ...carried.plans, before: { ...before, section } }
+      : carried.plans;
+  return { ...carried, plans, next: { ...next, bar, plan }, nextBar: bar };
 }
 
 /** The kept bars with the one played last, `bar`, as played. */

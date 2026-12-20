@@ -48,12 +48,18 @@ export interface Loop {
 /** The windows the looper plays, in bars (#629). */
 export const BAR_LOOPS = [1, 2, 4] as const;
 
-/** How many of the bars it played the band keeps, to play again: a section's. */
-export const KEPT_BARS = SECTION_BARS;
+/**
+ * How many of the bars it played the band keeps, to play again: the longest section it repeats, two 8-bar sections'
+ * worth (#821), past a twelve-bar blues section's 12 (#777).
+ */
+export const KEPT_BARS = 2 * SECTION_BARS;
 
-/** The section starting at bar `from`, played again `laps` times (null: locked) right after itself, a repeat sign. */
-export const repeatSection = (from: number, laps: number | null): Loop =>
-  checked({ bars: SECTION_BARS, at: from + SECTION_BARS, laps, song: 'held' });
+/**
+ * The section starting at bar `from`, `bars` long (8, or its own count, #821), played again `laps` times (null: locked)
+ * right after itself, a repeat sign.
+ */
+export const repeatSection = (from: number, laps: number | null, bars = SECTION_BARS): Loop =>
+  checked({ bars, at: from + bars, laps, song: 'held' });
 
 /**
  * The looper (#629): the last `bars` bars heard, played again from `next`,
@@ -97,7 +103,5 @@ function checked(loop: Loop): Loop {
   if (!Number.isInteger(at) || at < bars)
     throw new Error(`loop: ${bars} bars before bar ${at}, before the song starts`);
   if (laps !== null && (!Number.isInteger(laps) || laps < 1)) throw new Error(`loop: ${laps} laps`);
-  if (loop.song === 'held' && (bars !== SECTION_BARS || at % SECTION_BARS !== 0))
-    throw new Error(`loop: a held loop plays a section, not ${bars} bars before bar ${at}`);
   return loop;
 }

@@ -84,6 +84,18 @@ export function sectionAt(
 }
 
 /**
+ * A section moved on with the clock by `by` bars (#821), as a held loop moves the bar the band decided next: its first
+ * bar the nearest at or past its index's 8-bar grid that keeps each bar's place in it, so a section held for a whole
+ * number of its lengths is the section it was.
+ */
+export function slid(section: Section, by: number): Section {
+  const bars = sectionBars(section);
+  const grid = section.index * SECTION_BARS;
+  const start = grid + ((((sectionStart(section) + by - grid) % bars) + bars) % bars);
+  return bounded(section, start, bars);
+}
+
+/**
  * The section's bounds as a plan writes them (#777): its start and its count of bars each written only where it differs
  * from what its index gives, so a song of 8-bar sections reads as it did.
  */

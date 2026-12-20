@@ -11,6 +11,7 @@
  */
 
 import {
+  KEPT_BARS,
   type Loop,
   SECTION_BARS,
   barLoop,
@@ -33,15 +34,38 @@ export function loopState(loop: Loop | null, next: number): LoopState {
 /** What the loop menu asks of a section: play it once more, or lock it. */
 export type SectionAsk = 'repeat' | 'lock';
 
-/** The section a loop asked for now repeats: the section heard, or the next where the band is already past its end. */
-function sectionAsked(heard: number, next: number, laps: number | null): Loop {
-  const here = repeatSection(Math.floor(heard / SECTION_BARS) * SECTION_BARS, laps);
-  return here.at >= next ? here : repeatSection(here.at, laps);
+/** A section's first bar and count of bars (`sectionAt`, #821). */
+export interface SectionBounds {
+  readonly start: number;
+  readonly bars: number;
+}
+
+/** The section of the 8-bar grid a bar falls in: where nothing decided says otherwise. */
+const onGrid = (bar: number): SectionBounds => ({
+  start: Math.floor(bar / SECTION_BARS) * SECTION_BARS,
+  bars: SECTION_BARS,
+});
+
+/**
+ * The section a loop asked for now repeats: the section heard, or the next where the band is already past its end,
+ * each as long as `sectionOf` says (#821). None where the section is longer than the band keeps.
+ */
+function sectionAsked(
+  heard: number,
+  next: number,
+  laps: number | null,
+  sectionOf: (bar: number) => SectionBounds,
+): Loop | null {
+  const here = sectionOf(heard);
+  const end = here.start + here.bars;
+  const asked = end >= next ? here : { start: end, bars: sectionOf(end).bars };
+  return asked.bars > KEPT_BARS ? null : repeatSection(asked.start, laps, asked.bars);
 }
 
 /**
  * The loop after the menu asks `ask` of a section, the section heard at bar
- * `heard` and the first bar not yet composed `next`.
+ * `heard` and the first bar not yet composed `next`, each section's bounds as
+ * `sectionOf` reads them from the bars decided (8-bar sections where none is given).
  *
  * - Repeat once: with none, the section heard plays once more; asked again
  *   before it starts, it is called off; a lock lets go at its lap's end.
@@ -55,10 +79,11 @@ export function askedSection(
   ask: SectionAsk,
   heard: number,
   next: number,
+  sectionOf: (bar: number) => SectionBounds = onGrid,
 ): Loop | null {
   if (barsLooped(loop, next) !== null) return loop;
   const state = loopState(loop, next);
-  if (state === 'off') return sectionAsked(heard, next, ask === 'repeat' ? 1 : null);
+  if (state === 'off') return sectionAsked(heard, next, ask === 'repeat' ? 1 : null, sectionOf);
   if (ask === 'lock' && state === 'repeat') return { ...loop!, laps: null };
   return loopReleased(loop!, next);
 }
