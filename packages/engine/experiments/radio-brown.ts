@@ -1,10 +1,8 @@
 /**
- * The radio's walk written in cells (#782, a third kind beside #617's two): each axis but tempo a `brown` walk from
- * where the station was tuned in, `brown(n, step × entropy, lo..hi, start)` (yggi/cells#929, decision 109 amended), one
- * step a section, folded at the axis's ends, read at each section's start through cells' `styleAt`, as a frontend reads
- * a score's style. The four style axes are one cell, `&mine`, cells' style; energy, which is Jambot's own and not on the
- * style point (cells decision 076 §3), is read the same way through a second style cell, `&energy`, on its `sync`.
- * Tempo is not an axis in cells (decision 037 D6), so it steps as `walkRadio` steps it, leaned by the energy read.
+ * The radio's walk written in cells (#782, a third kind beside #617's two): the engine's station text
+ * (`station-text.ts`, #617), each axis but tempo a `brown` walk from where the station was tuned in, read at each
+ * section's start. Tempo is not an axis in cells (decision 037 D6), so it steps as `walkRadio` steps it, leaned by the
+ * energy read.
  *
  * Read through `styleAt`, a section costs a scan of the table (5 ms at 1,013 values), so E30's 600 runs would take an
  * hour and a half. The experiment computes the table as cells does (`brownValues`, lifted), and a test holds it equal
@@ -18,27 +16,21 @@
  * A measurement: the engine keeps `radio.ts`, and nothing the band plays moves.
  */
 
-import { styleAt as cellsStyleAt } from '@yggi/cells';
 import {
   AXES,
-  CELLS_AXIS,
   RADIO,
   type RadioParams,
-  SECTION_BARS,
+  STATION_AXES,
+  type StationAxis,
   type Style,
-  type StyleAxisName,
+  stationSeed,
+  stationStep,
+  stationText,
   walkRadio,
 } from '../src/index.ts';
 
-/** The axes written on cells' style point, by Jambot's names, in cells' order. */
-const STYLE_AXES: readonly StyleAxisName[] = ['sync', 'harm', 'artic', 'mood'];
-/** The axes walked by `brown`: the style's four, and energy. */
-const BROWN_AXES = [...STYLE_AXES, 'energy'] as const;
-type BrownAxis = (typeof BROWN_AXES)[number];
-
-/** The text's own tempo: a section of 8 bars of 4/4 lasts this many seconds, whatever Jambot's tempo. */
-const TEXT_BPM = 104;
-const SECTION_SECONDS = (SECTION_BARS * 4 * 60) / TEXT_BPM;
+const BROWN_AXES = STATION_AXES;
+type BrownAxis = StationAxis;
 
 const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
 
@@ -89,46 +81,16 @@ export function brownValues(
   );
 }
 
-/** An axis's walk's seed= in a run: the run's seed and the axis's place. */
-const seedFor = (seed: number, axis: BrownAxis) => seed * 10 + BROWN_AXES.indexOf(axis);
-/** An axis's step a section: its `RADIO` step, scaled by the entropy. */
-const stepFor = (axis: BrownAxis, start: Style, params: RadioParams) =>
-  r6(params.step[axis] * start.entropy);
-
 /**
- * The station as a cells text: a `brown` walk per axis from `start`, a step a section, `sections` long, each axis's
- * step its `RADIO` step times the entropy, its seed the run's and the axis's.
+ * The station as a cells text, the engine's (`stationText`, #617): a `brown` walk per axis from `start`, a step a
+ * section, `sections` long, each axis's step its `RADIO` step times the entropy, at a drift of 1.
  */
-export function brownStation(
+export const brownStation = (
   start: Style,
   seed: number,
   sections: number,
   params: RadioParams = RADIO,
-): string {
-  const walker = (axis: BrownAxis) => {
-    const { min, max } = AXES[axis];
-    return `&b${axis} seed=${seedFor(seed, axis)} step=1m/${SECTION_BARS} brown(${sections}, ${stepFor(axis, start, params)}, ${min}..${max}, ${r6(start[axis])})`;
-  };
-  const axis = (a: StyleAxisName) => {
-    const { min, max } = AXES[a];
-    return `${CELLS_AXIS[a]}=${min}..${max} * &b${a}`;
-  };
-  return [
-    `&bar meter("4/4") step=${TEXT_BPM}bpm`,
-    ...BROWN_AXES.map(walker),
-    `&mine map=style ${STYLE_AXES.map(axis).join(' ')}`,
-    '&style style=&mine',
-    // (a style names every axis: energy rides on sync, the others held at 0)
-    `&energy map=style sync=0..1 * &benergy harm=0 bite=0 mood=0`,
-  ].join('\n');
-}
-
-/** A cells style cell's point at a section's start (half a second in, clear of the step's edge), through `styleAt`. */
-export function pointAt(text: string, section: number, cell: string): readonly number[] {
-  const at = cellsStyleAt(text, section * SECTION_SECONDS + 0.5, { cell });
-  if (!at) throw new Error('radio-brown: the station does not compile');
-  return at;
-}
+): string => stationText({ style: start, seed, drift: 1 }, params, sections);
 
 /** Each axis's table for a run of up to `sections` sections: `brownValues` as `brownStation`'s text writes it. */
 export function brownTables(
@@ -142,8 +104,8 @@ export function brownTables(
       const { min, max } = AXES[axis];
       const values = brownValues(
         sections,
-        seedFor(seed, axis),
-        stepFor(axis, start, params),
+        stationSeed(seed, axis),
+        stationStep({ style: start, seed, drift: 1 }, axis, params),
         [min, max],
         r6(start[axis]),
       );
