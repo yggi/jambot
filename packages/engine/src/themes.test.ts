@@ -43,7 +43,7 @@ const walkedOf = (bar: Theme['bars'][number]) => {
 describe('themes', () => {
   it('are A for grooves and drops, B for contrast, and their own for a build; a song form’s verse A and its chorus B, so each comes back as it was (#655)', () => {
     // (cells v0.30.0's solo, coro and mambo A, as a groove: which theme salsa's coro plays is not ruled yet)
-    expect(SECTION_TYPES.map(themeKind)).toEqual([
+    expect(SECTION_TYPES.map((type) => themeKind(type))).toEqual([
       'A',
       'A',
       'B',
@@ -57,6 +57,12 @@ describe('themes', () => {
       'A',
       'A',
     ]);
+  });
+
+  it('are A for a chorus in a song form with no verse: a jazz head plays its solos’ changes (the owner, 2026-12-20)', () => {
+    expect(themeKind('chorus', ['intro', 'chorus', 'solo', 'chorus', 'outro'] as const)).toBe('A');
+    expect(themeKind('chorus', ['intro', 'verse', 'chorus', 'verse', 'chorus'] as const)).toBe('B');
+    expect(themeKind('bridge', ['intro', 'chorus', 'bridge', 'chorus'] as const)).toBe('B');
   });
 
   it('are eight bars of slots for their section, kind, mode and harmony, each bar starting on a degree, with at most one more on step 8', () => {

@@ -127,7 +127,8 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     const equal = Object.fromEntries(
       PARTS.map((p) => [p, MEASURED.filter((m) => m.equal[p]).length]),
     );
-    expect(equal).toEqual({ drums: 384, bass: 384, comp: 384, harmony: 378 }); // (380 before #655's song forms)
+    // ({ drums: 384, bass: 384, comp: 384, harmony: 378 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(equal).toEqual({ drums: 384, bass: 384, comp: 384, harmony: 376 }); // (380 before #655's song forms)
     const notes = MEASURED.reduce((n, m) => n + m.played.notes.length, 0);
     expect(notes).toBe(MEASURED.reduce((n, m) => n + composedNotes(m.bar).length, 0));
     // (7,478 before #655's song forms; 7,047 before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, 0.05 hotter and without the pad, and whose Ambient 4/4 is straight; 6,970 before the found parts, #540, #643, #644, #646; 6,964 before a ghost kept to the 8ths under swung 8ths, #345)
@@ -157,8 +158,10 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     const over = (x: (typeof lines)[number]) => x.p.table;
     // (802, 781 and 720 before #655's song forms; 764, 741 and 686 before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, 0.05 hotter and without the pad, and whose Ambient 4/4 is straight: the pad rests in the solos)
     expect(lines).toHaveLength(729);
-    expect(lines.filter((x) => over(x) === 'harm')).toHaveLength(705);
-    expect(lines.filter((x) => over(x) === 'harm' && x.p.accidentals === 0)).toHaveLength(650);
+    // (705 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(lines.filter((x) => over(x) === 'harm')).toHaveLength(708);
+    // (650 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(lines.filter((x) => over(x) === 'harm' && x.p.accidentals === 0)).toHaveLength(655);
     // Each line as the text has it: over the harmony, or over the key with the notes no index reaches.
     for (const m of MEASURED)
       for (const p of m.text.pitched) {
@@ -169,14 +172,16 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     // (91, 33 and 58 before #655's song forms).
     const accidentals = (part: string) =>
       lines.filter((x) => x.p.part === part).reduce((n, x) => n + x.p.accidentals, 0);
-    expect(['bass', 'pad', 'stab'].map(accidentals)).toEqual([29, 0, 57]);
+    // ([29, 0, 57] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(['bass', 'pad', 'stab'].map(accidentals)).toEqual([28, 0, 58]);
     // The 24 lines over the key (21 before #655's song forms, 23 before cells v0.30.0) are Swing jazz's walking bass and,
     // since cells v0.30.0's solos, one of Bossa nova's stabs in 7/8: 30 notes off the key (25; 29), each a semitone from the root of
     // the chord that sounds next (the bar's next, or the next bar's first), and off the chord sounding. An accidental on
     // an index moves a degree of the key (cells decision 015), so no index into a chord names a step of the 12 that
     // none of its tones carries.
     const kept = lines.filter((x) => over(x) === 'key');
-    expect(kept).toHaveLength(24);
+    // (24 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(kept).toHaveLength(21);
     expect(new Set(kept.map((x) => `${x.m.run.preset} ${x.m.run.meter} ${x.p.part}`))).toEqual(
       new Set(['Swing jazz 4/4 bass', 'Bossa nova 7/8 stab']),
     );
@@ -193,7 +198,8 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
         };
       }),
     );
-    expect(approaches).toHaveLength(30);
+    // (30 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(approaches).toHaveLength(29);
     expect(approaches.every((a) => a.offKey && a.semitone)).toBe(true);
     // Witness: Swing jazz's bar 0, Imaj9 in C, the bass's last note G♭2 (42) leading to IVmaj7's F; written over the key.
     const w = at('Swing jazz', '4/4', 0);
@@ -216,15 +222,16 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     // card 17,334 before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, 0.05 hotter and without
     // the pad, and whose Ambient bar states no swing; 295,075 and the drums 153,473 before the found parts, #540, #643,
     // #644, #646; 295,003 and the drums 153,401 before a ghost kept to the 8ths under swung 8ths, #345)
+    // ({ total: 293883, meter: 13152, key: 8640, harmony: 12962, drums: 152281, bass: 53065, comp: 36798, card: 16985, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(characters(MEASURED)).toEqual({
-      total: 293883,
+      total: 293885,
       meter: 13152,
       key: 8640,
-      harmony: 12962,
+      harmony: 12975,
       drums: 152281,
-      bass: 53065,
-      comp: 36798,
+      bass: 53050,
       card: 16985,
+      comp: 36802,
     });
     // The same bars with the bass and the comp over the key, as E33 stated them before cells v0.5.0: the harmony
     // stated again in the comp, and 643 characters fewer (53,003 + 36,217 + 12,962 = 102,182 against 102,825; 683 fewer,
@@ -234,12 +241,13 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
       r.bars.map((bar) => ({ text: barAsCells(bar, { table: 'key' }) })),
     );
     // (291,131 before the drummer wrote the rim's metric accent, #749; 297,165 before cells v0.30.0; 294,432 before the
-    // found parts, #540, #643, #644, #646; 294,360 before a ghost kept to the 8ths under swung 8ths, #345)
+    // found parts, #540, #643, #644, #646; 294,360 before a ghost kept to the 8ths under swung 8ths, #345; 293,240, and
+    // 12,962, 53,003 and 36,217, before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(characters(overKey)).toMatchObject({
-      total: 293240,
-      harmony: 12962,
-      bass: 53003,
-      comp: 36217,
+      total: 293230,
+      harmony: 12975,
+      bass: 52987,
+      comp: 36210,
     });
     const levels = MEASURED.reduce(
       (n, m) => n + (textOf(m.text).match(/:0:[.\d]+/g) ?? []).join('').length,
@@ -255,19 +263,20 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
       // levels where its rim is a Euclid; Ambient's 14,085, Bossa nova's 27,806, 25,340 and 25,015 and Swing jazz's 27,304
       // before cells v0.30.0, whose jazz song form plays its solos as the kind `solo` and whose Ambient is straight;
       // Ambient's 13,573, Swing jazz's 26,348, Synth-pop's 22,559 in 7/8 and Bossa nova's 24,626 in 7/8 before the found
-      // parts, #540, #643, #644, #646; Swing jazz's 26,336 before a ghost kept to the 8ths under swung 8ths, #345)
+      // parts, #540, #643, #644, #646; Swing jazz's 26,336 before a ghost kept to the 8ths under swung 8ths, #345; Bossa
+      // nova's 27,393, 24,837 and 24,578 and Swing jazz's 25,216 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
       'Synth-pop 4/4': 24703,
       'Techno 4/4': 28000,
       'Deep house 4/4': 22806,
       'Ambient 4/4': 13609,
       'Lo-fi hip hop 4/4': 22014,
       'Funk 4/4': 35811,
-      'Bossa nova 4/4': 27393,
-      'Swing jazz 4/4': 25216,
+      'Bossa nova 4/4': 27376,
+      'Swing jazz 4/4': 25264,
       'Synth-pop 3/4': 22405,
       'Synth-pop 7/8': 22511,
-      'Bossa nova 3/4': 24837,
-      'Bossa nova 7/8': 24578,
+      'Bossa nova 3/4': 24818,
+      'Bossa nova 7/8': 24568,
     });
   });
 
@@ -586,7 +595,8 @@ describe('what cells could not say (E33: the gaps)', () => {
       }
     // (868 of 927, 678 of 678 and 1,316 of 1,374 before #655's song forms; 839 of 897, 709 of 709 and 1,103 of 1,160
     // before cells v0.30.0's solos, hotter and without the pad)
-    expect(tones).toEqual({ bass: [840, 898], pad: [553, 553], stab: [1109, 1168] });
+    // ({ bass: [840, 898], pad: [553, 553], stab: [1109, 1168] } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(tones).toEqual({ bass: [841, 898], pad: [553, 553], stab: [1108, 1168] });
     // Off the chord: an accidental on an index is a degree of the key, so a step of the 12 that no tone of the chord
     // carries has no index. Swing jazz's bar 0: G♭2 (42), over the key `11b`, over Imaj9 none.
     const c = { tonic: 0, mode: 'ionian' as const };
@@ -616,7 +626,8 @@ describe('what cells could not say (E33: the gaps)', () => {
             next[w.part]!++;
         }
       }
-    expect(next).toEqual({ bass: 27, pad: 0, stab: 56 });
+    // ({ bass: 27, pad: 0, stab: 56 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(next).toEqual({ bass: 27, pad: 0, stab: 57 });
     // The hand: the comp's stacks over the chord are its indices, the voicing written out, not led from a pin (E32's
     // gap 3); most are close, consecutive tones of the chord with no accidental, which a voicing could choose.
     const stacks = MEASURED.flatMap((m) =>
@@ -630,20 +641,27 @@ describe('what cells could not say (E33: the gaps)', () => {
       ),
     );
     // (543 and 599 before #655's song forms; 501 and 549 before cells v0.30.0's solos, without the pad)
-    expect([close.length, stacks.length]).toEqual([466, 511]);
+    // ([466, 511] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([close.length, stacks.length]).toEqual([478, 511]);
   });
 
   it("gap 3, a secondary's function (E32's gap 1): Swing jazz's V7/V and V9/V read back as II7 and II9", () => {
     const lost = MEASURED.filter((m) => !m.equal.harmony);
+    // ([ 'Swing jazz 4/4 2', 'Swing jazz 4/4 6', 'Swing jazz 4/4 18', 'Swing jazz 4/4 22', 'Swing jazz 4/4 26', 'Swing jazz 4/4 30', ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(lost.map((m) => `${m.run.preset} ${m.run.meter} ${m.bar.bar}`)).toEqual([
       'Swing jazz 4/4 2',
       'Swing jazz 4/4 6',
+      'Swing jazz 4/4 10',
+      'Swing jazz 4/4 14',
       'Swing jazz 4/4 18',
       'Swing jazz 4/4 22',
       'Swing jazz 4/4 26',
       'Swing jazz 4/4 30',
     ]); // (bars 2, 6, 10 and 14 before #655's song forms)
+    // ([ 'II9', 'II7', 'II9', 'II7', 'II9', 'II7', ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(lost.map((m) => m.played.chords[1]!.numeral)).toEqual([
+      'II9',
+      'II7',
       'II9',
       'II7',
       'II9',

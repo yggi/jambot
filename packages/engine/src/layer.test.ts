@@ -106,18 +106,20 @@ const range = (n: number) => [...Array(n).keys()];
  * so the walk finds what is placed at a style anywhere in its area; held, nothing moves.
  * And since a ghost keeps to the 8ths under swung 8ths (#345; 13,285 and 6a0cbdd8 held, 13,495 and 5e6ce1d4 walked,
  * before): only the snares' ghosts on odd 16ths of a meter swung on 8n go.
+ * And since a contrast with only A's on offer plays A's and a head with no verse plays A (the owner, 2026-12-20; 13,191
+ * and 95721172 held, 13,427 and cf6d9eef walked, before): themes the tables wrote are cells' now.
  */
-const MAIN = { held: [13191, '95721172'], walked: [13427, 'cf6d9eef'] } as const;
+const MAIN = { held: [13257, '3fa1e520'], walked: [13541, 'db35b5c8'] } as const;
 
 describe('the band given an empty learned layer plays exactly what main plays (#398)', () => {
-  it('over the 8 presets held, 2 seeds of 32 bars: 13,191 events, each to 1e-9 s', () => {
+  it('over the 8 presets held, 2 seeds of 32 bars: 13,257 events, each to 1e-9 s', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(0.3, false, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.held);
     }
   });
 
-  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,427 events', () => {
+  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,541 events', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(1, true, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.walked);
@@ -136,14 +138,16 @@ describe('the band given an empty learned layer plays exactly what main plays (#
  * then with cells' fills (#643; 13,730 and f13ba973, 13,917 and eb6a2554, before): only the drums of a section's last
  * bar where it fills move; the rhythm each preset draws among those on offer (#540) is the one it played;
  * then with a ghost kept to the 8ths under swung 8ths (#345; 13,746 and e11d5505, 13,938 and 2d9331b9, before): only
- * the snares' ghosts on odd 16ths of a meter swung on 8n go.
+ * the snares' ghosts on odd 16ths of a meter swung on 8n go;
+ * then with a contrast with only A's on offer playing A's, and a head with no verse A (the owner, 2026-12-20; 13,652
+ * and 443ea6c9, 13,840 and afcab60e, before): themes the tables wrote are cells' now.
  */
-const MAIN_RHYTHMS = { still: [13652, '443ea6c9'], bored: [13840, 'afcab60e'] } as const;
+const MAIN_RHYTHMS = { still: [13718, 'a1aaf7e8'], bored: [13906, '790767a5'] } as const;
 
 describe('a seed rhythm climbs the ladder only where the entropy bores the composer (#414)', () => {
   const rhythms = { rhythms: RHYTHM_REPOSITORY, layer: EMPTY_LAYER };
 
-  it('plays what main plays at entropy 0, over the 8 presets held, 2 seeds of 32 bars: 13,652 events, each to 1e-9 s', () => {
+  it('plays what main plays at entropy 0, over the 8 presets held, 2 seeds of 32 bars: 13,718 events, each to 1e-9 s', () => {
     const all = runs(0, false, rhythms, true).flat();
     expect([all.length, hashOf(all)]).toEqual(MAIN_RHYTHMS.still);
   });

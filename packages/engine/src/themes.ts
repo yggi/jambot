@@ -73,10 +73,15 @@ export interface Theme {
   readonly bars: readonly (readonly Slot[])[];
 }
 
-/** Which theme a kind of section plays. */
-export function themeKind(type: SectionType): ThemeKind {
-  // (a song form's chorus is its other theme, so a chorus comes back as it was and a verse as it was: #655)
-  if (type === 'bridge' || type === 'breakdown' || type === 'chorus') return 'B';
+/**
+ * Which theme a kind of section plays, in a song form's sections where it is one. A verse form's chorus is its other
+ * theme, so a chorus comes back as it was and a verse as it was (#655); a form with no verse has no contrast for its
+ * chorus, so there the chorus is the song's own theme: a jazz head plays the changes its solos play (the owner,
+ * 2026-12-20).
+ */
+export function themeKind(type: SectionType, form?: readonly SectionType[]): ThemeKind {
+  if (type === 'chorus') return form !== undefined && !form.includes('verse') ? 'A' : 'B';
+  if (type === 'bridge' || type === 'breakdown') return 'B';
   return type === 'build' ? 'build' : 'A';
 }
 

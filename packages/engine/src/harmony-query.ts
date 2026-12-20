@@ -25,7 +25,7 @@
  * the nearest (`onOffer`, every member's rule, #540) are on offer, and the composer draws one
  * in the order cells' ask gives them, by the theme's first draw (#761: no
  * order of Jambot's own beside cells'), and a theme other than A moves to
- * the next on offer where it drew A's, and misses where A's is all there
+ * the next on offer where it drew A's, and takes A's where A's is all there
  * is. None on a miss, where the mode's tables are the generator
  * (`buildTheme`, its vamps `VAMPS`).
  *
@@ -171,8 +171,8 @@ export interface HarmonyAsk {
  * of the fits within the miss distance, those on offer (`onOffer`, as every
  * member's, #540), in the mode's order of vamps then
  * as ranked, drawn by the theme's first draw, the next where a theme other
- * than A drew A's; none on a miss, nor for a theme other than A where A's
- * is all there is on offer.
+ * than A drew A's, and A's where it is all there is on offer; none on a
+ * miss.
  */
 export function composedHarmony(
   repository: HarmonyRepository,
@@ -197,8 +197,8 @@ export function composedHarmony(
   const fits = onOffer(found);
   if (!fits.length) return undefined;
   const offer = fits.map((f) => ({ id: f.id }));
-  // (a contrast with nothing on offer but A's own is a miss: the tables write it)
-  if (at.kind !== 'A' && offer.length === 1 && offer[0]!.id === a) return undefined;
+  // (a contrast with nothing on offer but A's own plays A's: the tables write one only where nothing is on offer, A's
+  // left out once the composer tired of it, the owner's ruling of 2026-12-20)
   // (a progression a player gave the band is taken first, as every member's fragment is, `drawnOnOffer`: the draw is
   // among those alone, but for a contrast that would take A's own)
   const given = offer.filter((f) => givenBy(layer, f.id) && (at.kind === 'A' || f.id !== a));

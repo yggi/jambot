@@ -198,31 +198,14 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
             return kind === 'build' || plans.themeFragments[kind] !== null;
           }),
         );
-    // (A and B both from the seeds: the three that vamp, and Spooky, Dark ambient and Trip-hop, and since
-    // cells v0.31.0 Synth-pop and Pop, Pop's four chords on offer beside their A, whose B draws another on offer beside
-    // A's, #540; and the three whose song form is strophic, verse after verse, which play
-    // A alone: #655; and Salsa, whose song form since cells v0.30.0, `son_montuno`, holds no section that plays B: its
-    // verses, coros and mambo play A; and since cells v0.37.0 Deep house, which lies in Synth-pop's area and finds Pop's
-    // authentic cadence on offer there at 0 beside its vamp, cells decision 132)
-    expect(PRESETS.filter((p) => fromSeed(p.name)).map((p) => p.name)).toEqual([
-      'Synth-pop',
-      'Techno',
-      'Deep house',
-      'Ambient',
-      'Funk',
-      'Spooky',
-      'Kinderlied',
-      'Dark ambient',
-      // (not Blues shuffle since #761: the twelve-bar blues alone is on offer at its point, and its B, which draws
-      // another than A's, misses, and the tables write it)
-      'Sea shanty',
-      'Salsa',
-      'Waltz',
-      'Trip-hop',
-      'Pop',
-    ]);
-    // (above the vamps, A is one on offer, and B the tables', for contrast, where nothing else is on offer; else another
-    // on offer)
+    // (A and B both from the seeds at every preset since the owner's ruling of 2026-12-20: a contrast with nothing on
+    // offer but A's plays A's, and a song form with no verse plays its chorus as A. Before it, 13 of 24: the eleven
+    // others' B, with only A's on offer, missed and the tables wrote it, Blues shuffle's since #761)
+    expect(PRESETS.filter((p) => fromSeed(p.name)).map((p) => p.name)).toEqual(
+      PRESETS.map((p) => p.name),
+    );
+    // (above the vamps, A is one on offer, and B A's own where nothing else is on offer (the owner, 2026-12-20); else
+    // another on offer)
     const above = runs.filter((r) => r.preset.style.harm >= 0.33);
     const contrasts = new Set<string>();
     for (const r of above) {
@@ -230,7 +213,7 @@ describe('the harmony in the loop, held at entropy 0 (#425)', () => {
       for (const { plans } of r.loop) {
         const { A, B } = plans.themeFragments;
         expect([...offer], r.preset.name).toContain(A);
-        if (offer.size === 1) expect(B, r.preset.name).toBeNull();
+        if (offer.size === 1) expect([null, A], r.preset.name).toContain(B);
         else if (B !== null) {
           expect([...offer], r.preset.name).toContain(B);
           expect(B, r.preset.name).not.toBe(A);
@@ -373,7 +356,9 @@ describe('a section as long as its progression’s lap: the twelve-bar blues 12 
       // (the last section may run past the 96 bars)
       const whole = sections.slice(0, -1);
       const blues = whole.filter((s) => s.fragment === 'twelve_bar');
-      expect(blues.length, `seed ${seed}`).toBeGreaterThan(1);
+      // (every one since its head plays its solos' changes, a contrast with only A's on offer playing A's, the owner's
+      // ruling of 2026-12-20: before, the two choruses played the tables' 8 bars)
+      expect(blues.length, `seed ${seed}`).toBe(whole.length);
       for (const { degrees } of blues) expect(degrees, `seed ${seed}`).toEqual(LAP);
       for (const s of whole.filter((s) => s.fragment !== 'twelve_bar'))
         expect(s.degrees.length, `seed ${seed}`).toBe(SECTION_BARS);
@@ -677,7 +662,11 @@ describe('the progression each section plays, kept by id, a build’s as a retur
   };
 
   it('keeps every section’s progression, by id or null where the tables wrote it, the builds included', () => {
-    expect(sections).toHaveLength(PRESETS.length * 2 * 4);
+    // (four sections in 32 bars at each preset and seed, but at Blues shuffle: its head and solos are twelve bars long,
+    // #777, and play the twelve-bar blues since the owner's ruling of 2026-12-20, so three start in its 32 bars)
+    const short = sections.filter((s) => s.preset.name === 'Blues shuffle');
+    expect(short).toHaveLength(2 * 3);
+    expect(sections).toHaveLength((PRESETS.length - 1) * 2 * 4 + short.length);
     for (const { preset, seed, plan, plans } of sections) {
       const at = `${preset.name}, seed ${seed}, section ${plan.section.index}`;
       expect(plans.progressionFragment, at).not.toBeUndefined();
@@ -700,8 +689,9 @@ describe('the progression each section plays, kept by id, a build’s as a retur
     }
   });
 
-  it('finds a progression for Techno’s builds, a seed vamp, and writes the other builds with the tables', () => {
-    // (Acid's, Happy hardcore's and Elektro's builds find none, at either seed, and the tables write them)
+  it('finds a progression for every build, a seed vamp or A’s own where nothing else is on offer', () => {
+    // (Acid's, Happy hardcore's and Elektro's builds found none but A's before the owner's ruling of 2026-12-20, and the
+    // tables wrote them; now each plays A's)
     const builds = sections.filter((s) => s.plan.theme.kind === 'build');
     expect(
       builds.map(
@@ -712,12 +702,12 @@ describe('the progression each section plays, kept by id, a build’s as a retur
       'Techno, seed 1, §2: tonic_vamp',
       // (the fourth before #761 drew a mode's vamps in the order cells' ask gives them)
       'Techno, seed 2, §2: vamp_to_the_seventh',
-      'Acid, seed 1, §2: null',
-      'Acid, seed 2, §2: null',
-      'Happy hardcore, seed 1, §2: null',
-      'Happy hardcore, seed 2, §2: null',
-      'Elektro, seed 1, §2: null',
-      'Elektro, seed 2, §2: null',
+      'Acid, seed 1, §2: tonic_vamp',
+      'Acid, seed 2, §2: tonic_vamp',
+      'Happy hardcore, seed 1, §2: axis_progression',
+      'Happy hardcore, seed 2, §2: axis_progression',
+      'Elektro, seed 1, §2: axis_progression',
+      'Elektro, seed 2, §2: axis_progression',
     ]);
   });
 });

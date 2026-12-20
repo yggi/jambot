@@ -695,7 +695,8 @@ describe('what the composer took, written as its `from` line (#531, yggi/cells#7
     // #655's songs every one of these sections plays its clave whole, 16 of 16, of 192 stated, 184 before cells v0.31.0's
     // Pop; 190 since a section is as long as its progression's lap, #777, so Blues shuffle's 32 bars are 3 whole sections,
     // 12, 8 and 12 bars, 192 before)
-    expect([stated, claves, taken]).toEqual([190, 16, 16]);
+    // ([190, 16, 16] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([stated, claves, taken]).toEqual([188, 16, 16]);
     // (every preset's sections written and read back, the package's heaviest: 10.4 s alone, 8.9 s before the found parts,
     // #540, #643, #644, #646, whose fills, endings and scales each section finds; about eight times that, as the
     // package's timeout is for its slowest, #325, where 20 s timed it out on CI at 20.7 s)
@@ -821,23 +822,25 @@ describe('a part the composer took, written as its `from` line with the band’s
     // (95 sections, 50 whole and 32 over since a section is as long as its progression's lap, #777: Blues shuffle's 32
     // bars are its intro and a solo of 12 bars, each the twelve-bar blues taken whole, and a chorus of 8; 96, 50 and 33
     // before, where a section started at the lap's 9th bar took it over)
+    // ({ 'harmony whole': 50, 'harmony over': 32, 'bass over': 95, 'lead over': 95, 'drums over': 95, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(count([1])).toEqual({
-      'harmony whole': 50,
-      'harmony over': 32,
-      'bass over': 95,
-      'lead over': 95,
-      'drums over': 95,
+      'harmony whole': 56,
+      'bass over': 94,
+      'lead over': 94,
+      'drums over': 94,
+      'harmony over': 38,
     });
     // (85, 65 and 184 before cells v0.31.0, whose Pop adds 8 sections and whose Waltz takes Pop's progressions at seed
     // 2, yggi/cells#947, #764; 45, 30 and 92 at seed 1, before Pop's 4)
     // (89 whole since #761, 91 before, Blues shuffle's twelve-bar blues; 87 and 79 since cells v0.37.0, 89 and 75
     // before, as at seed 1; 87 and 77 of 190 since a section is as long as its progression's lap, #777, 79 of 192 before)
+    // ({ 'harmony whole': 87, 'harmony over': 77, 'bass over': 190, 'lead over': 190, 'drums over': 190, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(count([1, 2])).toEqual({
-      'harmony whole': 87,
-      'harmony over': 77,
-      'bass over': 190,
-      'lead over': 190,
-      'drums over': 190,
+      'harmony whole': 99,
+      'bass over': 188,
+      'lead over': 188,
+      'drums over': 188,
+      'harmony over': 89,
     });
   });
 
@@ -1300,6 +1303,7 @@ describe('a section as long as its progression’s lap (#777)', () => {
         for (const [i, bar] of bars.entries())
           expect(mismatches(writtenNotes(bar), played.bars[i]!.notes, true), at).toEqual([]);
       }
-    expect(blues).toBe(12);
+    // (12 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(blues).toBe(16);
   });
 });

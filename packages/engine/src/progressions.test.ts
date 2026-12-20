@@ -403,7 +403,7 @@ describe('the composer’s ask (#425)', () => {
     );
   });
 
-  it('moves a theme other than A off A’s progression, and misses where A’s is all there is', () => {
+  it('moves a theme other than A off A’s progression, and plays A’s where A’s is all there is (the owner, 2026-12-20)', () => {
     const repository = harmonyRepository([HARMONY_FRAGMENTS[0]!]);
     const techno = PRESETS.find((p) => p.name === 'Techno')!;
     const ask = (kind: 'A' | 'B' | 'build') =>
@@ -413,8 +413,17 @@ describe('the composer’s ask (#425)', () => {
         a: 'tonic_vamp',
       });
     expect(ask('A')).toBe('tonic_vamp');
-    expect(ask('B')).toBeUndefined();
-    expect(ask('build')).toBeUndefined();
+    expect(ask('B')).toBe('tonic_vamp');
+    expect(ask('build')).toBe('tonic_vamp');
+    // (and misses where nothing is on offer: A's tired of, the tables write it)
+    expect(
+      composedHarmony(repository, techno.style, bench, {
+        at: { kind: 'B', index: 0, mode: 'aeolian', harm: 0 },
+        draw: 0,
+        a: 'tonic_vamp',
+        rejected: ['tonic_vamp'],
+      }),
+    ).toBeUndefined();
   });
 });
 

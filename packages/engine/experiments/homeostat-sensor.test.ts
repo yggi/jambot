@@ -87,7 +87,7 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
   // until cells v0.25.0 six of the eight presets' harmonies were the tables', which no seed states, and 60 % of sections
   // or more sat under 0.4, 0.309 (0.185) held and 0.291 walked, 0.391 and 0.34 inside: since v0.25.0 each plays a
   // harmony of cells', yggi/cells#540, heard as the seed it is, 0.63 held)
-  it('sits in the ruled band’s lower part over all members, held and walked: its mean within 0.075 over 0.4, 35 % to 45 % of its sections under it (#655, yggi/cells#890)', () => {
+  it('sits in the ruled band’s lower part over all members, held and walked: its mean within 0.08 over 0.4, 33 % to 45 % of its sections under it (#655, yggi/cells#890)', () => {
     // (just under the band before #655's song forms, its mean under 0.4, 0.398 held and 0.385 walked: a song's sections
     // repeat more, a chorus returning within it, and the share recognised rises over its edge; at its edge, within 0.03
     // over 0.4 and 45 % to 50 % of its sections under it, before cells v0.29.0, where the drums are recognised more)
@@ -97,7 +97,8 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // drums the drummer holds and whose three accented grooves it reads with their levels, yggi/cells#799 and #890)
     // (0.176 and 0.586 held before the found parts, #540, #643, #644, #646; 0.449 and 0.156 before the tables' secondary dominant a written stack, #761, which the sensor hears as a progression)
     // (0.44, 0.146 and 0.531 held before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(fixed(against(held[0.3]!, 'all'))).toEqual([128, 0.448, 0.159, 0.516, 0]);
+    // ([128, 0.448, 0.159, 0.516, 0] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(fixed(against(held[0.3]!, 'all'))).toEqual([128, 0.473, 0.164, 0.563, 0]);
     // (0.376, 0.17, 0.496 and 0.047 walked before the walk rule retired on top of cells v0.25.1, #650: the bass is
     // recognised more)
     // (0.432 before the station's mixes, #547 step 2)
@@ -107,14 +108,18 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // (0.468, 0.173 and 0.551 walked before the harmony ladder varied a progression, #761; 0.469 and 0.553 before the tables' secondary dominant a written stack, #761, which the sensor hears as a progression;
     // 0.467 and 0.551 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (0.47, 0.172 and 0.566 walked before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.464, 0.166, 0.57, 0.008]);
+    // ([512, 0.464, 0.166, 0.57, 0.008] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.476, 0.16, 0.605, 0.008]);
     for (const runs of [held[0.3]!, walked[0.3]!]) {
       const all = against(runs, 'all');
       expect(all.mean).toBeGreaterThan(BAND.low);
       // (within 0.05 before the found parts, the owner's ruling on #769: the walk's lead and bass, drawn among those on
       // offer and held, are heard as cells' more often, 0.468 walked)
-      expect(all.mean).toBeLessThan(BAND.low + 0.075);
-      expect(all.below).toBeGreaterThanOrEqual(0.35);
+      // (within 0.08 and 33 % since a contrast with only A's on offer plays A's, the owner's ruling of 2026-12-20: 0.476
+      // walked, 0.001 past 0.075, and 33.2 % of its sections under the band where 35 % was the bound; more of the band's
+      // themes are cells' progressions, which the sensor recognises)
+      expect(all.mean).toBeLessThan(BAND.low + 0.08);
+      expect(all.below).toBeGreaterThanOrEqual(0.33);
       expect(all.below).toBeLessThan(0.45);
     }
   });
@@ -166,9 +171,11 @@ describe('the share over entropy and tolerance (E44, #237)', () => {
     // (0.73, and at 4 notes 0.161, 39 % inside and 0.102 pinned, before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (0.44, 0.479, 0.554 and 0.717 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (0.725 at 4 notes, and 0.162, 43 % inside and 0.094 pinned, before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(means).toEqual([0.448, 0.486, 0.561, 0.72]);
+    // ([0.448, 0.486, 0.561, 0.72] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(means).toEqual([0.473, 0.511, 0.584, 0.743]);
     // (0.717, 0.163 and 0.438 at 4 notes before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.72, 0.158, 0.438, 0.086]);
+    // ([128, 0.72, 0.158, 0.438, 0.086] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(fixed(against(tolerant[4]!, 'all'))).toEqual([128, 0.743, 0.152, 0.367, 0.086]);
   });
 });
 

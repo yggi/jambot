@@ -55,17 +55,18 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
   // 0.036 0.91, layers 0.563 0.235 0.499, velocity 0.681 0.188 0.692, register 0.38 0.184 0.353, filter 0.426, sync 0.139
   // 0.144 0.366, bite 0.373 0.226 0.726; before the found parts, #540, #643, #644, #646: velocity 0.719 0.214 0.695, sync
   // 0.142 0.146 0.372; before a ghost kept to the 8ths under swung 8ths, #345: density 0.612 0.032 0.907, velocity 0.718
-  // 0.214 0.694, sync 0.143 0.147 0.37)
+  // 0.214 0.694, sync 0.143 0.147 0.37; before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20: density 0.602 0.033 0.895, layers 0.277 0.482, velocity
+  // 0.734 0.206 0.721, register 0.386 0.192 0.349, sync 0.13 0.132 0.358, bite 0.716)
   it('moves every component with the energy, and the kind moves layers, velocity, register and bite past it: more than one scalar', () => {
     expect(
       READ.map((c) => [c.component, c.n, fixed(c.eta2), fixed(c.eta2PastEnergy), fixed(c.r)]),
     ).toEqual([
-      ['density', 1536, 0.602, 0.033, 0.895],
-      ['layers', 1536, 0.583, 0.277, 0.482],
-      ['velocity', 1536, 0.734, 0.206, 0.721],
-      ['register', 1536, 0.386, 0.192, 0.349],
-      ['sync', 1536, 0.13, 0.132, 0.358],
-      ['bite', 1536, 0.384, 0.247, 0.716],
+      ['density', 1536, 0.606, 0.034, 0.9],
+      ['layers', 1536, 0.583, 0.278, 0.48],
+      ['velocity', 1536, 0.725, 0.205, 0.719],
+      ['register', 1536, 0.412, 0.198, 0.366],
+      ['sync', 1536, 0.132, 0.131, 0.356],
+      ['bite', 1536, 0.384, 0.247, 0.715],
     ]);
     // (the lead's filter, the old synth's cutoff, read 912 bars at 0.414, 0 and 1 until it went, #811; the breakdown is where the kind says most: two parts in five rest, the
     // velocity falls 19 steps under the groove's, and the bite reads 0.04 where every other kind reads 0.31 to 0.69;
@@ -89,11 +90,14 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
   // a breakdown 0.685 and an intro 0.097, before the found parts, #540, #643, #644, #646; 0.281 before a ghost kept to
   // the 8ths under swung 8ths, #345)
   it('steps between adjacent sections by 0.28 on sync, bite and density, most into a breakdown (0.686) and then into a build (0.461)', () => {
-    expect([ADJACENT.n, fixed(ADJACENT.mean)]).toEqual([168, 0.28]);
+    // ([168, 0.28] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect([ADJACENT.n, fixed(ADJACENT.mean)]).toEqual([168, 0.282]);
     expect(
       Object.fromEntries(Object.entries(ADJACENT.byKind).map(([k, v]) => [k, fixed(v!)])),
     ).toEqual({
-      // (intro 0.098, chorus 0.247, outro 0.361 and solo 0.083 before a ghost kept to the 8ths under swung 8ths, #345)
+      // (intro 0.098, chorus 0.247, outro 0.361 and solo 0.083 before a ghost kept to the 8ths under swung 8ths, #345;
+      // chorus 0.248, outro 0.358 and solo 0.084 before a contrast with only A's on offer played A's, the owner's ruling
+      // of 2026-12-20)
       intro: 0.096,
       groove: 0.276,
       bridge: 0.142,
@@ -101,9 +105,9 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
       drop: 0.093,
       breakdown: 0.686,
       verse: 0.293,
-      chorus: 0.248,
-      outro: 0.358,
-      solo: 0.084,
+      chorus: 0.261,
+      outro: 0.36,
+      solo: 0.085,
     });
   });
 });

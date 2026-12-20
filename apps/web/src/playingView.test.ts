@@ -308,11 +308,13 @@ describe('the Playing tree joined to the Library (#730)', () => {
     );
   });
 
+  // (Acid's build had nothing, the tables', before a contrast with only A's on offer played A's, the owner's ruling of
+  // 2026-12-20: since, every build at seed 1 finds one, so no build here witnesses the tables)
   it.each([
     ['Techno', 'tonic_vamp'],
-    ['Acid', null],
+    ['Acid', 'tonic_vamp'],
   ])(
-    'says what a build’s harmony came from at %s’s third section, seed 1: %s, or nothing where the tables wrote it (#735)',
+    'says what a build’s harmony came from at %s’s third section, seed 1: %s (#735)',
     (name, id) => {
       const s = solo(name, 3)[2]!;
       expect(s.kind).toBe('build');

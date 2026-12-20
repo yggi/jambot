@@ -78,8 +78,12 @@ describe("the band's harmony as cells text, 8 presets × 32 bars (E32)", () => {
       new Set(['aeolian', 'dorian', 'ionian']),
     );
     const chords = MEASURED.flatMap((m) => m.harmony.chords);
-    expect(chords).toHaveLength(265); // (262 before #655's song forms)
+    // (265 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(chords).toHaveLength(268); // (262 before #655's song forms)
+    // ([ 'V9/V', 'V7/V', 'V9/V', 'V7/V', 'V9/V', 'V7/V', ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(chords.filter((c) => c.numeral.of).map((c) => formatNumeral(c.numeral))).toEqual([
+      'V9/V',
+      'V7/V',
       'V9/V',
       'V7/V',
       'V9/V',
@@ -90,27 +94,35 @@ describe("the band's harmony as cells text, 8 presets × 32 bars (E32)", () => {
     // The band writes no root off the key: every chord's root is a degree of it (U1 is exercised below, over every case).
     expect(chords.filter((c) => c.numeral.accidental !== 0)).toEqual([]);
     // (19, 231 and 233 before #655's song forms)
-    expect(MEASURED.filter((m) => m.harmony.next)).toHaveLength(17);
+    // (17 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(MEASURED.filter((m) => m.harmony.next)).toHaveLength(16);
     expect(MEASURED.filter((m) => m.harmony.frame?.comp)).toHaveLength(210);
-    expect(MEASURED.filter((m) => m.harmony.frame?.bass !== undefined)).toHaveLength(237);
+    // (237 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(MEASURED.filter((m) => m.harmony.frame?.bass !== undefined)).toHaveLength(236);
   });
 
   it('counts each spelling: its characters, and the bars that read back exactly', () => {
     // (12,900, 26,156 and 252, 28,401 and 252, 24,553 before #655's song forms)
+    // ([ { name: 'score', characters: 12554, exact: 256 }, { name: 'stacks', characters: 25682, exact: 250 }, { name: 'shapes', characters: 27970, exact: 250 }, { name: 'numerals', characters: 24053, exact: 256 }, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(table(MEASURED)).toEqual([
-      { name: 'score', characters: 12554, exact: 256 },
-      { name: 'stacks', characters: 25682, exact: 250 },
-      { name: 'shapes', characters: 27970, exact: 250 },
-      { name: 'numerals', characters: 24053, exact: 256 },
+      { name: 'score', characters: 12579, exact: 256 },
+      { name: 'stacks', characters: 25629, exact: 248 },
+      { name: 'shapes', characters: 27878, exact: 248 },
+      { name: 'numerals', characters: 24038, exact: 256 },
     ]);
     // The key and the pin are the same lines in every candidate; the chords are where they part.
     // (the chords 9,099, 11,344, 7,496 and 2,936, the pins 11,569 and 6,780, before #655's song forms)
-    expect(breakdown(MEASURED, 'stacks')).toEqual({ key: 5744, chords: 9086, frame: 11108 });
-    expect(breakdown(MEASURED, 'shapes')).toEqual({ key: 5744, chords: 11374, frame: 11108 });
-    expect(breakdown(MEASURED, 'numerals')).toEqual({ key: 5744, chords: 7457, frame: 11108 });
-    expect(breakdown(MEASURED, 'score')).toEqual({ key: 3440, chords: 2919, frame: 6451 });
+    // ({ key: 5744, chords: 9086, frame: 11108 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(breakdown(MEASURED, 'stacks')).toEqual({ key: 5744, chords: 9077, frame: 11064 });
+    // ({ key: 5744, chords: 11374, frame: 11108 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(breakdown(MEASURED, 'shapes')).toEqual({ key: 5744, chords: 11326, frame: 11064 });
+    // ({ key: 5744, chords: 7457, frame: 11108 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(breakdown(MEASURED, 'numerals')).toEqual({ key: 5744, chords: 7486, frame: 11064 });
+    // ({ key: 3440, chords: 2919, frame: 6451 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(breakdown(MEASURED, 'score')).toEqual({ key: 3440, chords: 2959, frame: 6436 });
     // Stated once a run, as a section's text would, the shapes cost less, and still more than the numerals.
-    expect(shapesOnce(MEASURED)).toBe(24713); // (25,206 before #655's song forms)
+    // (24713 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(shapesOnce(MEASURED)).toBe(24647); // (25,206 before #655's song forms)
   });
 
   it('compiles every stacks and shapes text in cells v0.9.0 with no diagnostic, and plays the band’s chords, step for step', () => {
@@ -182,9 +194,12 @@ describe("the band's harmony as cells text, 8 presets × 32 bars (E32)", () => {
 describe('what no candidate can say (E32: the gaps)', () => {
   it('gap 1: a secondary dominant’s function: stacks and shapes play V7/V’s notes and read back II7, in the band’s 6 bars and every secondary of every key', () => {
     const lost = MEASURED.filter((m) => !m.back.stacks);
+    // ([ 'Swing jazz 2', 'Swing jazz 6', 'Swing jazz 18', 'Swing jazz 22', 'Swing jazz 26', 'Swing jazz 30', ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(lost.map((m) => `${m.preset} ${m.bar}`)).toEqual([
       'Swing jazz 2',
       'Swing jazz 6',
+      'Swing jazz 10',
+      'Swing jazz 14',
       'Swing jazz 18',
       'Swing jazz 22',
       'Swing jazz 26',
@@ -266,8 +281,9 @@ describe('what no candidate can say (E32: the gaps)', () => {
       m.texts.stacks!.split('\n').filter((line) => line.startsWith('&frame')),
     );
     const notes = pins.flatMap((line) => line.split(' ').at(-1)!.replace(/[[\]]/gu, '').split(','));
+    // ([ 447, 959, 38, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect([pins.length, notes.length, notes.filter((n) => /[#b]/u.test(n)).length]).toEqual([
-      447, 959, 38,
+      446, 958, 36,
     ]); // (464, 1,036 and 33 before #655's song forms)
     // Every bar read its pins back, whatever its chords did (the 6 lost bars above lose a chord, not a pin).
     for (const m of MEASURED)
@@ -290,9 +306,24 @@ describe('what no candidate can say (E32: the gaps)', () => {
 
   it('gap 4: the next chord is a copy, not a reference: 17 bars state it again, 1 in the next key, 5 across a section’s end', () => {
     const leading = MEASURED.filter((m) => m.harmony.next);
+    // ([ ...[3, 7, 11, 15, 19, 23, 27, 31].map((b) => `Funk ${b}`), ...[8, 9, 10, 11, 12, 13, 14, 15, 29].map((b) => `Bossa nova ${b}`), ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(leading.map((m) => `${m.preset} ${m.bar}`)).toEqual([
-      ...[3, 7, 11, 15, 19, 23, 27, 31].map((b) => `Funk ${b}`),
-      ...[8, 9, 10, 11, 12, 13, 14, 15, 29].map((b) => `Bossa nova ${b}`),
+      'Funk 3',
+      'Funk 7',
+      'Funk 11',
+      'Funk 15',
+      'Funk 19',
+      'Funk 23',
+      'Funk 27',
+      'Funk 31',
+      'Bossa nova 8',
+      'Bossa nova 9',
+      'Bossa nova 10',
+      'Bossa nova 11',
+      'Bossa nova 12',
+      'Bossa nova 13',
+      'Bossa nova 14',
+      'Bossa nova 29',
     ]); // (Bossa nova's 30 and 31 too before #655's song forms)
     const elsewhere = leading.filter(
       (m) =>
@@ -301,15 +332,16 @@ describe('what no candidate can say (E32: the gaps)', () => {
     );
     expect(elsewhere.map((m) => `${m.preset} ${m.bar}`)).toEqual(['Funk 23']);
     expect(elsewhere[0]!.texts.numerals).toContain('&next over=scale(dorian, A) i');
-    expect(leading.filter((m) => m.bar % SECTION_BARS === SECTION_BARS - 1)).toHaveLength(5); // (6 before #655's song forms)
+    // (5 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(leading.filter((m) => m.bar % SECTION_BARS === SECTION_BARS - 1)).toHaveLength(4); // (6 before #655's song forms)
   });
 
-  it('gap 5: a chord’s scale as a line’s default (U3): no candidate has one, and every line can state its scale once: 255 of 265 by cells’ names, 10 by tonal’s', () => {
+  it('gap 5: a chord’s scale as a line’s default (U3): no candidate has one, and every line can state its scale once: 258 of 268 by cells’ names, 10 by tonal’s', () => {
     const stated = MEASURED.flatMap((m) =>
       m.harmony.chords.map((c) => chordScaleText(m.harmony.key, c.numeral)!),
     );
     expect(stated.every(Boolean)).toBe(true);
-    expect(stated.filter((s) => s.by === 'cells')).toHaveLength(255); // (256 before #655's song forms)
+    expect(stated.filter((s) => s.by === 'cells')).toHaveLength(258); // (255 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 256 before #655's song forms)
     const tonal = stated.filter((s) => s.by === 'tonal');
     // (E's alone, 6, before #655's song forms: F♯ minor, one of the new keys, adds C♯'s)
     expect([...new Set(tonal.map((s) => s.text))]).toEqual([
