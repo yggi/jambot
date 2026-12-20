@@ -291,12 +291,15 @@ describe('what each member played, as cells text (barTexts)', () => {
       const read = readProgression(barTexts(bar).harmony!, METERS['4/4'])!;
       expect(barsOf(read.notes, read.bars)).toEqual(bar.plan.theme.bars);
     }
-    // (Blues shuffle's A is the twelve-bar blues, a lap of 12 a section of 8 plays part of: stated whole, in its words, #761)
+    // (Blues shuffle's A is a twelve-bar blues, a lap of 12 a section of 8 plays part of: stated whole, in its words, #761;
+    // since cells v0.39.0 the quick-change blues is on offer beside it, and seed 1 draws it)
     const blues = played('Blues shuffle', 1);
+    const id = blues[0]!.derivedFrom!.harmony!;
+    expect(['twelve_bar', 'quick_change']).toContain(id);
     expect(blues[0]!.plan.theme.bars).toHaveLength(12);
     expect(barTexts(blues[0]!).harmony).toBe(
       libraryOf('harmony')
-        .find((f) => f.id === 'twelve_bar')!
+        .find((f) => f.id === id)!
         .text.trim(),
     );
   });

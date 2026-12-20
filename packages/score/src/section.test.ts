@@ -1293,12 +1293,14 @@ describe('a section as long as its progression’s lap (#777)', () => {
     let blues = 0;
     for (const seed of [1, 2])
       for (const bars of sections('Blues shuffle', seed, 96, true)) {
-        if (bars[0]!.derivedFrom?.harmony !== 'twelve_bar') continue;
+        // (a twelve-bar blues: the twelve-bar, or since cells v0.39.0 the quick-change)
+        const id = bars[0]!.derivedFrom?.harmony;
+        if (id !== 'twelve_bar' && id !== 'quick_change') continue;
         blues++;
         const text = sectionTextOf(sectionAsCells(bars, { tempo: 'first' }));
         const at = `seed ${seed} bar ${bars[0]!.bar}`;
         expect(bars.length, at).toBe(12);
-        expect(text, at).toMatch(/^&harm from twelve_bar &key$/m);
+        expect(text, at).toMatch(new RegExp(`^&harm from ${id} &key$`, 'm'));
         const played = playSection(text, bars);
         for (const [i, bar] of bars.entries())
           expect(mismatches(writtenNotes(bar), played.bars[i]!.notes, true), at).toEqual([]);

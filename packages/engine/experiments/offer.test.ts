@@ -10,18 +10,19 @@ const played = (member: Member) => COUNTS.reduce((n, c) => n + c.played[member],
 const wider = (member: Member) => COUNTS.filter((c) => c.opened[member] > 1).map((c) => c.preset);
 
 describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, #540)', () => {
-  it('opens 20 of the 24 presets on more than one fragment of some member across the seeds', () => {
+  it('opens 21 of the 24 presets on more than one fragment of some member across the seeds', () => {
     expect(COUNTS).toHaveLength(24);
-    // (21 before #761 read the twelve-bar blues, Blues shuffle's own, which alone is on offer there now, where it opened
+    // (Blues shuffle again since cells v0.39.0, its harmony opening on the twelve-bar or the quick-change blues; 20
+    // before, and 21 before #761 read the twelve-bar blues, Blues shuffle's own, which alone is on offer there now, where it opened
     // its harmony on 5)
-    expect(COUNTS.filter((c) => MEMBERS.some((m) => c.opened[m] > 1))).toHaveLength(20);
+    expect(COUNTS.filter((c) => MEMBERS.some((m) => c.opened[m] > 1))).toHaveLength(21);
   });
 
   it('opens the lead most widely, cells placing a style’s lead lines nearest together: 45 openings, up to 5 at Acid', () => {
-    // (the harmony 41 before #761 read the twelve-bar blues; 27, 27, 44 and 37 before cells v0.37.0, where a style's name
+    // (the harmony 39 before cells v0.39.0's quick-change blues; 41 before #761 read the twelve-bar blues; 27, 27, 44 and 37 before cells v0.37.0, where a style's name
     // carries its area, cells decision 132: Deep house lies in Synth-pop's area, so what is placed at Synth-pop is on
     // offer there at 0 too)
-    expect(MEMBERS.map(opened)).toEqual([28, 27, 45, 39]);
+    expect(MEMBERS.map(opened)).toEqual([28, 27, 45, 40]);
     expect(wider('lead')).toHaveLength(13);
     expect(Math.max(...COUNTS.map((c) => c.opened.lead))).toBe(5);
     expect(COUNTS.find((c) => c.opened.lead === 5)!.preset).toBe('Acid');
@@ -38,7 +39,7 @@ describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, 
     // variation is a fragment of its own; 153 before a mode's vamps drawn in the order cells' ask gives them, #761; 437, 422, 494
     // and 155 before cells v0.37.0, where a style's name carries its area, cells decision 132; the drums 436 before cells
     // v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774)
-    // ([435, 422, 492, 151] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(MEMBERS.map(played)).toEqual([435, 422, 492, 252]);
+    // (the harmony 252 before cells v0.39.0's quick-change blues; [435, 422, 492, 151] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    expect(MEMBERS.map(played)).toEqual([435, 422, 492, 245]);
   });
 });
