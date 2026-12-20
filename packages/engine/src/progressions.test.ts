@@ -98,6 +98,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       'four_chord_pop',
       'pachelbel_canon',
       'bebop_ii_v_i',
+      'quick_change',
     ]);
     for (const f of VAMP_SEEDS) {
       const vamp = vampOf(readProgression(f.text, METERS['4/4'])!);
@@ -149,6 +150,7 @@ describe("cells' harmonies read into a theme's slots (#425)", () => {
       'four_chord_pop',
       'pachelbel_canon',
       'bebop_ii_v_i',
+      'quick_change',
     ]);
     // (and what no seed plays it states as `progressionText` does)
     const own = [0, 5, 6, 4, 0, 5, 6, 4].map((degree, b) => ({ step: b * 16, degree }));
@@ -247,8 +249,8 @@ describe('a progression varied as a line of slots, its cadence kept (#761, cells
             );
       }
     }
-    // (696 since yggi/cells#948's cadences, fewer bars fixed; 634 since #761, was 575: the twelve-bar blues' 59, read as its lap of 12)
-    expect([count, [...by].sort()]).toEqual([696, [...PROGRESSION_OPERATORS].sort()]);
+    // (764 since cells v0.39.0's quick-change blues, 68 of its own; 696 since yggi/cells#948's cadences, fewer bars fixed; 634 since #761, was 575: the twelve-bar blues' 59, read as its lap of 12)
+    expect([count, [...by].sort()]).toEqual([764, [...PROGRESSION_OPERATORS].sort()]);
     // (a dominant on the half of a slot that is a half bar already writes a quarter, which a theme's slots can't hold)
     expect(unread).toEqual(['turnaround: dominant &harm 0']);
   });
@@ -367,7 +369,8 @@ describe('the composer’s ask (#425)', () => {
       Baroque: ['fifths_sequence'],
       // (its own, placed at its point, yggi/cells#679; before #761, which reads it, the three equally near and the three
       // within a tenth past them: minor_swing, ninth_loop, ninth_vamp, authentic_cadence, four_chord_pop and ii_v_i)
-      'Blues shuffle': ['twelve_bar'],
+      // (and since cells v0.39.0 the quick-change blues beside the twelve-bar)
+      'Blues shuffle': ['twelve_bar', 'quick_change'],
       Chiptune: ['korobeiniki_changes'],
       Salsa: ['montuno'],
       // (and since cells v0.31.0 Pop's two among Waltz's, the band's offer there grown, yggi/cells#947, #764)

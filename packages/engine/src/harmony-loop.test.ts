@@ -332,7 +332,11 @@ function play(bars: number, style: Style, extra: Partial<BandEnv> = {}, seed = 1
 
 describe('a section as long as its progression’s lap: the twelve-bar blues 12 bars (#777)', () => {
   const BLUES = PRESETS.find((p) => p.name === 'Blues shuffle')!;
-  const LAP = [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4];
+  // (the twelve-bar's lap, and since cells v0.39.0 the quick-change blues', the IV in its second bar)
+  const LAPS: Readonly<Record<string, readonly number[]>> = {
+    twelve_bar: [0, 0, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4],
+    quick_change: [0, 3, 0, 0, 3, 3, 0, 0, 4, 3, 0, 4],
+  };
 
   /** Each section of a run: its kind, its progression, its bars' first degrees. */
   const sectionsOf = (bars: ReturnType<typeof planned>) => {
@@ -355,12 +359,13 @@ describe('a section as long as its progression’s lap: the twelve-bar blues 12 
       const sections = sectionsOf(planned(BLUES, seed, 96, { harmonies: HARMONY_REPOSITORY }));
       // (the last section may run past the 96 bars)
       const whole = sections.slice(0, -1);
-      const blues = whole.filter((s) => s.fragment === 'twelve_bar');
+      const blues = whole.filter((s) => s.fragment! in LAPS);
       // (every one since its head plays its solos' changes, a contrast with only A's on offer playing A's, the owner's
       // ruling of 2026-12-20: before, the two choruses played the tables' 8 bars)
       expect(blues.length, `seed ${seed}`).toBe(whole.length);
-      for (const { degrees } of blues) expect(degrees, `seed ${seed}`).toEqual(LAP);
-      for (const s of whole.filter((s) => s.fragment !== 'twelve_bar'))
+      for (const { fragment, degrees } of blues)
+        expect(degrees, `seed ${seed}`).toEqual(LAPS[fragment!]);
+      for (const s of whole.filter((s) => !(s.fragment! in LAPS)))
         expect(s.degrees.length, `seed ${seed}`).toBe(SECTION_BARS);
     }
   });
