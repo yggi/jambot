@@ -1,6 +1,6 @@
-import { INITIAL_STYLE, type Style, walkRadio } from '@jambot/engine';
+import { INITIAL_STYLE, STATION_AXES, type Style, stationAt, walkTempo } from '@jambot/engine';
 import { describe, expect, it } from 'vitest';
-import { type Station, onward, readStation, tuneIn } from './station.ts';
+import { type Station, onward, readStation, textOf, tuneIn } from './station.ts';
 
 /** The styles of `sections` sections on from `style`, with the station after each. */
 function stations(from: Style, station: Station, sections: number) {
@@ -9,31 +9,85 @@ function stations(from: Style, station: Station, sections: number) {
   return out;
 }
 
-describe('a radio station in a session (#313)', () => {
-  it('is tuned in at no section yet, and walks the engine’s walk a section at a time', () => {
+const r6 = (x: number) => Math.round(x * 1e6) / 1e6;
+const hot: Style = { ...INITIAL_STYLE, entropy: 1 };
+const axes = (style: Style) => STATION_AXES.map((a) => style[a]);
+
+describe('a radio station in a session, read from a cells text (#313, #617)', () => {
+  it('is tuned in at no section yet, anchors where the style is, and reads its text a section on', () => {
     const tuned = tuneIn(7);
-    expect(tuned).toEqual({ seed: 7, walked: 0 });
-    const next = onward(tuned, INITIAL_STYLE);
-    expect(next.style).toEqual(walkRadio(INITIAL_STYLE, 7, 0));
-    expect(next.station).toEqual({ seed: 7, walked: 1 });
+    expect(tuned).toEqual({ seed: 7, walked: 0, drift: 1, anchor: null });
+    const next = onward(tuned, hot);
+    expect(next.station.walked).toBe(1);
+    expect(next.station.anchor).toEqual({
+      point: Object.fromEntries(STATION_AXES.map((a) => [a, hot[a]])),
+      entropy: 1,
+      at: 0,
+    });
+    const text = textOf(next.station, next.station.anchor!);
+    expect(stationAt(text, 0)).toEqual(
+      Object.fromEntries(STATION_AXES.map((a) => [a, r6(hot[a])])),
+    );
+    expect(axes(next.style)).toEqual(STATION_AXES.map((a) => stationAt(text, 1)[a]));
+    expect(next.style.bpm).toBe(walkTempo(hot, 7, 0));
+    expect(next.style.entropy).toBe(1);
   });
 
-  it('carries nothing but its seed and how many sections it has walked, so a station resumed from them walks the same', () => {
-    const run = stations(INITIAL_STYLE, tuneIn(3), 40);
-    for (const at of [1, 17, 39]) {
-      const resumed = stations(run[at]!.style, run[at]!.station, 40 - at);
+  it('keeps its anchor while the style is where it left it, and moves every axis', () => {
+    const run = stations(hot, tuneIn(3), 24);
+    for (const { station } of run.slice(1)) expect(station.anchor!.at).toBe(0);
+    for (const axis of STATION_AXES)
+      expect(new Set(run.map((s) => s.style[axis])).size, axis).toBeGreaterThan(12);
+  });
+
+  it('anchors again where a player moved the style, and walks on from there (#627)', () => {
+    const run = stations(hot, tuneIn(3), 6);
+    const moved = { ...run.at(-1)!.style, harm: 0.9 };
+    const next = onward(run.at(-1)!.station, moved);
+    expect(next.station.anchor).toMatchObject({ at: 6, entropy: 1 });
+    expect(next.station.anchor!.point.harm).toBe(0.9);
+    expect(Math.abs(next.style.harm - 0.9)).toBeLessThanOrEqual(0.1 + 1e-6);
+  });
+
+  it('anchors again where the entropy changed, and holds every axis at an entropy of 0 or a drift of 0', () => {
+    const run = stations(hot, tuneIn(3), 4);
+    const calm = { ...run.at(-1)!.style, entropy: 0 };
+    const held = stations(calm, run.at(-1)!.station, 5);
+    expect(held[1]!.station.anchor!.at).toBe(4);
+    for (const { style } of held) expect(axes(style)).toEqual(axes(calm).map(r6));
+    for (const { style } of stations(hot, tuneIn(3, 0), 5).slice(1))
+      expect(axes(style)).toEqual(axes(hot).map(r6));
+  });
+
+  it('never replays its draws after anchoring again at the same point', () => {
+    const run = stations(hot, tuneIn(3), 8);
+    const again = stations(hot, run.at(-1)!.station, 8);
+    expect(again.map((s) => s.style.sync)).not.toEqual(run.map((s) => s.style.sync));
+  });
+
+  it('carries nothing but its seed, its count, its drift and its anchor, so a station resumed from them reads the same', () => {
+    const run = stations(hot, tuneIn(3), 30);
+    for (const at of [1, 17, 29]) {
+      const kept = readStation(JSON.parse(JSON.stringify(run[at]!.station)))!;
+      const resumed = stations(run[at]!.style, kept, 30 - at);
       expect(resumed.at(-1)).toEqual(run.at(-1));
     }
   });
 
   it('walks another way from another seed', () => {
-    const a = stations(INITIAL_STYLE, tuneIn(1), 12).at(-1)!;
-    const b = stations(INITIAL_STYLE, tuneIn(2), 12).at(-1)!;
+    const a = stations(hot, tuneIn(1), 12).at(-1)!;
+    const b = stations(hot, tuneIn(2), 12).at(-1)!;
     expect(a.style).not.toEqual(b.style);
   });
 
-  it('reads a station back as it was kept, and refuses what is not one', () => {
-    const kept = stations(INITIAL_STYLE, tuneIn(9), 5).at(-1)!.station;
+  it('reads a station kept before #617 as one with no anchor, and refuses what is not one', () => {
+    expect(readStation({ seed: 4, walked: 12 })).toEqual({
+      seed: 4,
+      walked: 12,
+      drift: 1,
+      anchor: null,
+    });
+    const kept = stations(hot, tuneIn(9), 5).at(-1)!.station;
     expect(readStation(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
     for (const bad of [
       null,
@@ -46,7 +100,11 @@ describe('a radio station in a session (#313)', () => {
       { seed: 1, walked: 0.5 },
       { seed: '1', walked: 0 },
       { seed: Number.NaN, walked: 0 },
+      { seed: 1, walked: 0, drift: 2 },
+      { seed: 1, walked: 3, anchor: { point: {}, entropy: 1, at: 0 } },
+      { seed: 1, walked: 3, anchor: { ...kept.anchor, at: 4 } },
+      { seed: 1, walked: 3, anchor: { ...kept.anchor, at: 0, entropy: -1 } },
     ])
-      expect(readStation(bad)).toBeNull();
+      expect(readStation(bad), JSON.stringify(bad)).toBeNull();
   });
 });
