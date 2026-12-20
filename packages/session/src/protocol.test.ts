@@ -490,7 +490,7 @@ describe('the session protocol', () => {
   });
 
   it('admits a client of any minor of version 2, 30 on, and refuses one before it, every protocol from 0 to 40, and one without a name (#460, #553)', () => {
-    expect([PROTOCOL, FIRST_PROTOCOL]).toEqual([34, 30]);
+    expect([PROTOCOL, FIRST_PROTOCOL]).toEqual([35, 30]);
     for (let protocol = 0; protocol <= 40; protocol++) {
       expect(sameMajor(protocol), String(protocol)).toBe(protocol >= 30);
       const join = { kind: 'join', protocol, name: 'Ada' } as const;
@@ -637,7 +637,7 @@ function playedJunk(): unknown[] {
 }
 
 const SHAPES = {
-  protocol: 34,
+  protocol: 35,
   conduct: [
     'bar: number',
     'entropy: number',

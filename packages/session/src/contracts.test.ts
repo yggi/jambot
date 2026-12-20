@@ -1,6 +1,6 @@
 /**
  * The family's session contract (yggi/music-commons `contracts/session`,
- * version 2, minor 4: protocol 34, the version Jambot speaks) run against
+ * version 2, minor 5: protocol 35, the version Jambot speaks) run against
  * this package's readers, as yggi/webmidi and yggi/cells run theirs: the
  * hub's `vectors.json` is copied into `fixtures/contracts/session.json` with
  * a first field, `lifted`, naming the hub's path and the commit it came from,
@@ -205,15 +205,15 @@ const strays = (names: readonly string[], recorded: readonly string[]) =>
 const names = contract.vectors.map((v) => v.name);
 const named = (name: string) => contract.vectors.find((v) => v.name === name)!;
 
-describe('the session contract, version 2 (yggi/music-commons contracts/session, minor 4)', () => {
+describe('the session contract, version 2 (yggi/music-commons contracts/session, minor 5)', () => {
   it('is lifted with its source named, each vector named once, every record of a vector', () => {
     expect(contract.lifted).toMatch(
       /^Lifted from yggi\/music-commons contracts\/session\/vectors\.json @ [0-9a-f]{7,40}( \(.+\))?$/,
     );
-    expect([contract.contract, contract.version, contract.minor]).toEqual(['session', 2, 4]);
+    expect([contract.contract, contract.version, contract.minor]).toEqual(['session', 2, 5]);
     expect(new Set(names).size).toBe(names.length);
     expect(strays(names, Object.keys(RECORDED))).toEqual([]);
-    expect(names).toHaveLength(453);
+    expect(names).toHaveLength(465);
   });
 
   it("is the version Jambot speaks: its protocol and its first are Jambot's", () => {
@@ -295,7 +295,7 @@ describe('the session contract, version 2 (yggi/music-commons contracts/session,
     expect(differs({ ...joinAt29, refusedFor: 'name' })).toBe('host refuses for version');
     const welcomeAt29 = named('handshake: a welcome at protocol 29, a version before');
     expect(differs({ ...welcomeAt29, admits: true })).toBe('client leaves');
-    const own = named('handshake: a join at protocol 34, its own');
+    const own = named('handshake: a join at protocol 35, its own');
     expect(differs({ ...own, admits: false })).toBe('host admits');
     // Cell studio's follower joins at 31, two minors before, and is admitted.
     const before = named('handshake: a join at protocol 31, a minor before');

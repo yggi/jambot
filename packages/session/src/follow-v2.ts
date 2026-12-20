@@ -35,13 +35,17 @@ import {
   type MeterSwing,
   SECTION_BARS,
   type SectionType,
+  bounded,
   themeKind,
 } from '@jambot/engine';
 import type { Meter } from '@jambot/theory';
-import type { BarConduct, LackedWhy, SectionScore } from './protocol.ts';
+import type { BarConduct, LackedWhy, SectionBounds, SectionScore } from './protocol.ts';
 
-/** How many bars back a client keeps the scores and conducts it was told (#553, #626): a looper's or a section lock's window. */
-export const KEPT_BARS = 8;
+/**
+ * How many bars back a client keeps the scores and conducts it was told (#553, #626): a looper's or a section lock's
+ * window, the longest the band keeps, two 8-bar sections' worth (#821, past a twelve-bar blues section's 12).
+ */
+export const KEPT_BARS = 2 * SECTION_BARS;
 
 /** How many of the latest bars lacked or silent a follower says, the latest. */
 export const SAID_KEPT = 8;
@@ -55,6 +59,8 @@ export interface ScoreBarFrame {
   readonly energy: number;
   readonly artic: number;
   readonly sync: number;
+  /** The section's own bounds, where its score said them (minor 5, #820); the 8-bar grid's where it didn't. */
+  readonly bounds?: SectionBounds;
 }
 
 /** What a client read of a score: its meter, swing and key, and each bar's style, or why it can't play from it. */
@@ -135,7 +141,10 @@ export const LACKED_AS = {
 
 /** Each bar a score states, as it leaves it once read, or while it is read. */
 export function statedBars(
-  score: Pick<SectionScore, 'bar' | 'section' | 'text' | 'unstated' | 'energy' | 'foreseen'>,
+  score: Pick<
+    SectionScore,
+    'bar' | 'section' | 'text' | 'unstated' | 'energy' | 'foreseen' | 'bounds'
+  >,
   read: ScoreRead | 'reading',
 ): StatedBar[] {
   return score.foreseen.map((foreseen, k): StatedBar => {
@@ -153,7 +162,15 @@ export function statedBars(
       bar,
       foreseen,
       kind: 'stated',
-      frame: { meter, swing, key, section: score.section, energy, ...style },
+      frame: {
+        meter,
+        swing,
+        key,
+        section: score.section,
+        energy,
+        ...style,
+        ...(score.bounds === undefined ? {} : { bounds: score.bounds }),
+      },
     };
   });
 }
@@ -168,14 +185,17 @@ export function barOfScore(
   frame: ScoreBarFrame,
 ): BandBar {
   const { bar, seed, entropy, offer } = conduct;
-  const { meter, swing, key, section, energy, artic, sync } = frame;
-  const index = Math.floor(bar / SECTION_BARS);
+  const { meter, swing, key, section, energy, artic, sync, bounds } = frame;
+  // (the section's own bounds where its score says them, #820, else the 8-bar grid's)
+  const index = bounds?.index ?? Math.floor(bar / SECTION_BARS);
+  const start = bounds?.start ?? index * SECTION_BARS;
+  const length = bounds?.bars ?? SECTION_BARS;
   return {
     seed,
     bar,
     meter,
     plan: {
-      section: { type: section, index },
+      section: bounded({ type: section, index }, start, length),
       key,
       meter,
       swing: swing.level,
@@ -183,7 +203,7 @@ export function barOfScore(
       melodic: 'plain',
       theme: { kind: themeKind(section), index, mode: key.mode, harm: 0, vamp: null, bars: [] },
     },
-    barInSection: bar - index * SECTION_BARS,
+    barInSection: bar - start,
     style: { ...env.style, entropy, artic, sync },
     swing,
     barEnergy: energy,

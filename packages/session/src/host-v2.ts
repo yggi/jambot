@@ -20,9 +20,9 @@
  * The scores a welcome carries are those in force (`scoresInForce`, `follow-v2.ts`).
  */
 
-import type { BarEnv } from '@jambot/engine';
+import { type BarEnv, SECTION_BARS, type Section, sectionAt } from '@jambot/engine';
 import type { SentBar } from './host.ts';
-import type { BarConduct, FragmentText, SectionScore } from './protocol.ts';
+import type { BarConduct, FragmentText, SectionBounds, SectionScore } from './protocol.ts';
 
 /** A bar's conduct, from the bar a host composed, with where it starts, and the digest of what it was built from. */
 export function conductOf({ bar, start }: SentBar, foreseen: string): BarConduct {
@@ -83,7 +83,15 @@ export function hostScoreOf(
     energy: bars.map((b) => b.barEnergy),
     foreseen,
     cut,
+    ...boundsOf(bars[0]!.plan.section, bar),
   };
+}
+
+/** A score's section's own bounds (minor 5, #820), where they aren't the 8-bar grid's: none for an 8-bar section on it. */
+function boundsOf(section: Section, bar: number): { bounds?: SectionBounds } {
+  const bounds = sectionAt(section, bar);
+  const grid = bounds.index * SECTION_BARS;
+  return bounds.start === grid && bounds.bars === SECTION_BARS ? {} : { bounds };
 }
 
 /** A score as it goes to one client: the fragments it lacks in place of those filed. */
