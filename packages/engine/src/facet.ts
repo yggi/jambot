@@ -319,6 +319,8 @@ export function offeredFigure<R extends { readonly bars: number }, C>(
 export interface FilingAt {
   readonly seed: number;
   readonly index: number;
+  /** The bar the section starts on (#777); its index's `SECTION_BARS` where none is given. */
+  readonly start?: number;
   readonly point: StylePoint;
   readonly tags: readonly string[];
 }
@@ -383,7 +385,7 @@ export function climbedFigure<R extends { readonly bars: number }, C>(
     bench,
     point: at.point,
     source: COMPOSER,
-    created: `song ${at.seed}, bar ${at.index * SECTION_BARS}`,
+    created: `song ${at.seed}, bar ${at.start ?? at.index * SECTION_BARS}`,
     tags: at.tags,
     varies: id,
     by,
@@ -429,7 +431,7 @@ export function filedHeard<R extends { readonly bars: number }, C, B>(
       bench,
       point: at.point,
       source,
-      created: `song ${at.seed}, bar ${at.index * SECTION_BARS}`,
+      created: `song ${at.seed}, bar ${at.start ?? at.index * SECTION_BARS}`,
       tags: at.tags,
     });
     filedLayer = filed.layer;

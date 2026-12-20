@@ -43,6 +43,58 @@ export interface Section {
   readonly index: number;
   /** The song form it is a section of (#655), where the style found one: the form's id, which of its sections, of how many. */
   readonly song?: SongAt;
+  /**
+   * The bar it starts on, where that isn't its index's `SECTION_BARS` (#777): a section before it was of another
+   * length. Read it with `sectionStart`.
+   */
+  readonly start?: number;
+  /** How many bars it lasts, where that isn't `SECTION_BARS` (#777). Read it with `sectionBars`. */
+  readonly bars?: number;
+}
+
+/** The bar a section starts on (#777): its own, else its index's. */
+export const sectionStart = (section: Section): number =>
+  section.start ?? section.index * SECTION_BARS;
+
+/** How many bars a section lasts (#777): its own count, else `SECTION_BARS`. */
+export const sectionBars = (section: Section): number => section.bars ?? SECTION_BARS;
+
+/**
+ * Which bar of its section a bar of the clock is (#777): counted from the section's start, and again from its top
+ * past its end, as a bar a held loop plays on (#628) is.
+ */
+export function barOfSection(section: Section, bar: number): number {
+  const bars = sectionBars(section);
+  return (((bar - sectionStart(section)) % bars) + bars) % bars;
+}
+
+/**
+ * The section a bar of the clock falls in, as the band counts it from a section's plan (#777): that section, or a whole
+ * number of its lengths on, where a held loop played it again past its end (#628). Its index, first bar and count of
+ * bars.
+ */
+export function sectionAt(
+  section: Section,
+  bar: number,
+): { readonly index: number; readonly start: number; readonly bars: number } {
+  const bars = sectionBars(section);
+  const laps = Math.floor((bar - sectionStart(section)) / bars);
+  return { index: section.index + laps, start: sectionStart(section) + laps * bars, bars };
+}
+
+/**
+ * The section's bounds as a plan writes them (#777): its start and its count of bars each written only where it differs
+ * from what its index gives, so a song of 8-bar sections reads as it did.
+ */
+export function bounded(section: Section, start: number, bars: number): Section {
+  const { type, index, song } = section;
+  return {
+    type,
+    index,
+    ...(song === undefined ? {} : { song }),
+    ...(start === section.index * SECTION_BARS ? {} : { start }),
+    ...(bars === SECTION_BARS ? {} : { bars }),
+  };
 }
 
 /** Where a section stands in its song form. */

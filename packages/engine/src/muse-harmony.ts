@@ -182,19 +182,20 @@ export function heardHarmony(
 
 /**
  * Each source's bars of a section, as `distilledProgression` takes them:
- * the eight bars from `first`, each its slots where the source was heard
+ * the section's bars from `first` (eight, or its own count, #777), each its slots where the source was heard
  * then, else null. Sources in the order first heard.
  */
 export function sectionHarmony(
   heard: readonly HeardHarmonyBar[],
   first: number,
+  bars = SECTION_BARS,
 ): { readonly source: string; readonly bars: readonly (readonly HarmonySlot[] | null)[] }[] {
-  const inSection = heard.filter((h) => h.bar >= first && h.bar < first + SECTION_BARS);
+  const inSection = heard.filter((h) => h.bar >= first && h.bar < first + bars);
   const sources = [...new Set(inSection.map((h) => h.source))];
   return sources.map((source) => ({
     source,
     bars: Array.from(
-      { length: SECTION_BARS },
+      { length: bars },
       (_, b) => inSection.find((h) => h.source === source && h.bar === first + b)?.slots ?? null,
     ),
   }));

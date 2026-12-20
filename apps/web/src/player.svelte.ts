@@ -101,6 +101,8 @@ import {
   type Part,
   RING_STEPS,
   SECTION_BARS,
+  barOfSection,
+  sectionAt,
   SONG_CLOCK,
   SONG_METER,
   sectionMeter,
@@ -983,7 +985,8 @@ export class Player {
     const clock = clockOfTransport(carried);
     for (const { bar, plan } of composed) {
       // A section played again is no section line: the walk and the lean hold (#628).
-      if (bar === 0 || bar % SECTION_BARS !== 0 || replayOf(this.loop, bar) !== null) continue;
+      if (bar === 0 || barOfSection(plan.section, bar) !== 0 || replayOf(this.loop, bar) !== null)
+        continue;
       const at = Math.max(carried.head.step, clock.barStart(bar));
       // A mix's tempo where the section's version moves it (#547 step 2b), glided into and out of over the section.
       const mix = plan.mix?.tempo ?? 1;
@@ -1670,7 +1673,10 @@ export class Player {
     const carried = this.status === 'playing' ? this.#carried : null;
     const fresh = forecast(this.#env, carried, FORECAST_BARS);
     const first = fresh[0]?.bar ?? 0;
-    const from = Math.floor((first - 1) / SECTION_BARS) * SECTION_BARS;
+    const before = this.#bars.find((b) => b.bar === first - 1);
+    const from = before
+      ? sectionAt(before.plan.section, before.bar).start
+      : Math.floor((first - 1) / SECTION_BARS) * SECTION_BARS;
     const kept = carried ? this.#bars.filter((b) => b.bar >= from && b.bar < first) : [];
     this.#bars = [...kept, ...fresh];
     this.#thenClock(carried);

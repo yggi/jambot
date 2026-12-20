@@ -55,7 +55,7 @@
 import { type Meter, fifthsIndex, mod, stepsOf } from '@jambot/theory';
 import { familyOf } from '@yggi/cells/repository';
 import { leaning } from './fading.ts';
-import { SECTION_BARS, type Section, form } from './form.ts';
+import { SECTION_BARS, type Section, bounded, form, sectionBars } from './form.ts';
 import { type HarmonicWeights, keyWeight } from './history.ts';
 import { INITIAL_KEY, type Key, type KeyWish, type MelodicScale, nextKey } from './key.ts';
 import { harmonicReach, licenceOf, melodicDefault } from './licence.ts';
@@ -142,6 +142,8 @@ import { songFormAt } from './section-kinds.ts';
 export interface PlanEnv {
   readonly seed: number;
   readonly index: number;
+  /** The bar the section starts on (#777); its index's `SECTION_BARS` where none is given. */
+  readonly start?: number;
   /** The style where the section starts. */
   readonly style: Style;
   /** The key the players wish for: a mode, and a tonic or none; and a melodic scale or none. */
@@ -320,7 +322,12 @@ export interface PlanCarried {
    */
   readonly progressionFragment: string | null;
   /** The point the section before the one before was asked at, and its bench: where a progression heard in it is filed (#425); null before it. */
-  readonly earlier: { readonly point: StylePoint; readonly bench: Bench } | null;
+  readonly earlier: {
+    readonly point: StylePoint;
+    readonly bench: Bench;
+    /** The bar it started on, where the section after it was given one (#777). */
+    readonly start?: number;
+  } | null;
   /** The station's songs (#547 rung 5, `rotation.ts`): each with its themes, its lead line and where it fits. */
   readonly rotation: Rotation;
   /** The song the section before plays in, by id; null where it plays in none (the chain's sections). */
@@ -516,10 +523,16 @@ export const GROOVE_TAG = 'groove';
  * carries.
  */
 const filingAt = (
-  { seed, index, session }: Pick<PlanEnv, 'seed' | 'index' | 'session'>,
+  { seed, index, start, session }: Pick<PlanEnv, 'seed' | 'index' | 'start' | 'session'>,
   point: StylePoint,
   tag: string = GROOVE_TAG,
-): FilingAt => ({ seed, index, point, tags: [tag, ...(session === undefined ? [] : [session])] });
+): FilingAt => ({
+  seed,
+  index,
+  ...(start === undefined ? {} : { start }),
+  point,
+  tags: [tag, ...(session === undefined ? [] : [session])],
+});
 
 /** The tag every bass line the Muse or the composer files carries, beside the session's name where there is one (#423). */
 export const LINE_TAG = 'bass line';
@@ -558,6 +571,16 @@ function climbed(
   };
 }
 
+/** The section before's filing env: its index, and its first bar where the section's own is given (#777). */
+const sectionBefore = (given: PlanEnv, before: Plan): PlanEnv => {
+  const { start, ...rest } = given;
+  return {
+    ...rest,
+    index: given.index - 1,
+    ...(start === undefined ? {} : { start: start - sectionBars(before.section) }),
+  };
+};
+
 /**
  * What the Muse files at a section's end (#401): each source's groove heard
  * over the section before, distilled (`distilledGroove`) and filed in the
@@ -580,7 +603,7 @@ export function museFiled(
       return hits && { hits };
     },
     { meter: before.meter, meterFragment: before.meterFragment },
-    filingAt({ ...given, index: given.index - 1 }, point),
+    filingAt(sectionBefore(given, before), point),
     layer,
   );
 }
@@ -600,7 +623,7 @@ export function museFiledLines(
       return notes && { notes };
     },
     { meter: before.meter, meterFragment: before.meterFragment },
-    filingAt({ ...given, index: given.index - 1 }, point, LINE_TAG),
+    filingAt(sectionBefore(given, before), point, LINE_TAG),
     layer,
   );
 }
@@ -687,7 +710,7 @@ export function museFiledLeads(
     unknown,
     distil,
     bench,
-    filingAt({ ...given, index: given.index - 1 }, point, LEAD_TAG),
+    filingAt(sectionBefore(given, before), point, LEAD_TAG),
     heard,
   );
   return {
@@ -765,7 +788,7 @@ export const HARMONY_TAG = 'progression';
 export function museFiledHarmonies(
   given: PlanEnv,
   layer: LearnedLayer,
-  earlier: { readonly point: StylePoint; readonly bench: Bench },
+  earlier: { readonly point: StylePoint; readonly bench: Bench; readonly start?: number },
 ): { readonly layer: LearnedLayer; readonly ids: readonly string[] } {
   return filedHeard(
     given.harmonies,
@@ -775,7 +798,16 @@ export function museFiledHarmonies(
       return notes && { notes };
     },
     earlier.bench,
-    filingAt({ ...given, index: given.index - 2 }, earlier.point, HARMONY_TAG),
+    filingAt(
+      {
+        seed: given.seed,
+        index: given.index - 2,
+        ...(earlier.start === undefined ? {} : { start: earlier.start }),
+        ...(given.session === undefined ? {} : { session: given.session }),
+      },
+      earlier.point,
+      HARMONY_TAG,
+    ),
     layer,
   );
 }
@@ -1193,11 +1225,11 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
     const lap = theme.bars.length;
     const lapBar =
       before && built.fragment !== null && built.fragment === progressionFragment
-        ? ((before.lapBar ?? 0) + SECTION_BARS) % lap
+        ? ((before.lapBar ?? 0) + sectionBars(before.section)) % lap
         : 0;
     const mixed = current !== null && (tempo !== 1 || Object.keys(shift).length > 0);
     const plan = {
-      section,
+      section: bounded(section, given.start ?? index * SECTION_BARS, SECTION_BARS),
       key,
       ...composed.meter,
       ...rhythm,
@@ -1304,6 +1336,9 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
           asked && before
             ? {
                 point: asked,
+                ...(given.start === undefined
+                  ? {}
+                  : { start: given.start - sectionBars(before.section) }),
                 bench: {
                   meter: before.meter,
                   ...(before.meterFragment === undefined

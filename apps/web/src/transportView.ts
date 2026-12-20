@@ -33,7 +33,14 @@ export interface TransportState {
   /** The tempo the band plays at. */
   bpm: number;
   /** The bar heard, or the one the song opens on before anything is. */
-  bar: { section: string; barInSection: number; key: string; meterName: string } | null;
+  bar: {
+    section: string;
+    barInSection: number;
+    /** Its section's count of bars, where it isn't `SECTION_BARS` (#777). */
+    sectionBars?: number;
+    key: string;
+    meterName: string;
+  } | null;
   phase: Phase | null;
   /** Whether the band is playing or about to. */
   playing: boolean;
@@ -51,7 +58,7 @@ export function transportLine({ bpm, bar, phase, playing, heard, beatsLeft }: Tr
   const time = [`${Math.round(bpm)} BPM`, ...(bar ? [bar.meterName, bar.key] : [])].join(' · ');
   if (phase === 'counting') return { main: `Count-in · ${beatsLeft ?? ''}`.trim(), sub: time };
   if (heard && bar) {
-    const main = `${bar.section} ${bar.barInSection + 1}/${SECTION_BARS}`;
+    const main = `${bar.section} ${bar.barInSection + 1}/${bar.sectionBars ?? SECTION_BARS}`;
     return { main, sub: phase === 'ending' ? 'Ending · stop again to stop now' : time };
   }
   if (playing) return { main: '…', sub: time };
