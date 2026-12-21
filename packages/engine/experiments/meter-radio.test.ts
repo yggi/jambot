@@ -48,23 +48,13 @@ describe('the composer asks the repository for its meter while the radio walks (
   // it, where it is back 9 times more between the plain bar and the funk meter in walks from Synth-pop and Deep house: at
   // the area's edge a query's distance to what is placed there jumps from 0 to the centre's, a cliff the decision names)
   // (477 times, 27,061 sections, back 10 times, 9 of them between the plain bar and the funk meter and once to 10/8, before the radio walked its station's cells text, #832)
-  it('changes the meter only where a section starts, 491 times in 120 hours, and back at the next section 11 times, all between the plain bar and the funk meter at Synth-pop’s edge (E34)', () => {
+  // (491 times, back at the next section 11 times, all between the plain bar and the funk meter at Synth-pop's edge,
+  // before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145: the distance had a step at the edge, a cliff the walk flipped across and back)
+  it('changes the meter only where a section starts, 462 times in 120 hours, and never back at the next section (E34)', () => {
     expect(RUNS).toHaveLength(40);
-    expect(changes).toHaveLength(491);
+    expect(changes).toHaveLength(462);
     for (const c of changes) expect(c.bar % SECTION_BARS, `${c.from} to ${c.to}`).toBe(0);
-    expect(RUNS.flatMap(wentBack)).toEqual([
-      { bar: 312, section: 39, from: 'bar', to: 'funk_meter' },
-      { bar: 56, section: 7, from: 'bar', to: 'funk_meter' },
-      { bar: 64, section: 8, from: 'funk_meter', to: 'bar' },
-      { bar: 128, section: 16, from: 'funk_meter', to: 'bar' },
-      { bar: 400, section: 50, from: 'bar', to: 'funk_meter' },
-      { bar: 408, section: 51, from: 'funk_meter', to: 'bar' },
-      { bar: 736, section: 92, from: 'funk_meter', to: 'bar' },
-      { bar: 768, section: 96, from: 'funk_meter', to: 'bar' },
-      { bar: 856, section: 107, from: 'funk_meter', to: 'bar' },
-      { bar: 864, section: 108, from: 'bar', to: 'funk_meter' },
-      { bar: 3688, section: 461, from: 'funk_meter', to: 'bar' },
-    ]);
+    expect(RUNS.flatMap(wentBack)).toEqual([]);
     expect(sections).toBe(26989);
   });
 
@@ -72,9 +62,9 @@ describe('the composer asks the repository for its meter while the radio walks (
   // 379 and 26 before cells v0.25.1, whose swung sixteenths are a second choice near Acid's point, yggi/cells#540; 387
   // and 27 before cells v0.30.0, whose Ambient 4/4 is the plain bar's; 380 and 26 before cells v0.37.0's areas, cells
   // decision 132)
-  // (397 and 42 before the radio walked its station's cells text, #832)
-  it('goes back 450 times with no margin for the meter playing, and 34 times with half of it (E34)', () => {
-    expect(backs).toEqual([450, 34]);
+  // (397 and 42 before the radio walked its station's cells text, #832; 450 and 34 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+  it('goes back 432 times with no margin for the meter playing, and 22 times with half of it (E34)', () => {
+    expect(backs).toEqual([432, 22]);
   });
 
   // (since cells v0.24.0, whose plain 4/4 sits at Trip-hop's and Salsa's points too, far toward the axes' corners: 70
@@ -109,15 +99,16 @@ describe('the band learns the meters it keeps while the radio walks (E34, #398)'
   // 95.26 % and 1.55 points before cells v0.37.0's areas, cells decision 132)
   // (1.57 points (0.55), 93.71 % to 95.28 % over 27,143 sections, before the radio walked its station's cells text, #832: the station keeps a run among its 3 most used
   // meters more than the walk did, 95.33 % unlearned, so learning has less to add)
-  it('adds 0.5 points to the share of sections among a run’s 3 most used meters, within 5 with twice its error (cells decision 048)', () => {
+  // (0.52 points (0.37), 95.33 % to 95.85 %, before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+  it('adds 0.6 points to the share of sections among a run’s 3 most used meters, within 5 with twice its error (cells decision 048)', () => {
     // The same walks, each run paired with its own unlearned: a meter learned may last other than the one it replaced, so the hours hold other counts of sections.
     expect(LEARNED.map((r) => [r.preset, r.seed])).toEqual(RUNS.map((r) => [r.preset, r.seed]));
     expect(LEARNED.reduce((n, r) => n + r.sections, 0)).toBe(27490);
     const { before, after, added, error } = lockIn(RUNS, LEARNED);
     if (process.env.E34_REPORT) console.log({ before, after, added, error });
-    expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.9533', '0.9585']);
-    expect(added.toFixed(2)).toBe('0.52');
-    expect(error.toFixed(2)).toBe('0.37');
+    expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.9553', '0.9616']);
+    expect(added.toFixed(2)).toBe('0.63');
+    expect(error.toFixed(2)).toBe('0.36');
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 
@@ -126,20 +117,10 @@ describe('the band learns the meters it keeps while the radio walks (E34, #398)'
   // v0.30.0, whose Ambient 4/4 is the plain bar's; 293 before cells v0.37.0's areas, cells decision 132, and never back
   // at the next section, where it is back 7 times at Synth-pop's area edge, as the walk unlearned)
   // (311 times, back 7, before the radio walked its station's cells text, #832)
-  it('changes the meter 344 times in 120 hours, back at the next section 10 times, all at Synth-pop’s edge, and misses never: learning reaches farther', () => {
-    expect(LEARNED.reduce((n, r) => n + r.changes.length, 0)).toBe(344);
-    expect(LEARNED.flatMap(wentBack)).toEqual([
-      { bar: 56, section: 7, from: 'bar', to: 'funk_meter' },
-      { bar: 64, section: 8, from: 'funk_meter', to: 'bar' },
-      { bar: 128, section: 16, from: 'funk_meter', to: 'bar' },
-      { bar: 400, section: 50, from: 'bar', to: 'funk_meter' },
-      { bar: 408, section: 51, from: 'funk_meter', to: 'bar' },
-      { bar: 736, section: 92, from: 'funk_meter', to: 'bar' },
-      { bar: 768, section: 96, from: 'funk_meter', to: 'bar' },
-      { bar: 856, section: 107, from: 'funk_meter', to: 'bar' },
-      { bar: 864, section: 108, from: 'bar', to: 'funk_meter' },
-      { bar: 3688, section: 461, from: 'funk_meter', to: 'bar' },
-    ]);
+  // (344 times, back 10, all at Synth-pop's edge, before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+  it('changes the meter 317 times in 120 hours, never back at the next section, and misses never: learning reaches farther', () => {
+    expect(LEARNED.reduce((n, r) => n + r.changes.length, 0)).toBe(317);
+    expect(LEARNED.flatMap(wentBack)).toEqual([]);
     expect(LEARNED.reduce((n, r) => n + r.missed, 0)).toBe(0);
   });
 

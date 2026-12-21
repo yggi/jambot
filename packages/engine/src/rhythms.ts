@@ -100,14 +100,26 @@ const nameOf = (meter: Meter): MeterName | null =>
  * (`withInstruments`) are those same defaults. A `from` line that takes a built-in fill (`&euclidLevel from
  * metric_accent(…)`, cells v0.29.0) is one of its lines, written out as the levels it answers (cells' `answered`), not
  * one to leave out with the kit's. A text with no `from` line (a groove the Muse filed) is itself.
+ *
+ * Kept by text, the last `COMPILES`: since cells v0.40.0 `metric_accent` is plain cells (decision 144), so `answered`
+ * compiles the fragment to write its levels, where it read the built-in's, and a recogniser reads every groove's lines
+ * at each bar it hears (uncached, 32 bars of every preset under E45 took 13.4 s where they took 4.7 s at v0.39.0;
+ * cached, 3.6 s).
  */
-export const grooveLines = (text: string): string =>
-  hasFrom(text)
-    ? answered(text)
-        .split('\n')
-        .filter((line) => !hasFrom(line))
-        .join('\n')
-    : text;
+const lined = new Map<string, string>();
+export function grooveLines(text: string): string {
+  if (!hasFrom(text)) return text;
+  let lines = lined.get(text);
+  if (lines === undefined) {
+    lines = answered(text)
+      .split('\n')
+      .filter((line) => !hasFrom(line))
+      .join('\n');
+    lined.set(text, lines);
+    if (lined.size > COMPILES) lined.delete(lined.keys().next().value!);
+  }
+  return lines;
+}
 
 /** A meter played straight, at the reading tempo. */
 const straight = (name: MeterName) => `&bar meter("${name}") step=${READ_AT}bpm`;

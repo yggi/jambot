@@ -33,7 +33,8 @@ import { perform } from './performer.ts';
 import { presetSwing } from './repository.ts';
 import { INITIAL_STYLE, PRESETS, type Style } from './style.ts';
 import { type MeterSwing, STRAIGHT } from './swing.ts';
-import { buildTheme, themeKind } from './themes.ts';
+import { buildTheme } from './progressions.ts';
+import { themeKind } from './themes.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 const grid = range(11).map((i) => i / 10);

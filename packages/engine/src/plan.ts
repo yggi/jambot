@@ -117,7 +117,8 @@ import {
 import { chance, draw, pick } from './random.ts';
 import type { Style } from './style.ts';
 import type { SwingLevel } from './swing.ts';
-import { type Theme, type ThemeKind, buildTheme, themeKind } from './themes.ts';
+import { type Theme, type ThemeKind, themeKind } from './themes.ts';
+import { buildTheme } from './progressions.ts';
 import {
   type MixChange,
   NO_ROTATION,

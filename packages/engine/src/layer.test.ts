@@ -111,8 +111,10 @@ const range = (n: number) => [...Array(n).keys()];
  * and 95721172 held, 13,427 and cf6d9eef walked, before): themes the tables wrote are cells' now.
  * And since the radio walks its station, the cells text the band plays, where it walked `walkRadio` (#832; 13,541 and
  * db35b5c8 walked before): the walked styles are the station's, so the walked events are others; held, nothing moves.
+ * And at cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145 (14,274 and a8b6c2f6 walked, before): the walk finds others just past an area's edge; held, nothing
+ * moves.
  */
-const MAIN = { held: [13257, '3fa1e520'], walked: [14274, 'a8b6c2f6'] } as const;
+const MAIN = { held: [13257, '3fa1e520'], walked: [14441, 'a227138b'] } as const;
 
 describe('the band given an empty learned layer plays exactly what main plays (#398)', () => {
   it('over the 8 presets held, 2 seeds of 32 bars: 13,257 events, each to 1e-9 s', () => {
@@ -122,7 +124,7 @@ describe('the band given an empty learned layer plays exactly what main plays (#
     }
   });
 
-  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 14,274 events', () => {
+  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 14,441 events', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(1, true, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.walked);
@@ -226,9 +228,19 @@ describe('the composer learns each meter it keeps, a use at the section’s poin
 
   it('moves a border by what it learned: a meter kept reaches a fifth farther, no more', () => {
     // Along the line from 4/4's point to 5/4's, once 4/4 was kept at its point. (4/4 held at that point alone: cells
-    // places it at several, since v0.24.0 one near this line, and a use raises only the point that found it.)
+    // places it at several, since v0.24.0 one near this line, and a use raises only the point that found it. And held
+    // as a point, not the area its style's name gives it: a use is learned as a point, and since cells v0.40.0 a query
+    // just past an area's edge is nearer than the centre, blended over a reach, cells decision 145, so there the area
+    // is nearer than the point learned and learning moves no border, yggi/cells#1276.)
     const held = meterRepository(
-      METER_FRAGMENTS.map((f) => (f.id === 'bar' ? { ...f, association: [f.association[0]!] } : f)),
+      METER_FRAGMENTS.map((f) => {
+        if (f.id !== 'bar') return f;
+        const { point, weight, facet } = f.association[0]!;
+        return {
+          ...f,
+          association: [{ point, weight, ...(facet === undefined ? {} : { facet }) }],
+        };
+      }),
     );
     const [a, b] = [seedPoint('bar').point, seedPoint('odd_meter').point];
     const along = (t: number) =>

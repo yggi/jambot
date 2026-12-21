@@ -193,8 +193,9 @@ describe('the controller closed (E45, #237)', () => {
     // v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948, within it too; 0.631 and 0.75
     // before a ghost kept to the 8ths under swung 8ths, #345, within it too)
     // ([ 0.169, 0.609, 0.725, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (0.156 open before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145, within the ±0.03)
     expect([held.open, held.closed, held.top].map((r) => fixed(insideOf(r)))).toEqual([
-      0.156, 0.597, 0.716,
+      0.153, 0.597, 0.716,
     ]);
     // (0.211 and 0.688 walked over 128 bars before #655; 0.212 and 0.688 before the station's rotation, #547 rung 5;
     // 0.216 and 0.672 before cells v0.29.0; 0.2 and 0.669 before cells v0.30.0; 0.2 and 0.678 before cells v0.31.0,
@@ -205,7 +206,8 @@ describe('the controller closed (E45, #237)', () => {
     // 0.681 before a ghost kept to the 8ths under swung 8ths, #345, within the ±0.03)
     // ([0.212, 0.672] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([0.206, 0.653] before the radio walked its station's cells text, #832, which keeps fewer sections inside: 0.04 and 0.062 down, past the ±0.03)
-    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.188, 0.613]);
+    // (0.613 closed before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145, within the ±0.03)
+    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.188, 0.603]);
   });
 
   // (80 % ruled on #536; loosened to 79 % at cells v0.25.0, the owner on #660, 2026-11-12: six of the eight presets play
@@ -258,15 +260,17 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     // 0.68 walked, before the ostinato on top of cells v0.25.1, #651)
     // (0.198, 0.604 and 0.635 over 96 bars of the chain's sections before #655; 0.181, 0.628 and 0.634 before the station's rotation, #547 rung 5; 0.188, 0.628 and 0.625 before cells v0.29.0; 0.616 closed before the station's mixes, #547 step 2; 0.166, 0.625 and 0.634 before cells v0.30.0; 0.616 on the page before cells v0.31.0; 0.184, 0.619 and 0.631 before the found parts, #540, #643, #644, #646; 0.172, 0.603 and 0.625 before the harmony ladder varied a progression, #761; 0.169 open before a mode's vamps drawn in the order cells' ask gives them, #761; 0.172, 0.606 and 0.622 before cells v0.37.0, where a style's name carries its area, cells decision 132; 0.628 closed before cells v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948; 0.613 and 0.631 before a ghost kept to the 8ths under swung 8ths, #345)
     // ([ 0.169, 0.6, 0.609, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (0.156 open before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([held.open, held.page, held.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.156, 0.575, 0.597,
+      0.153, 0.575, 0.597,
     ]);
     // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761; 0.659 at the page before the tables' secondary dominant was a written stack, #761; 0.181 and 0.7 open and closed before a mode's vamps drawn in the order cells' ask gives them, #761; 0.194 and 0.662 open and at the page before cells v0.37.0, where a style's name carries its area, cells decision 132)
     // (0.678 and 0.681 at the page and closed before a ghost kept to the 8ths under swung 8ths, #345)
     // ([ 0.212, 0.653, 0.672, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([0.206, 0.653, 0.653] before the radio walked its station's cells text, #832, which keeps fewer sections inside: 0.04 and 0.062 down, past the ±0.03)
+    // (0.613 closed before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([walked.open, walked.page, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.188, 0.591, 0.613,
+      0.188, 0.591, 0.603,
     ]);
   });
 

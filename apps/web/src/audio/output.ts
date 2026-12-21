@@ -149,10 +149,9 @@ export interface ProbedOnset extends ShellHeardOnset {
  * keys (`EPSILON` apart), as two of Jambot's oscillators were, so the first's
  * end lets go of it alone.
  *
- * Its release is sent only once its end is near (`RELEASE_AHEAD`): cells'
- * player forgets a key as a release arrives, not at the release's frame, so a
- * release sent at the press would leave a silence nothing to let go of
- * earlier (yggi/cells#1190).
+ * Its release is sent with its press: cells' player holds a key whose release
+ * was sent ahead until that frame, and a release before it, a silence's, takes
+ * its place (yggi/cells#1190).
  */
 interface Held {
   readonly voice: string;
@@ -160,15 +159,7 @@ interface Held {
   /** Its start and end, on the player's clock. */
   readonly from: number;
   readonly to: number;
-  /** Whether its release was sent. */
-  sent: boolean;
 }
-
-/**
- * How long before its end a key's release is sent, in seconds: what cells' player renders ahead (`LEAD_FRAMES`, 58 ms
- * at 44.1 kHz) and a tenth of a second for a page that stalls, so a release is heard at its end.
- */
-const RELEASE_AHEAD = 0.16;
 
 /** How far apart, in semitones, a second key of one pitch is pressed while the first still sounds: inaudible. */
 const EPSILON = 1e-6;
@@ -275,8 +266,6 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     shell = await open(ctx, hush);
     rig = rigOf(INITIAL_STYLE);
     await shell.load(rig);
-    // (the releases due, sent whether the band's transport ticks or not: the tuner holds a note with no transport)
-    setInterval(letGoDue, 25);
     // (what the probe hears, taken as it is heard, whether the band's transport ticks or not)
     if (probe)
       setInterval(() => {
@@ -360,25 +349,13 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       return;
     }
     const to = from + duration;
-    held = held.filter((h) => h.to > from || !h.sent);
+    held = held.filter((h) => h.to > toPlayer(ctx.currentTime));
     // (a second key of one pitch while the first sounds: pressed a hair apart, so each lets go of its own)
     let k = key;
     while (held.some((h) => h.voice === voice && h.key === k && h.to > from)) k += EPSILON;
-    held.push({ voice, key: k, from, to, sent: false });
+    held.push({ voice, key: k, from, to });
     void shell.press(voice, k, velocity, from);
-    letGoDue();
-  };
-
-  /** Send the releases of the keys whose ends are near. */
-  const letGoDue = () => {
-    if (!shell) return;
-    const horizon = toPlayer(ctx.currentTime) + RELEASE_AHEAD;
-    for (const h of held)
-      if (!h.sent && h.to <= horizon) {
-        h.sent = true;
-        void shell.release(h.voice, h.key, h.to);
-      }
-    held = held.filter((h) => !h.sent || h.to > horizon - RELEASE_AHEAD);
+    void shell.release(voice, k, to);
   };
 
   return {
@@ -447,14 +424,15 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       hush.gain.cancelScheduledValues(ctx.currentTime);
       hush.gain.setTargetAtTime(0, ctx.currentTime, SILENCE_FADE);
       closed = true;
-      // (every key not yet let go, let go now, or where one is pressed later, at its press, so none is left held)
+      // (every key not yet let go, let go now, or where one is pressed later, at its press, so none is left held: each
+      // release before the one sent with the press takes its place)
       const now = shell ? toPlayer(ctx.currentTime) : 0;
-      for (const h of held) if (!h.sent) void shell?.release(h.voice, h.key, Math.max(now, h.from));
+      for (const h of held)
+        if (h.to > now) void shell?.release(h.voice, h.key, Math.max(now, h.from));
       held = [];
     },
     tick() {
       void follow();
-      letGoDue();
     },
     outputTimestamp() {
       const ts = ctx.getOutputTimestamp?.();

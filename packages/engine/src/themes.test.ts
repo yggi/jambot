@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { SECTION_TYPES } from './form.ts';
 import { heightOf, wrap } from '@jambot/theory';
 import { COMPOSER_MODES, type Key, keyHelix } from './key.ts';
-import { THEME_KINDS, type Theme, type ThemeEnv, buildTheme, themeKind } from './themes.ts';
+import { THEME_KINDS, type Theme, type ThemeEnv, themeKind } from './themes.ts';
+import { buildTheme } from './progressions.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 const harms = range(21).map((i) => i / 20);

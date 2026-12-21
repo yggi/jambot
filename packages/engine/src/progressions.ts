@@ -34,10 +34,18 @@ import {
   type HarmonyRepository,
   type HarmonySlot,
   SLOT_BAR,
+  themeOf,
 } from './harmony-query.ts';
 import { lineRepositoryOf, nameOf } from './line-repository.ts';
 import { compileTaken, takenOn } from './taken.ts';
-import type { StackTone } from './themes.ts';
+import {
+  type StackTone,
+  type Theme,
+  type ThemeEnv,
+  VAMP_HARM,
+  VAMP_WIDE,
+  vampIndex,
+} from './themes.ts';
 
 /** The workbench a progression is read on: the meter, and a key, so its hole is filled. */
 export const harmonyBench = (name: MeterName): string =>
@@ -207,3 +215,39 @@ export const statedProgression = seedTextOf(HARMONY_FRAGMENTS);
 
 /** Cells' harmonies, and the progressions the layer files, as the composer asks them. */
 export const HARMONY_REPOSITORY: HarmonyRepository = harmonyRepository();
+
+/** A number as a `progression` argument: as JavaScript writes it, but in full where it writes an exponent (under 1e-6), which cells reads as no number. */
+const argument = (x: number): string => (String(x).includes('e') ? x.toFixed(20) : String(x));
+
+/** The progressions cells' generator wrote, by its call, the last `GENERATED` (a section's theme is asked again as it plays). */
+const GENERATED = 512;
+const generated = new Map<string, HarmonyRead>();
+
+/**
+ * The theme a section plays on a miss (#425): cells' `progression` (yggi/cells#1217, decision 144), the harmony facet's
+ * default generator, called with the section's mode, kind, harmony, entropy, seed and index, and moved off the A theme's
+ * vamp (`avoid`) where it plays one in the same mode. It is Jambot's tables lifted into cells draw for draw, so it lays
+ * what they laid (cells' `fixtures/jambot-themes.txt`); a vamp knows its place among the mode's (`VAMPS`) by its chords.
+ */
+export function buildTheme({ seed, index, kind, key, harm, entropy, a }: ThemeEnv): Theme {
+  const { mode } = key;
+  const avoid = a?.mode === mode && a.vamp !== null ? a.vamp : -1;
+  const call =
+    `&harm from progression(mode=${mode}, kind=${kind.toLowerCase()}, harmony=${argument(harm)}, ` +
+    `entropy=${argument(entropy)}, seed=${seed >>> 0}, section=${index}, avoid=${avoid}) &key`;
+  let read = generated.get(call);
+  if (!read) {
+    const got = readProgression(call, METERS['4/4']);
+    if (!got) throw new Error(`cells' progression wrote nothing the band reads: ${call}`);
+    read = got;
+    generated.set(call, read);
+    if (generated.size > GENERATED) generated.delete(generated.keys().next().value!);
+  }
+  const theme = themeOf(read, { kind, index, mode, harm });
+  if (harm >= VAMP_HARM) return theme;
+  // (a vamp of two bars a chord reads as no vamp, `vampOf`: its chords are its first bar's and the one `vampBars` lays next)
+  const first = theme.bars[0]![0]!.degree;
+  const next = theme.bars[harm < VAMP_WIDE ? 4 : 2]![0]!.degree;
+  const place = vampIndex(mode, first === next ? [first] : [first, next]);
+  return { ...theme, vamp: place === -1 ? null : place };
+}

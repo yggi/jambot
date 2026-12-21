@@ -26,7 +26,7 @@ if (process.env.E37_REPORT) {
 }
 
 describe('the composer asks the repository for its rhythm while the radio walks (E37)', () => {
-  it('changes the rhythm 270 times in 8,718 sections, only where a section starts, and back at the next section only at a miss’s edge (E37)', () => {
+  it('changes the rhythm 286 times in 8,718 sections, only where a section starts, and back at the next section only at a miss’s edge (E37)', () => {
     expect(RUNS).toHaveLength(40);
     for (const c of changes) expect(c.bar % SECTION_BARS, `${c.from} to ${c.to}`).toBe(0);
     // (but 6 times: a drum bar at the edge of its reach, taken where the drummer invented and let go at the next section,
@@ -64,7 +64,8 @@ describe('the composer asks the repository for its rhythm while the radio walks 
     // holds the one playing while it is on offer)
     // (267 before cells v0.37.0, where a style's name carries its area, cells decision 132)
     // (272 and 8,704 before the radio walked its station's cells text, #832)
-    expect([changes.length, sections]).toEqual([270, 8718]);
+    // (270 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([changes.length, sections]).toEqual([286, 8718]);
   });
 
   // (112 before cells v0.24.0, 136 before v0.25.0, 137 before 2/4 and 2/2 were among the band's meters on top of it, #652,

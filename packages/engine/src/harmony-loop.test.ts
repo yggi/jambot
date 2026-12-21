@@ -23,6 +23,7 @@ import {
   harmonyBench,
   harmonyRepository,
   progressionText,
+  buildTheme,
 } from './progressions.ts';
 import { BY, VARIES } from '@yggi/cells/repository';
 import { variations } from '@yggi/cells/edit';
@@ -32,7 +33,7 @@ import { draw } from './random.ts';
 import { RHYTHM_REPOSITORY } from './rhythms.ts';
 import { PRESETS, type Preset, type Style, holding, writtenStyle } from './style.ts';
 import { holdingSwing } from './swing.ts';
-import { VAMPS, buildTheme, vampBars } from './themes.ts';
+import { VAMPS, vampBars } from './themes.ts';
 import {
   LOOKAHEAD,
   type TransportCarried,
@@ -734,7 +735,8 @@ describe('the progression each section plays, kept by id, a build’s as a retur
       'Acid, seed 1, §2: tonic_vamp',
       'Acid, seed 2, §2: tonic_vamp',
       'Happy hardcore, seed 1, §2: axis_progression',
-      'Happy hardcore, seed 2, §2: axis_progression',
+      // (the axis progression before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145: Pop's authentic cadence is on offer at Happy hardcore)
+      'Happy hardcore, seed 2, §2: authentic_cadence',
       'Elektro, seed 1, §2: axis_progression',
       'Elektro, seed 2, §2: axis_progression',
     ]);
