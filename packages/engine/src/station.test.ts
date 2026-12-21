@@ -5,7 +5,7 @@ import { SECTION_BARS } from './form.ts';
 import { HISTORY_DECAY } from './history.ts';
 import { RADIO, type RadioParams, walkTempo } from './radio.ts';
 import { type Station, onward, retune, textOf, tuneIn } from './station.ts';
-import { STATION_AXES, stationAt } from './station-text.ts';
+import { STATION_AXES, STATION_LAP, stationAt } from './station-text.ts';
 import {
   AXIS_NAMES,
   type Axis,
@@ -189,6 +189,23 @@ describe('the station left alone, as the band hears it (#313, C1, Q11, A4)', () 
     }
     const wild = rates(scaled(20), 1);
     expect(UNIT.some((axis) => wild[axis] > limits[axis])).toBe(true);
+  });
+
+  it('is tethered to no point: left alone, it anchors again at half its lap, where its bridge has carried it farthest, so two laps on, cool, it is as far from where it began as an untethered walk would be', () => {
+    const cool = { ...INITIAL_STYLE, entropy: 0.15 };
+    const half = STATION_LAP / 2;
+    let at = { station: tuneIn(5), style: cool };
+    // Anchored at 0, it reads sections 1 to half − 1 of its text; the next section is read from a new anchor.
+    for (let i = 1; i < half; i++) at = onward(at.station, at.style);
+    expect(at.station.anchor!.at).toBe(0);
+    at = onward(at.station, at.style);
+    expect(at.station.anchor!.at).toBe(half - 1);
+    // Two laps on, each axis about √(2 lap) steps of spread step / √3 from where it began, where a bridge anchored again only at each lap's end would bring it back to within a few steps.
+    const far = range(8).flatMap((seed) => {
+      const last = alone(cool, seed + 1, 2 * STATION_LAP + 1).at(-1)!;
+      return UNIT.map((axis) => Math.abs(last[axis] - cool[axis]) / (RADIO.step[axis] * 0.15));
+    });
+    expect(mean(far)).toBeGreaterThan(15);
   });
 
   it('wanders freely, pulled nowhere: hot, from Techno, each tenth of each unit axis holds about a tenth of the time after the first 1,000 sections, so it never comes home (Q11)', () => {

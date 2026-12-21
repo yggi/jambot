@@ -16,8 +16,8 @@
  * style held exactly. A player sets it on the radio's slider (`retune`), where 0 takes the station off the air.
  *
  * **It is anchored again** wherever the style moved by anything but the station: a preset or a slider a player set, a
- * player's lean (each section it is held, as before), a snapshot restored, an entropy or a drift changed, or the lap's
- * end. So, as before, the style a player left is where the walk goes on from, with no second copy to disagree. An
+ * player's lean (each section it is held, as before), a snapshot restored, an entropy or a drift changed, or half
+ * the lap walked. So, as before, the style a player left is where the walk goes on from, with no second copy to disagree. An
  * anchor is the five axes' point, the entropy and the section it was set at; a station anchored at a section draws
  * from a seed of its own, so a walk anchored again never replays its draws.
  *
@@ -99,6 +99,14 @@ const pointOf = (style: Style): StationPoint =>
 const walks = new Map<string, StationWalk>();
 const KEPT_WALKS = 4;
 
+/**
+ * The sections a station reads from one anchor: half its lap. Cells' `brown` is bridged, so a lap ends where it
+ * began; anchored again only at a lap's end, a station left alone would come back to its first point every lap, its
+ * memory capped near a third of the lap whatever the entropy (E30). Halfway, where the bridge has carried it farthest,
+ * the next anchor is wherever the walk got to, so the anchors walk on and nothing tethers it (the owner, 2026-12-21).
+ */
+export const STATION_HALF_LAP = STATION_LAP / 2;
+
 /** What the station's text plays `since` sections after its anchor. */
 function readAt(
   station: Station,
@@ -124,7 +132,7 @@ function onStation(
   params: RadioParams,
 ): boolean {
   const since = station.walked - anchor.at;
-  if (style.entropy !== anchor.entropy || since + 1 >= STATION_LAP) return false;
+  if (style.entropy !== anchor.entropy || since + 1 >= STATION_HALF_LAP) return false;
   const read = readAt(station, anchor, since, params);
   return STATION_AXES.every((a) => Math.abs(read[a] - style[a]) < 1e-9);
 }

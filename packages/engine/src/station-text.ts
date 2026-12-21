@@ -17,7 +17,7 @@
  * - **The clock:** one value a section, whatever the section's bars (#777) or the band's tempo. The text's
  *   `&bar` at `STATION_BPM` is only what turns a section's index into the seconds `styleAt` reads at.
  * - **The lap:** cells' `brown` is bridged, its lap's end meeting its start, so the lap is long, `STATION_LAP`
- *   sections (about 21 hours), and the station is anchored again before it ends.
+ *   sections (about 21 hours), and the station is anchored again halfway (`STATION_HALF_LAP`), so it never returns.
  * - **The seeds:** each axis's `seed=` is the station's seed and the axis's place, `10 × seed + place`, so the five
  *   walks don't draw alike.
  *
