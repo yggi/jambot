@@ -345,8 +345,9 @@ test("a client joins a session and sounds with its host, note for note, through 
 
 /**
  * How many bars both pages must have played whole for the comparison to count:
- * bars 1 to 8, the first section's after the count-in's, which holds the first
- * text and is laid as the second, ahead, arrives. The check waits for them by
+ * eight, from the bar after the first either played an event in (bars 1 or 2
+ * on), the first section's, which holds the first text and is laid as the
+ * second, ahead, arrives. The check waits for them by
  * the bars played, not for a time, as how far a fixed wait reaches depends on
  * when the song starts (20 s reached bar 6 to 8 over six runs).
  */
@@ -355,6 +356,32 @@ const BARS_COMPARED = 8;
 /** The last bar a page's outputs played an event in, or -1 before any. */
 const lastBar = (page: Page) =>
   page.evaluate(() => Math.max(-1, ...window.jambot!.played().events.map((e) => e.bar)));
+
+/** The first and last bars a page's outputs played an event in, or null before any. */
+const barsPlayed = (page: Page) =>
+  page.evaluate(() => {
+    const bars = window.jambot!.played().events.map((e) => e.bar);
+    return bars.length ? { first: Math.min(...bars), last: Math.max(...bars) } : null;
+  });
+
+/**
+ * Waits until both pages have played `BARS_COMPARED` bars whole, as `compareSession` counts them: from the bar after
+ * the later of their first bars to the bar before the earlier of their last. Which bar a page plays its first event in
+ * is the song's: where it is 1, a wait to bar 9 compares only bars 2 to 8 (nightly, 2026-12-21), so the wait counts
+ * from the bars the pages started in, not to a fixed bar.
+ */
+async function bothPlayedWhole(page: Page, client: Page) {
+  await expect
+    .poll(
+      async () => {
+        const [mine, theirs] = await Promise.all([barsPlayed(page), barsPlayed(client)]);
+        if (!mine || !theirs) return 0;
+        return Math.min(mine.last, theirs.last) - Math.max(mine.first, theirs.first) - 1;
+      },
+      { timeout: 40_000, intervals: [500] },
+    )
+    .toBeGreaterThanOrEqual(BARS_COMPARED);
+}
 
 test('a client plays what its host plays, event for event: part, note, velocity, onset and length, through cells, the section texts on the wire (#446, #469), and what a stall of its page drops is dropped late (#462)', async ({
   page,
@@ -377,11 +404,7 @@ test('a client plays what its host plays, event for event: part, note, velocity,
     const end = performance.now() + ms;
     while (performance.now() < end);
   }, STALL);
-  // Both pages into the bar after the last compared, which `compareSession` leaves out as played in part.
-  for (const p of [page, client])
-    await expect
-      .poll(() => lastBar(p), { timeout: 40_000, intervals: [500] })
-      .toBeGreaterThanOrEqual(BARS_COMPARED + 1);
+  await bothPlayedWhole(page, client);
 
   const compared = await sessionAgrees(page, client);
   const [mine, theirs] = await Promise.all(
@@ -424,10 +447,7 @@ test('a client of session version 2 plays its host’s scores on the clock its c
   await joined(page, 'Ada');
   await page.getByRole('button', { name: 'Start the band' }).click();
   await expect(state(client)).toContainText('host playing');
-  for (const p of [page, client])
-    await expect
-      .poll(() => lastBar(p), { timeout: 40_000, intervals: [500] })
-      .toBeGreaterThanOrEqual(BARS_COMPARED + 1);
+  await bothPlayedWhole(page, client);
   const compared = await sessionAgrees(page, client);
   const theirs = (await client.evaluate(() => window.jambot!.shadow))!;
   console.log(
@@ -522,10 +542,7 @@ test('a host that admits by a code turns away a join with another, saying why, s
   await joined(page, 'Ada');
   await page.getByRole('button', { name: 'Start the band' }).click();
   await expect(state(client)).toContainText('host playing');
-  for (const p of [page, client])
-    await expect
-      .poll(() => lastBar(p), { timeout: 40_000, intervals: [500] })
-      .toBeGreaterThanOrEqual(BARS_COMPARED + 1);
+  await bothPlayedWhole(page, client);
   const compared = await sessionAgrees(page, client);
   console.log(
     `by code: bars ${compared.bars.from} to ${compared.bars.to}, ${compared.events} events, ` +
