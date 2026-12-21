@@ -84,17 +84,14 @@ describe('the tuner screen', () => {
     expect(screen.getByText('–', { selector: '.name' })).toBeInTheDocument();
   });
 
-  it('draws the spectrum as a line, marks the octaves and the pitch on it, and shows the level', async () => {
+  it('draws the spectrum and its waterfall from the tuner’s own bands, and shows the level', async () => {
     const { tuner, hear } = shown(tone(440));
+    expect(screen.getByRole('img', { name: 'Spectrum by note' })).toBeInTheDocument();
     expect(
-      screen.getByRole('img', { name: 'Spectrum by note' }).querySelector('path.line'),
-    ).toBeNull();
+      screen.getByRole('img', { name: 'Spectrum over the last five seconds' }),
+    ).toBeInTheDocument();
     await tuner.start();
     await hear();
-    const plot = screen.getByRole('img', { name: 'Spectrum by note' });
-    expect(plot.querySelector('path.line')?.getAttribute('d')).toMatch(/^M0,/);
-    expect(plot.querySelectorAll('text.tick')).toHaveLength(8);
-    expect(plot.querySelector('line.pitch')).not.toBeNull();
     expect(screen.getByText(/^-?\d+ dB$/)).toBeInTheDocument();
     expect(screen.getByText(/Pitch read over 85 ms/)).toBeInTheDocument();
   });

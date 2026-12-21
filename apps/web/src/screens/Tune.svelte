@@ -7,8 +7,12 @@
 -->
 <script lang="ts">
   import Gauge from '../components/Gauge.svelte';
-  import Waterfall from '../components/Waterfall.svelte';
-  import { harmonicBars, octaveMarks, spectrumPath, xOfHz } from '../tune/plot.ts';
+  import { type DbSpectrum, fraction } from '@yggi/cell-ui/dsp';
+  import { Supplier } from '@yggi/cell-ui/web';
+  import { Spectrum, Waterfall } from '@yggi/cell-ui/widgets';
+  import { PIANO_BANDS } from '@jambot/spectrum';
+  import { plotLook } from '../plotLook.svelte.ts';
+  import { harmonicBars } from '../tune/plot.ts';
   import { midiNoteName } from '../noteNames.ts';
   import type { ToneSender } from '../tune/sender.svelte.ts';
   import type { LiveCorrection } from '../tune/live-correction.svelte.ts';
@@ -68,10 +72,18 @@
   /** The references people tune to: baroque, the "verdi" A, and the usual. */
   const REFERENCES = [415, 432, 440];
 
-  /** The plot is drawn at the width it is shown at, so its labels keep their size on a phone. */
-  let shownWidth = $state(0);
-  const plot = $derived({ width: shownWidth || 700, height: 140 });
-  const marks = $derived(octaveMarks(plot.width));
+  /**
+   * The tuner's own bands, read in its worker, handed to cell-ui's spectrum and waterfall as they come (a row of the
+   * waterfall each); cleared when it stops listening, so the waterfall starts over.
+   */
+  const supply = new Supplier<DbSpectrum>();
+  const LOW_HZ = PIANO_BANDS.lowHz;
+  const HIGH_HZ = PIANO_BANDS.highHz;
+  /** The C of every octave from C1 to C8, named along the spectrum. */
+  const OCTAVES = Array.from({ length: 8 }, (_, i) => ({
+    name: `C${i + 1}`,
+    hz: frequencyOf(12 * (i + 2)),
+  }));
 
   /** Within this many dB of the remembered tone it is the same tone, and past `DIFFERENT_DB` another: what `timbre.ts` measured on synthetic instruments. */
   const SAME_DB = 3;
@@ -93,7 +105,11 @@
   const reading = $derived(tuner.reading);
   const listening = $derived(tuner.status === 'listening');
   const db = $derived(tuner.analysis?.level.db ?? -Infinity);
-  const path = $derived(tuner.analysis ? spectrumPath(tuner.analysis.bands, plot) : '');
+  $effect(() => {
+    const analysis = tuner.analysis;
+    if (!listening || !analysis) return supply.clear();
+    supply.push({ db: analysis.bands, lowHz: LOW_HZ, perOctave: PIANO_BANDS.perOctave });
+  });
   const sign = (x: number, digits: number) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(digits);
   const frame = $derived(tuner.analysis?.frame ?? 0);
   const window = $derived(
@@ -426,34 +442,39 @@
   </section>
 
   <section class="card" aria-label="Spectrum">
-    <svg
-      viewBox="0 0 {plot.width} {plot.height + 16}"
-      height={plot.height + 16}
-      bind:clientWidth={shownWidth}
-      role="img"
-      aria-label="Spectrum by note"
-    >
-      {#each marks as mark (mark.name)}
-        <line class="grid" x1={mark.x} x2={mark.x} y1="0" y2={plot.height} />
-        <text class="tick" class:end={mark.x > plot.width - 12} x={mark.x} y={plot.height + 12}
-          >{mark.name}</text
-        >
-      {/each}
-      {#if path}
-        <path class="area" d="{path} L{plot.width},{plot.height} L0,{plot.height} Z" />
-        <path class="line" d={path} />
-      {/if}
-      {#if reading}
-        <line
-          class="pitch"
-          x1={xOfHz(reading.hz, plot.width)}
-          x2={xOfHz(reading.hz, plot.width)}
-          y1="0"
-          y2={plot.height}
-        />
-      {/if}
-    </svg>
-    <Waterfall bands={tuner.analysis?.bands ?? null} {listening} />
+    <div class="spectrum">
+      <Spectrum
+        {supply}
+        lowHz={LOW_HZ}
+        highHz={HIGH_HZ}
+        mark="area"
+        hold={false}
+        look={plotLook()}
+        label="Spectrum by note"
+      >
+        {#snippet overlay(g)}
+          {#each OCTAVES as octave (octave.name)}
+            <span class="tick" style:left="{g.box.x + fraction(g.x, octave.hz) * g.box.w}px"
+              >{octave.name}</span
+            >
+          {/each}
+          {#if reading}
+            <i class="pitch" style:left="{g.box.x + fraction(g.x, reading.hz) * g.box.w}px"></i>
+          {/if}
+        {/snippet}
+      </Spectrum>
+    </div>
+    <div class="fall">
+      <Waterfall
+        {supply}
+        lowHz={LOW_HZ}
+        highHz={HIGH_HZ}
+        seconds={5}
+        rowMs={50}
+        look="flat"
+        label="Spectrum over the last five seconds"
+      />
+    </div>
     <div class="level">
       <span>Level</span>
       <div
@@ -624,10 +645,6 @@
     width: 100%;
     display: block;
   }
-  .grid {
-    stroke: var(--line);
-    stroke-width: 1;
-  }
   .harmonics {
     max-width: 420px;
   }
@@ -640,28 +657,36 @@
   .stretch {
     fill: var(--teal);
   }
+  /* cell-ui's spectrum in this theme, and its waterfall dark on either, as the tuner's always was */
+  .spectrum {
+    position: relative;
+    height: 156px;
+    --cell-ui-face: var(--surface);
+    --cell-ui-grid: var(--line);
+    --cell-ui-ink: var(--muted);
+    --cell-ui-beam: var(--amber);
+  }
+  .fall {
+    height: 120px;
+    border-radius: 6px;
+    overflow: hidden;
+    --cell-ui-face: #0a0e1e;
+  }
+  /* each octave's C, named at the top by its line, as the axis names its Hz at the foot */
   .tick {
-    fill: var(--muted);
+    position: absolute;
+    top: 2px;
+    margin-left: 3px;
+    color: var(--muted);
     font-size: 11px;
-    text-anchor: middle;
-  }
-  .tick.end {
-    text-anchor: end;
-  }
-  .area {
-    fill: var(--amber);
-    fill-opacity: 0.15;
-    stroke: none;
-  }
-  .line {
-    fill: none;
-    stroke: var(--amber);
-    stroke-width: 1.5;
-    stroke-linejoin: round;
   }
   .pitch {
-    stroke: var(--teal);
-    stroke-width: 2;
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    margin-left: -1px;
+    background: var(--teal);
   }
   .level {
     display: flex;
