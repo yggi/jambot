@@ -108,14 +108,18 @@ test('names a recorded A2, 20 cents sharp, reads it over a frame longer than the
 
   const spectrum = page.getByRole('region', { name: 'Spectrum' });
   await expect(spectrum.getByText(/Pitch read over 1[78]\d ms/)).toBeVisible();
-  expect(await spectrum.locator('path.line').getAttribute('d')).toMatch(/^M0,/);
-  await expect(spectrum.locator('line.pitch')).toHaveCount(1);
+  await expect(spectrum.locator('.spectrum .pitch')).toHaveCount(1);
+  await expect(spectrum.locator('.spectrum .tick')).toHaveCount(8);
 
-  // The waterfall: a pixel a band across, the newest look on the top line, and the note's own column bright in it.
+  // The waterfall: the bands on the spectrum's log axis across, the newest look on the top line, and the note's own column bright in it.
   // Chromium's fake capture device drops or repeats a chunk now and then (a jump of up to 0.49 in 14 of 299
   // frames of a seamless sine, 2026-11-06), and a look whose frame holds one is painted smeared, bright across.
   // So the newest 10 lines are read, and the line of the median spread judged, as the reading takes 10 looks.
-  const lines = await page.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
+  const fall = spectrum.getByRole('img', { name: 'Spectrum over the last five seconds' });
+  // (a view off screen draws nothing: it is scrolled to, and read once a second of looks has fallen)
+  await fall.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1000);
+  const lines = await fall.locator('canvas').evaluate((canvas: HTMLCanvasElement) => {
     const { width } = canvas;
     return Array.from({ length: 10 }, (_, y) => {
       const line = canvas.getContext('2d')!.getImageData(0, y, width, 1).data;
@@ -132,13 +136,14 @@ test('names a recorded A2, 20 cents sharp, reads it over a frame longer than the
     });
   });
   const top = [...lines].sort((a, b) => a.median - b.median)[lines.length >> 1]!;
-  expect(top.width).toBe(175);
   expect(top.max, JSON.stringify(lines)).toBeGreaterThan(450);
   expect(top.median, JSON.stringify(lines)).toBeLessThan(200);
-  // The bright column is the note's band: a quarter tone each, counted from A0 (27.5 Hz).
-  expect(Math.abs(top.brightest - Math.round(24 * Math.log2(HEARD_HZ / 27.5)))).toBeLessThanOrEqual(
-    3,
-  );
+  // The bright column is the note's place on the axis, from A0 (27.5 Hz) to C8, within three quarter tones.
+  const octaves = Math.log2(4186.01 / 27.5);
+  expect(
+    Math.abs(top.brightest / top.width - Math.log2(HEARD_HZ / 27.5) / octaves),
+    JSON.stringify(top),
+  ).toBeLessThanOrEqual(3 / (24 * octaves));
 
   await page.getByRole('button', { name: 'Stop', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Start', exact: true })).toBeVisible();
