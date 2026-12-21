@@ -204,7 +204,8 @@ describe('the controller closed (E45, #237)', () => {
     // where a style's name carries its area, cells decision 132, so the walk finds a part at 0 across a wider span;
     // 0.681 before a ghost kept to the 8ths under swung 8ths, #345, within the ±0.03)
     // ([0.212, 0.672] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.206, 0.653]);
+    // ([0.206, 0.653] before the radio walked its station's cells text, #832, which keeps fewer sections inside: 0.04 and 0.062 down, past the ±0.03)
+    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.188, 0.613]);
   });
 
   // (80 % ruled on #536; loosened to 79 % at cells v0.25.0, the owner on #660, 2026-11-12: six of the eight presets play
@@ -263,8 +264,9 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761; 0.659 at the page before the tables' secondary dominant was a written stack, #761; 0.181 and 0.7 open and closed before a mode's vamps drawn in the order cells' ask gives them, #761; 0.194 and 0.662 open and at the page before cells v0.37.0, where a style's name carries its area, cells decision 132)
     // (0.678 and 0.681 at the page and closed before a ghost kept to the 8ths under swung 8ths, #345)
     // ([ 0.212, 0.653, 0.672, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // ([0.206, 0.653, 0.653] before the radio walked its station's cells text, #832, which keeps fewer sections inside: 0.04 and 0.062 down, past the ±0.03)
     expect([walked.open, walked.page, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.206, 0.653, 0.653,
+      0.188, 0.591, 0.613,
     ]);
   });
 

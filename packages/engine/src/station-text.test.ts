@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { RADIO } from './radio.ts';
 import {
   STATION_AXES,
-  type StationAnchor,
+  type StationSource,
   STATION_LAP,
+  brownValues,
   stationAt,
   stationStep,
   stationText,
@@ -13,13 +14,13 @@ import {
 import { AXES, PROTOTYPE_PRESETS } from './style.ts';
 
 /** Ambient tuned in at full entropy and low energy, so every axis's walk folds at an end within 64 sections. */
-const hot: StationAnchor = {
+const hot: StationSource = {
   style: { ...PROTOTYPE_PRESETS[3]!.style, entropy: 1, energy: 0.2 },
   seed: 7,
   drift: 1,
 };
 const SECTIONS = 64;
-const walked = (anchor: StationAnchor) => {
+const walked = (anchor: StationSource) => {
   const text = stationText(anchor);
   return Array.from({ length: SECTIONS }, (_, k) => stationAt(text, k));
 };
@@ -94,5 +95,13 @@ describe('the radio’s station as a cells text (#617)', () => {
         );
     }
     expect(() => walkAt(stationWalk(hot), STATION_LAP)).toThrow(/lap/);
+  });
+
+  it('walks as cells’ brown, which is bridged: on a lap of a run’s own sections it comes home at its end, why the station’s lap is long', () => {
+    const walk = brownValues(64, 3, 0.1, [0, 1], 0.55);
+    expect(walk[0]).toBe(0.55);
+    // (bridged: where its 64th step would land is its start, so the walk's last value is a step from home)
+    expect(Math.abs(walk[63]! - 0.55)).toBeLessThanOrEqual(0.1 + 1e-6);
+    expect(Math.max(...walk.map((x) => Math.abs(x - 0.55)))).toBeGreaterThan(0.2);
   });
 });

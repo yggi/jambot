@@ -33,7 +33,6 @@
  */
 
 import type { Recogniser } from '@yggi/cells/repository';
-import { brownWalker } from './radio-brown.ts';
 import {
   BASS_REPOSITORY,
   type BandCarried,
@@ -69,6 +68,8 @@ import {
   regulated,
   restlessOf,
   styleAt,
+  onward,
+  tuneIn,
   walkRadio,
   withLean,
   withMeter,
@@ -103,8 +104,8 @@ export interface RunOptions {
    * from this many sections on (`LEAN_AHEAD`), not at `READ_AT` from the next bar.
    */
   readonly ahead?: number;
-  /** Where walking, how the radio walks: `walkRadio` (the default) or cells' `brown` from the preset (#782, `radio-brown.ts`). */
-  readonly walk?: 'walk' | 'brown';
+  /** Where walking, how the radio walks: its station, the cells text the band plays (the default, #617, #832), or the walk before it (`walkRadio`). */
+  readonly walk?: 'station' | 'walk';
 }
 
 /** One run: each section's shares at its last bar, and its band, each reading's lean, the controller as it ends, each bar's cost. */
@@ -139,17 +140,14 @@ export function regulatedRun(
     patience = PATIENCE,
     lean = 0,
     ahead,
-    walk = 'walk',
+    walk = 'station',
   }: RunOptions,
   now: () => number = () => performance.now(),
 ): RegulatedRun {
   let carried = band.initial as BandCarried;
   let players: Style = { ...preset.style, entropy };
   let track: StyleTrack = holding(players);
-  const brown =
-    walking && walk === 'brown'
-      ? brownWalker(players, seed, Math.ceil(bars / SECTION_BARS) + 1)
-      : null;
+  let station = tuneIn(seed);
   let walked = 0;
   let changes: readonly MeterChange[] = [{ bar: 0, meter: SONG_METER }];
   let window: RecognitionWindow = NOTHING_RECOGNISED;
@@ -164,7 +162,8 @@ export function regulatedRun(
     const section = Math.floor(bar / SECTION_BARS);
     while (walking && walked < section) {
       walked++;
-      players = brown ? brown(players, walked) : walkRadio(players, seed, walked, RADIO);
+      if (walk === 'station') ({ station, style: players } = onward(station, players));
+      else players = walkRadio(players, seed, walked, RADIO);
       track = glideTo(track, players, clock.barStart(walked * SECTION_BARS), PRESET_GLIDE);
     }
     const style = walking ? styleAt(track, clock.barStart(bar)) : players;

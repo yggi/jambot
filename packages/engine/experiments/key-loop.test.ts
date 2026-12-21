@@ -56,14 +56,14 @@ describe('the key’s loop, left alone (E19)', () => {
     expect(named('Ambient').centreMissed).toBeGreaterThan(0.4);
   });
 
-  it('still has no home under the radio’s walk: where the key moves it ends more than 1.5 fifths from where it opened (a random key lies 3), and is back on it in at most 1 run in 5, but Funk in songs (Q11, #313, #655)', () => {
-    // (Funk too before #655's song forms; in songs it ends 1.5 fifths away and back in 4 runs of 10, 1.6 before cells
-    // v0.30.0, where the walk met Ambient's leaning 4/4 and the jazz solos as grooves)
-    for (const m of wandering.filter((m) => m.reach > 0 && m.preset !== 'Funk')) {
+  it('still has no home under the radio’s station: where the key moves it ends more than 1.5 fifths from where it opened (a random key lies 3), and is back on it in at most 1 run in 5 (Q11, #313, #655, #832)', () => {
+    // (Funk in songs was the exception under the radio's walk before #832, ending 1.5 fifths away and back in 4 runs
+    // of 10, 1.6 before cells v0.30.0; under its station's cells text it ends 2.2 away, back in 1)
+    for (const m of wandering.filter((m) => m.reach > 0)) {
       expect(m.drift.at(-1), m.preset).toBeGreaterThan(1.5);
       expect(m.back, m.preset).toBeLessThanOrEqual(0.2);
     }
-    expect([wanders('Funk').drift.at(-1), wanders('Funk').back]).toEqual([1.5, 0.4]);
+    expect([wanders('Funk').drift.at(-1), wanders('Funk').back]).toEqual([2.2, 0.1]);
   });
 
   it('moves a key the preset holds still once the walk has raised its harmony, and then leaves it as wide a jump as the walk’s harmony reaches (#313)', () => {
@@ -76,11 +76,12 @@ describe('the key’s loop, left alone (E19)', () => {
     expect(Math.max(...wandering.map((m) => m.widestJump - m.reach))).toBeGreaterThan(0);
   });
 
-  it('keeps a station that opens with a thin harmony nearer its opening key at a low entropy, which the walk takes a long while to leave (#313)', () => {
-    for (const name of ['Techno', 'Funk'])
-      expect(slow.find((m) => m.preset === name)!.drift.at(-1), name).toBeLessThan(
-        wandering.find((m) => m.preset === name)!.drift.at(-1)! + 1e-9,
-      );
-    expect(slow.find((m) => m.preset === 'Techno')!.back).toBeGreaterThan(0.5);
+  it('keeps a station that opens with no harmony to move by nearer its opening key at a low entropy, which the station takes a long while to leave (#313, #832)', () => {
+    const low = (name: string) => slow.find((m) => m.preset === name)!;
+    expect(low('Techno').drift.at(-1)).toBeLessThan(wanders('Techno').drift.at(-1)! + 1e-9);
+    expect(low('Techno').back).toBeGreaterThan(0.5);
+    // (Funk, whose thin harmony held it too under the radio's walk, 0.9 fifths and back in 7 runs of 10, ends 2.5
+    // away and back in 2 under its station's cells text, farther than at entropy 1: #832's finding)
+    expect([low('Funk').drift.at(-1), low('Funk').back]).toEqual([2.5, 0.2]);
   });
 });

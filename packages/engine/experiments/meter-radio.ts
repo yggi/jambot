@@ -43,7 +43,6 @@ import {
   type Plan,
   PROTOTYPE_PRESETS,
   PRESET_GLIDE,
-  RADIO,
   SECTION_BARS,
   STRAIGHT,
   type Style,
@@ -56,7 +55,8 @@ import {
   lookAhead,
   stylePoint,
   styleAt,
-  walkRadio,
+  onward,
+  tuneIn,
 } from '../src/index.ts';
 import { EMPTY_LAYER, type LearnedLayer, layerBytes } from '../src/layer.ts';
 import { METER_REPOSITORY } from '../src/repository.ts';
@@ -129,13 +129,14 @@ export function meterRun(
   let style: Style = { ...preset.style, entropy: ENTROPY };
   let track: StyleTrack = holding(style);
   let walked = 0;
+  let station = tuneIn(seed);
   // The tempo each bar starts at, read as it is decided: a track holds only its latest glide.
   const bpms: number[] = [];
   const envAt = (bar: number, clock: ReturnType<typeof clockOf>): BandEnv => {
     const section = Math.floor(bar / SECTION_BARS);
     while (walked < section) {
       walked++;
-      style = walkRadio(style, seed, walked, RADIO);
+      ({ station, style } = onward(station, style));
       track = glideTo(track, style, clock.barStart(walked * SECTION_BARS), PRESET_GLIDE);
     }
     const played = styleAt(track, clock.barStart(bar));

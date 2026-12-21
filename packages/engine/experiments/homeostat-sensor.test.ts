@@ -109,7 +109,8 @@ describe('the share of bars recognised over 8 bars, over the 8 presets at entrop
     // 0.467 and 0.551 before a mode's vamps found were drawn in the order cells' ask gives them, #761)
     // (0.47, 0.172 and 0.566 walked before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // ([512, 0.464, 0.166, 0.57, 0.008] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.476, 0.16, 0.605, 0.008]);
+    // ([512, 0.476, 0.16, 0.605, 0.008] before the radio walked its station's cells text, #832)
+    expect(fixed(against(walked[0.3]!, 'all'))).toEqual([512, 0.471, 0.177, 0.557, 0.016]);
     for (const runs of [held[0.3]!, walked[0.3]!]) {
       const all = against(runs, 'all');
       expect(all.mean).toBeGreaterThan(BAND.low);
