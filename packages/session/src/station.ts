@@ -7,9 +7,11 @@
  *
  * **The station is a cells text** (the owner, 2026-12-20, on #617): each axis but tempo a `brown` walk from where it
  * was anchored (`stationText`, `station-text.ts`). The band reads what the text plays as cells computes it
-(`stationWalk`, held equal to cells' `styleAt` by a test), since compiling the text at the section line, where the
-band lays its next notes, would make them late. Tempo steps as the radio's walk
- * steps it (`walkTempo`), leaned by energy, since cells has no tempo axis (decision 037 D6).
+ * (`stationWalk`, held equal to cells' `styleAt` by a test), since compiling the text at the section line, where the
+ * band lays its next notes, would make them late. Tempo steps as the radio's walk steps it (`walkTempo`), leaned by energy, since cells has no tempo axis (decision 037 D6).
+ *
+ * **The drift** (#631), 0 to 1, weighs every step, the text's and the tempo's: at 1 the radio's whole walk, at 0 the
+ * style held exactly. A player sets it on the radio's slider (`retune`), where 0 takes the station off the air.
  *
  * **It is anchored again** wherever the style moved by anything but the station: a preset or a slider a player set, a
  * player's lean (each section it is held, as before), a snapshot restored, an entropy or a drift changed, or the lap's
@@ -60,6 +62,15 @@ export const tuneIn = (seed: number, drift = 1): Station => ({
   drift,
   anchor: null,
 });
+
+/**
+ * The station with another drift (#631): its seed and its count kept, and anchored again at its next section wherever
+ * the style is then, so the new weight walks on from there with no jump.
+ */
+export function retune(station: Station, drift: number): Station {
+  if (!(drift >= 0 && drift <= 1)) throw new Error(`retune: drift ${drift} is not between 0 and 1`);
+  return drift === station.drift ? station : { ...station, drift, anchor: null };
+}
 
 /** The seed of the walk anchored at section `at`: the station's seed and the section, so no two anchors draw alike. */
 export const anchorSeed = (seed: number, at: number): number =>
@@ -112,7 +123,11 @@ export function onward(station: Station, style: Style): { station: Station; styl
   const read = readAt(station, anchor, station.walked - anchor.at + 1);
   return {
     station: { ...station, walked: station.walked + 1, anchor },
-    style: { ...style, ...read, bpm: walkTempo(style, station.seed, station.walked) },
+    style: {
+      ...style,
+      ...read,
+      bpm: walkTempo(style, station.seed, station.walked, station.drift),
+    },
   };
 }
 

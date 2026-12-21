@@ -184,8 +184,8 @@
       style={player.hud.style}
       sets={can.set}
       {onnudge}
-      radio={player.station !== null}
-      ontune={(on) => player.tuneRadio(on)}
+      drift={player.station?.drift ?? 0}
+      ontune={(drift) => player.tuneRadio(drift)}
       onintent={(intent) => player.apply(intent)}
     />
   {:else if id === 'time'}

@@ -247,7 +247,7 @@ test('on the radio by default, the band wanders its style by itself a section at
   const values = () =>
     Promise.all(axes.map((name) => page.getByRole('slider', { name, exact: true }).inputValue()));
   const opening = await values();
-  await expect(page.getByRole('switch', { name: 'Radio' })).toBeChecked();
+  await expect(page.getByRole('slider', { name: 'Radio drift' })).toHaveValue('100');
   await start(page);
   await playing(page);
   // Synth-pop opens the song: the first section is the style tuned in at.
@@ -263,7 +263,7 @@ test('on the radio by default, the band wanders its style by itself a section at
     .poll(async () => (await onsets(page)).length, { timeout: 10_000 })
     .toBeGreaterThan(sounded);
   await page.getByRole('radio', { name: 'Techno' }).click();
-  await expect(page.getByRole('switch', { name: 'Radio' })).toBeChecked();
+  await expect(page.getByRole('slider', { name: 'Radio drift' })).toHaveValue('100');
   await expect(page.locator('details[aria-label="Style"] summary')).toContainText('Radio · ');
   expect(errors).toEqual([]);
 });
@@ -825,7 +825,7 @@ test('the loop button repeats the section heard, bar for bar, every note written
   await solo(page);
   // The radio off, so the tempo holds and a bar plays again in the time it first took.
   await openStyle(page);
-  await page.getByRole('switch', { name: 'Radio' }).uncheck();
+  await page.getByRole('slider', { name: 'Radio drift' }).fill('0');
   await start(page);
   await playing(page);
   const events = () => page.evaluate(() => window.jambot!.played().events);
@@ -870,7 +870,7 @@ test('the looper plays the last 2 bars again, every note and onset as they fell,
   const errors = await listen(page);
   await solo(page);
   await openStyle(page);
-  await page.getByRole('switch', { name: 'Radio' }).uncheck();
+  await page.getByRole('slider', { name: 'Radio drift' }).fill('0');
   await start(page);
   await playing(page);
   const events = () => page.evaluate(() => window.jambot!.played().events);

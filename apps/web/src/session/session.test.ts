@@ -157,7 +157,7 @@ describe('a host and a client session', () => {
     await host.player.start();
     const following = new ClientSession(client.player, client.clocks);
     await following.join(lobby, 'Jam', 'Ada');
-    host.player.tuneRadio(true);
+    host.player.tuneRadio(1);
     const opening = targetOf(host.player.track);
     await run([host, client], 70);
     // Three sections walked and more: a 3-decimal header could not have carried it, but the track does.
@@ -1019,7 +1019,7 @@ describe('a host that is reloaded', () => {
     expect(saved.at(-1)!.meter).toEqual(METERS['5/4']);
     // The radio on the air is kept with its seed and sections, and off, not at all (#313).
     expect(saved.at(-1)!.station).toBeUndefined();
-    first.player.tuneRadio(true);
+    first.player.tuneRadio(1);
     expect(saved.at(-1)!.station).toEqual(first.player.station);
     hosting.persist();
     const snapshot = JSON.parse(JSON.stringify(saved.at(-1)));

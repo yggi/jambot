@@ -174,35 +174,44 @@ describe('the style card', () => {
     expect(onintent).not.toHaveBeenCalled();
   });
 
-  describe('the radio (#313)', () => {
-    it('is a toggle beside the presets: the band drifts through style space while it is on', async () => {
+  describe('the radio (#313, #631)', () => {
+    it('is a slider of its drift beside the presets: off at 0, drifting through style space above it', async () => {
       const ontune = vi.fn();
-      const { container, rerender } = render(StylePanel, props({ radio: false, ontune }));
-      const box = screen.getByRole('switch', { name: 'Radio', hidden: true });
-      expect(box).not.toBeChecked();
-      await fireEvent.click(box);
-      expect(ontune).toHaveBeenLastCalledWith(true);
-      await rerender(props({ radio: true, ontune }));
-      expect(screen.getByRole('switch', { name: 'Radio', hidden: true })).toBeChecked();
+      const { container, rerender } = render(StylePanel, props({ drift: 0, ontune }));
+      const slider = screen.getByRole('slider', { name: 'Radio drift' });
+      expect(slider).toHaveValue('0');
+      expect(container.querySelector('.radio')).toHaveTextContent('Off');
+      expect(container.querySelector('summary .sub')).not.toHaveTextContent('Radio');
+      expect(screen.getByRole('button', { name: 'Radio drift down' })).toBeDisabled();
+      await fireEvent.input(slider, { target: { value: '60' } });
+      expect(ontune).toHaveBeenLastCalledWith(0.6);
+      await rerender(props({ drift: 0.6, ontune }));
+      expect(screen.getByRole('slider', { name: 'Radio drift' })).toHaveValue('60');
+      expect(container.querySelector('.radio')).toHaveTextContent('60 %');
       expect(container.querySelector('summary .sub')).toHaveTextContent(
         'Radio · Playing Synth-pop',
       );
-      await fireEvent.click(screen.getByRole('switch', { name: 'Radio', hidden: true }));
-      expect(ontune).toHaveBeenLastCalledWith(false);
+      await fireEvent.click(screen.getByRole('button', { name: 'Radio drift up' }));
+      expect(ontune).toHaveBeenLastCalledWith(0.7);
+      await fireEvent.click(screen.getByRole('button', { name: 'Radio drift down' }));
+      expect(ontune).toHaveBeenLastCalledWith(0.5);
+      await rerender(props({ drift: 1, ontune }));
+      expect(screen.getByRole('button', { name: 'Radio drift up' })).toBeDisabled();
+      await fireEvent.input(screen.getByRole('slider', { name: 'Radio drift' }), {
+        target: { value: '0' },
+      });
+      expect(ontune).toHaveBeenLastCalledWith(0);
     });
 
     it('is not drawn for a client, which follows the host’s radio, whose header still says it is on', () => {
-      const { container } = render(
-        StylePanel,
-        props({ radio: true, ontune: () => {}, sets: false }),
-      );
-      expect(screen.queryByRole('switch', { name: 'Radio', hidden: true })).toBeNull();
+      const { container } = render(StylePanel, props({ drift: 1, ontune: () => {}, sets: false }));
+      expect(screen.queryByRole('slider', { name: 'Radio drift' })).toBeNull();
       expect(container.querySelector('summary .sub')).toHaveTextContent('Radio ·');
     });
 
     it('is not there where nothing tunes it', () => {
       render(StylePanel, props());
-      expect(screen.queryByRole('switch', { name: 'Radio', hidden: true })).toBeNull();
+      expect(screen.queryByRole('slider', { name: 'Radio drift' })).toBeNull();
     });
   });
 

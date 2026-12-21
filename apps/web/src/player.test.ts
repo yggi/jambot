@@ -28,6 +28,8 @@ import {
   repeatSection,
   HARMONY_REPOSITORY,
   type GuideSources,
+  RADIO,
+  STATION_AXES,
 } from '@jambot/engine';
 import {
   type HostScore,
@@ -1455,7 +1457,7 @@ describe('the loop (#628)', () => {
     void player.start();
     world.resolve();
     await settle();
-    player.tuneRadio(true);
+    player.tuneRadio(1);
     const run = (seconds: number) => {
       for (let t = 0; t < seconds - 1e-9; t += 0.025) {
         world.currentTime += 0.025;
@@ -1530,7 +1532,7 @@ describe('the loop (#628)', () => {
       void player.start();
       world.resolve();
       await settle();
-      if (trial % 2) player.tuneRadio(true);
+      if (trial % 2) player.tuneRadio(1);
       // A walk of its own a trial, so a failure names the taps that broke it.
       let r = trial * 7919 + 13;
       const draw = () => (r = (r * 48271) % 2147483647) / 2147483647;
@@ -1608,7 +1610,7 @@ describe('the radio (#313)', () => {
     void player.start();
     world.resolve();
     await settle();
-    if (tuned) player.tuneRadio(true);
+    if (tuned) player.tuneRadio(1);
     const run = (seconds: number) => {
       for (let t = 0; t < seconds - 1e-9; t += 0.025) {
         world.currentTime += 0.025;
@@ -1788,11 +1790,41 @@ describe('the radio (#313)', () => {
     expect(player.station!.walked).toBeGreaterThan(station!.walked);
   });
 
+  it('drifts as far as its slider says, 0 off the air, retuned with its seed and count kept and told (#631)', async () => {
+    const { player, said, run } = await playing();
+    run(OPENING + 2.5 * SECTION);
+    const { seed, walked } = player.station!;
+    player.tuneRadio(0.4);
+    expect(player.station).toMatchObject({ seed, walked, drift: 0.4, anchor: null });
+    expect(said.at(-1)!.station).toBe(player.station);
+    const told = said.length;
+    player.tuneRadio(0.4);
+    expect(said.length).toBe(told);
+    const from = targetOf(player.track);
+    run(SECTION);
+    expect(player.station!.walked).toBe(walked + 1);
+    const to = targetOf(player.track);
+    for (const axis of STATION_AXES)
+      expect(Math.abs(to[axis] - from[axis]), axis).toBeLessThanOrEqual(
+        0.4 * RADIO.step[axis] + 1e-6,
+      );
+    player.tuneRadio(0);
+    expect(player.station).toBeNull();
+    expect(said.at(-1)!.station).toBeNull();
+    const held = player.track;
+    run(2 * SECTION);
+    expect(player.track).toBe(held);
+    player.tuneRadio(0.7);
+    expect(player.station).toMatchObject({ drift: 0.7, walked: 0 });
+    player.tuneRadio(2);
+    expect(player.station!.drift).toBe(0.7);
+  });
+
   it('cannot be tuned in by a client, and a client that follows a host has none', async () => {
     const { player } = await playing();
     player.follow({ judged: () => {}, played: () => {}, forget: () => {}, skew: () => null });
     expect(player.station).toBeNull();
-    player.tuneRadio(true);
+    player.tuneRadio(1);
     expect(player.station).toBeNull();
   });
 
@@ -1844,7 +1876,7 @@ describe('the band through cells (#399, #469)', () => {
     void player.start();
     world.resolve();
     await settle();
-    if (tuned) player.tuneRadio(true);
+    if (tuned) player.tuneRadio(1);
     for (let t = 0; t < seconds - 1e-9; t += 0.025) {
       world.currentTime += 0.025;
       world.page += 0.025;
