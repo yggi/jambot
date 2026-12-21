@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { HISTORY_DECAY, SECTION_BARS, timeConstant } from '../src/index.ts';
-import { entropyWalks, radioWalk, SETTINGS, styleLoop } from './radio-walk.ts';
+import {
+  entropyWalks,
+  KIND_BOUND,
+  kindsCompared,
+  radioWalk,
+  SETTINGS,
+  styleLoop,
+} from './radio-walk.ts';
 
 /** E30 at a few of its settings, over 2 seeds of every preset. */
 const at = (entropy: number, energy: number, energyWalks = true) =>
@@ -52,5 +59,15 @@ describe('the radio’s walk over hours of music (E30)', () => {
       expect(ratio, axis).toBeGreaterThan(0.99);
     }
     expect(loop.atEnd).toBe(0);
+  });
+
+  it(`walks the station, the cells text the band plays, each axis as far over 32 sections as the walk did, within ${100 * KIND_BOUND} % (entropy 0.3, energy 0.5, 2 seeds a preset, 3 hours; #782, #832)`, () => {
+    const [compared] = kindsCompared(
+      SETTINGS.filter((s) => s.entropy === 0.3 && s.energy === 0.5 && s.energyWalks),
+      2,
+    );
+    const distances = compared!.columns.filter((c) => c.name.endsWith('/32'));
+    expect(distances).toHaveLength(6);
+    for (const c of distances) expect(Math.abs(c.off), c.name).toBeLessThan(KIND_BOUND);
   });
 });

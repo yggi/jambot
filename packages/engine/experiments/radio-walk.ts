@@ -1,7 +1,7 @@
 /**
  * E30: the radio's walk over hours of music (#313).
  *
- * The radio (`radio.ts`) is tuned in at each preset's point, with the energy
+ * The radio's station (`station.ts`, the cells text the band plays, #617, #832) is tuned in at each preset's point, with the energy
  * and the entropy of a setting in place of the preset's, and walks on its own
  * for `HOURS` hours of music, each section's style glided to over
  * `PRESET_GLIDE` from the section's first step, as a preset is. A section
@@ -27,10 +27,12 @@
  * And, apart, entropy walking under its own temperature (`entropyWalks`),
  * which the radio does not do: where it is after 3, 12 and 48 hours.
  *
- * And the same columns for a second kind (`kindsCompared`, #782): each axis
- * but tempo cells' `brown` from where it was tuned in (`radio-brown.ts`),
- * against the walk, each column's share off, and how far each axis moves over
- * 32 sections (`per32`).
+ * And the same columns for a second kind (`kindsCompared`, #782, #832): the
+ * radio's walk before #617 (`walkRadio`), against which the station is held,
+ * each column's share off, and how far each axis moves over 32 sections
+ * (`per32`). The walk's own long-run measures, its loop over 100,000 sections
+ * (`styleLoop`) and entropy walking (`entropyWalks`), stay the walk's: they
+ * measure its rule, which the station's text does not have.
  *
  * node --experimental-strip-types --no-warnings packages/engine/experiments/radio-walk.ts
  */
@@ -56,9 +58,10 @@ import {
   rateAt,
   styleAt,
   timeConstant,
+  onward,
+  tuneIn,
   walkRadio,
 } from '../src/index.ts';
-import { brownWalker } from './radio-brown.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -106,10 +109,10 @@ const paramsOf = ({ energyWalks }: Setting): RadioParams =>
 const nearest = nearestPreset;
 
 /**
- * How the station walks: `walk`, the radio as it is (`walkRadio`); `brown`, each axis but tempo cells' `brown` from
- * where it was tuned in, read through cells' `styleAt` (#782, `radio-brown.ts`).
+ * How the station walks: `station`, as the band plays it, its cells text (`onward`, #617); `walk`, the radio's walk
+ * before it (`walkRadio`), the baseline.
  */
-export type WalkKind = 'walk' | 'brown';
+export type WalkKind = 'station' | 'walk';
 
 /** The most sections `hours` hours can hold: every section at the fastest tempo. */
 export const sectionsIn = (hours: number) =>
@@ -131,11 +134,11 @@ export function radioRun(
   seed: number,
   tuned: Setting,
   hours = HOURS,
-  kind: WalkKind = 'walk',
+  kind: WalkKind = 'station',
 ): RadioRun {
   const params = paramsOf(tuned);
   let style: Style = { ...preset.style, energy: tuned.energy, entropy: tuned.entropy };
-  const brown = kind === 'brown' ? brownWalker(style, seed, sectionsIn(hours), params) : null;
+  let station = tuneIn(seed);
   let track: StyleTrack = holding(style);
   const styles: Style[] = [];
   const sectionMinutes: number[] = [];
@@ -143,8 +146,8 @@ export function radioRun(
   const fastest = Object.fromEntries(AXIS_NAMES.map((a) => [a, 0])) as Record<Axis, number>;
   let minute = 0;
   for (let section = 0; minute < hours * 60; section++) {
-    if (section > 0)
-      style = brown ? brown(style, section) : walkRadio(style, seed, section, params);
+    if (section > 0 && kind === 'station') ({ station, style } = onward(station, style, params));
+    else if (section > 0) style = walkRadio(style, seed, section, params);
     styles.push(style);
     sectionMinutes.push(minute);
     const start = section * SECTION_STEPS;
@@ -216,7 +219,7 @@ export function radioWalk(
   tuned: Setting,
   seeds = SEEDS,
   hours = HOURS,
-  kind: WalkKind = 'walk',
+  kind: WalkKind = 'station',
 ): RadioWalk {
   // Each run its own seeds: the presets' runs share no draws.
   const runs = PROTOTYPE_PRESETS.flatMap((preset, p) =>
@@ -348,10 +351,10 @@ export const KIND_COLUMNS: readonly {
   })),
 ];
 
-/** The bound #782 sets a third kind: each column within this share of the walk's (yggi/cells#929's bound). */
+/** The bound #782 set the station's text: each column within this share of the walk's (yggi/cells#929's bound). */
 export const KIND_BOUND = 0.15;
 
-/** Each setting walked both ways: per column, the walk's value, `brown`'s, and `brown`'s over the walk's, less 1. */
+/** Each setting walked both ways: per column, the walk's value, the station's, and the station's over the walk's, less 1. */
 export function kindsCompared(
   settings: readonly Setting[] = SETTINGS,
   seeds = SEEDS,
@@ -361,20 +364,20 @@ export function kindsCompared(
   readonly columns: readonly {
     readonly name: string;
     readonly walk: number;
-    readonly brown: number;
+    readonly station: number;
     readonly off: number;
   }[];
 }[] {
   return settings.map((tuned) => {
     const walk = radioWalk(tuned, seeds, hours, 'walk');
-    const brown = radioWalk(tuned, seeds, hours, 'brown');
+    const station = radioWalk(tuned, seeds, hours, 'station');
     return {
       setting: tuned,
       columns: KIND_COLUMNS.map(({ name, of }) => ({
         name,
         walk: of(walk),
-        brown: of(brown),
-        off: of(brown) / of(walk) - 1,
+        station: of(station),
+        off: of(station) / of(walk) - 1,
       })),
     };
   });
@@ -583,7 +586,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   console.log(
-    `\nthe walk against cells' brown from the preset (#782): each column, the walk's, brown's, and how far off ` +
+    `\nthe walk against the station, the cells text the band plays (#782, #832): each column, the walk's, the station's, and how far off ` +
       `(over ${100 * KIND_BOUND} % marked)`,
   );
   for (const { setting, columns } of kindsCompared()) {
@@ -593,7 +596,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         '  ' +
           c.name.padEnd(14) +
           c.walk.toFixed(3).padStart(9) +
-          c.brown.toFixed(3).padStart(9) +
+          c.station.toFixed(3).padStart(9) +
           (Number.isFinite(c.off) ? percent(c.off, 1) : '-').padStart(9) +
           (Math.abs(c.off) > KIND_BOUND ? '  *' : ''),
       );

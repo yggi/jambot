@@ -44,7 +44,6 @@ import {
   METER_REPOSITORY,
   PROTOTYPE_PRESETS,
   PRESET_GLIDE,
-  RADIO,
   RHYTHM_REPOSITORY,
   SECTION_BARS,
   STRAIGHT,
@@ -56,7 +55,8 @@ import {
   holding,
   presetSwing,
   styleAt,
-  walkRadio,
+  onward,
+  tuneIn,
   withMeter,
   SONG_METER,
   type MeterChange,
@@ -130,6 +130,7 @@ export function sensedRun(
   let style: Style = { ...preset.style, entropy };
   let track: StyleTrack = holding(style);
   let walked = 0;
+  let station = tuneIn(seed);
   let changes: readonly MeterChange[] = [{ bar: 0, meter: SONG_METER }];
   let window: RecognitionWindow = NOTHING_RECOGNISED;
   const heard: BarRecognition[] = [];
@@ -142,7 +143,7 @@ export function sensedRun(
     const section = Math.floor(bar / SECTION_BARS);
     while (walking && walked < section) {
       walked++;
-      style = walkRadio(style, seed, walked, RADIO);
+      ({ station, style } = onward(station, style));
       track = glideTo(track, style, clock.barStart(walked * SECTION_BARS), PRESET_GLIDE);
     }
     const env: BandEnv = {

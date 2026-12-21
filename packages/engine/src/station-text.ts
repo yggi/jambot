@@ -22,8 +22,8 @@
  *   walks don't draw alike.
  *
  * The text is derived from a few numbers (the anchor, the seed, the drift), which are what a session keeps (the
- * owner, 2026-12-20, on #617). The session's station plays it (`packages/session/src/station.ts`), and the experiments
- * measure it as `brown` (`radio-brown.ts`). Pure: it writes and reads text, and computes what the text plays.
+ * owner, 2026-12-20, on #617). The station plays it (`station.ts`), as the band and the experiments read it (#832).
+ * Pure: it writes and reads text, and computes what the text plays.
  */
 
 import { styleAt } from '@yggi/cells';
@@ -47,7 +47,7 @@ export const STATION_CELL = 'mine';
 export const ENERGY_CELL = 'energy';
 
 /** What a station's text is written from. */
-export interface StationAnchor {
+export interface StationSource {
   /** Where the station starts: the style it was anchored at. Its entropy scales every step; its tempo is unread. */
   readonly style: Style;
   /** The station's seed. */
@@ -64,19 +64,19 @@ export const stationSeed = (seed: number, axis: StationAxis): number =>
 
 /** An axis's step a section, as a share of the axis: its `RADIO` step times the entropy and the drift. */
 export function stationStep(
-  anchor: StationAnchor,
+  source: StationSource,
   axis: StationAxis,
   params: RadioParams = RADIO,
 ): number {
-  if (!(anchor.drift >= 0 && anchor.drift <= 1))
-    throw new Error(`stationText: drift ${anchor.drift} is not between 0 and 1`);
-  return r6(params.step[axis] * anchor.style.entropy * anchor.drift);
+  if (!(source.drift >= 0 && source.drift <= 1))
+    throw new Error(`stationText: drift ${source.drift} is not between 0 and 1`);
+  return r6(params.step[axis] * source.style.entropy * source.drift);
 }
 
 /** An axis's value as the text writes it: a walk's cell where it steps, its number where it holds. */
-function written(anchor: StationAnchor, axis: StationAxis, params: RadioParams): string {
-  const at = r6(anchor.style[axis]);
-  return stationStep(anchor, axis, params) === 0
+function written(source: StationSource, axis: StationAxis, params: RadioParams): string {
+  const at = r6(source.style[axis]);
+  return stationStep(source, axis, params) === 0
     ? `${at}`
     : `${AXES[axis].min}..${AXES[axis].max} * &b${axis}`;
 }
@@ -86,26 +86,26 @@ function written(anchor: StationAnchor, axis: StationAxis, params: RadioParams):
  * style point they write, `&style` playing it, and energy on `&energy`.
  */
 export function stationText(
-  anchor: StationAnchor,
+  source: StationSource,
   params: RadioParams = RADIO,
   lap = STATION_LAP,
 ): string {
   const walkers = STATION_AXES.flatMap((axis) => {
-    const step = stationStep(anchor, axis, params);
+    const step = stationStep(source, axis, params);
     if (step === 0) return [];
     const { min, max } = AXES[axis];
     return [
-      `&b${axis} seed=${stationSeed(anchor.seed, axis)} step=1m/${STATION_SECTION_BARS} brown(${lap}, ${step}, ${min}..${max}, ${r6(anchor.style[axis])})`,
+      `&b${axis} seed=${stationSeed(source.seed, axis)} step=1m/${STATION_SECTION_BARS} brown(${lap}, ${step}, ${min}..${max}, ${r6(source.style[axis])})`,
     ];
   });
-  const axis = (a: StyleAxisName) => `${CELLS_AXIS[a]}=${written(anchor, a, params)}`;
+  const axis = (a: StyleAxisName) => `${CELLS_AXIS[a]}=${written(source, a, params)}`;
   return [
     `&bar meter("4/4") step=${STATION_BPM}bpm`,
     ...walkers,
     `&${STATION_CELL} map=style ${STYLE_AXIS_NAMES.map(axis).join(' ')}`,
     `&style style=&${STATION_CELL}`,
     // (a style names every axis: energy rides on sync, the others held at 0)
-    `&${ENERGY_CELL} map=style sync=${written(anchor, 'energy', params)} harm=0 bite=0 mood=0`,
+    `&${ENERGY_CELL} map=style sync=${written(source, 'energy', params)} harm=0 bite=0 mood=0`,
   ].join('\n');
 }
 
@@ -182,23 +182,23 @@ export type StationWalk = Readonly<Record<StationAxis, readonly number[]>>;
 /**
  * Each axis's values over the station's lap, as its text plays them: `brownValues` where the axis steps, its number,
  * held, where it doesn't. A section's point is each axis's value at its index (`walkAt`), what `stationAt` reads
- * from `stationText(anchor, params, lap)` at that section.
+ * from `stationText(source, params, lap)` at that section.
  */
 export function stationWalk(
-  anchor: StationAnchor,
+  source: StationSource,
   params: RadioParams = RADIO,
   lap = STATION_LAP,
 ): StationWalk {
   return Object.fromEntries(
     STATION_AXES.map((axis) => {
-      const step = stationStep(anchor, axis, params);
-      const at = r6(anchor.style[axis]);
+      const step = stationStep(source, axis, params);
+      const at = r6(source.style[axis]);
       const { min, max } = AXES[axis];
       return [
         axis,
         step === 0
           ? Array.from({ length: lap }, () => at)
-          : brownValues(lap, stationSeed(anchor.seed, axis), step, [min, max], at),
+          : brownValues(lap, stationSeed(source.seed, axis), step, [min, max], at),
       ];
     }),
   ) as Record<StationAxis, number[]>;

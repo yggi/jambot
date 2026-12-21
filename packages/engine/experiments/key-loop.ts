@@ -23,8 +23,8 @@
  *   number of sections, and the share of runs back on it.
  *
  * It is run again under the radio's walk (#313 step 4, `keyRun`'s `radio`): the
- * same band, the style left to wander as `walkRadio` walks it, a section at a
- * time, glided as the player glides it (`RADIO_GLIDE`: one section), so the
+ * same band, the style left to wander as the radio's station walks it (the
+ * cells text the band plays, `onward`, #617, #832), a section at a time, glided as the player glides it (`RADIO_GLIDE`: one section), so the
  * reach and the chance to move (`harm`, entropy) are the walk's. The players
  * still wish only for the mode of the preset tuned in at.
  *
@@ -56,7 +56,8 @@ import {
   lookAhead,
   styleAt,
   timeConstant,
-  walkRadio,
+  onward,
+  tuneIn,
   writtenStyle,
 } from '../src/index.ts';
 
@@ -77,9 +78,10 @@ export interface KeyRun {
  */
 export function radioTrack(from: Style, seed: number, sections: number): StyleTrack {
   let track = holding(from);
+  let at = { station: tuneIn(seed), style: from };
   for (let section = 1; section < sections; section++) {
-    const next = walkRadio(styleAt(track, barStart(section * SECTION_BARS)), seed, section - 1);
-    track = glideTo(track, next, barStart(section * SECTION_BARS), barStart(SECTION_BARS));
+    at = onward(at.station, at.style);
+    track = glideTo(track, at.style, barStart(section * SECTION_BARS), barStart(SECTION_BARS));
   }
   return track;
 }

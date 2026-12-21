@@ -2,7 +2,7 @@
  * E47: the station (#547 rung 5, the owner's rulings of 2026-11-23). The planner alone, as a host plans (its meter,
  * rhythm, bass, lead and harmony repositories, a learned layer from empty), every preset at entropy 0.3, seeds 1 and
  * 2, for 3 hours of sections (counted as 4/4 bars at the preset's tempo), held at its point or walked by the radio
- * (`walkRadio`). It measures what the plan's bounds name: whether a song ever follows itself, how often the draw takes
+ * (its station, the cells text the band plays: `onward`, #617, #832). It measures what the plan's bounds name: whether a song ever follows itself, how often the draw takes
  * the song that fits best, whether a song plays its themes again as it first did, whether each play starts from its
  * lead line, and whether the rotation keeps within its cap. And the mixes (step 2a): how often a song played again is
  * one, whether each play starts from its version's tonic, drum bar and bass line, whether each new mix differs from the
@@ -20,7 +20,7 @@ import { stylePoint } from '../src/meter-query.ts';
 import { presetMode } from '../src/mode-repository.ts';
 import { type PlanCarried, type PlanEnv, planner } from '../src/plan.ts';
 import { HARMONY_REPOSITORY } from '../src/progressions.ts';
-import { walkRadio } from '../src/radio.ts';
+import { onward, tuneIn } from '../src/station.ts';
 import { METER_REPOSITORY } from '../src/repository.ts';
 import { RHYTHM_REPOSITORY } from '../src/rhythms.ts';
 import { rejectedOf } from '../src/novelty.ts';
@@ -117,6 +117,7 @@ export function stationRun(
   hours = HOURS,
 ): StationRun {
   let style: Style = { ...preset.style, entropy: ENTROPY };
+  let station = tuneIn(seed);
   const sections = sectionsIn(style, hours);
   let carried: PlanCarried = planner.initial;
   let last: number | null = null;
@@ -276,7 +277,7 @@ export function stationRun(
     }
     if (at !== undefined && at + 1 === plan.section.song!.of) last = song;
     if (song === null) last = null;
-    if (walked) style = walkRadio(style, seed, index);
+    if (walked) ({ station, style } = onward(station, style));
   }
   return {
     preset: preset.name,

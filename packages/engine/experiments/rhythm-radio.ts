@@ -75,7 +75,6 @@ import {
   type Plan,
   PROTOTYPE_PRESETS,
   PRESET_GLIDE,
-  RADIO,
   RHYTHM_REPOSITORY,
   type RhythmRepository,
   SECTION_BARS,
@@ -88,7 +87,8 @@ import {
   holding,
   plannedAhead,
   styleAt,
-  walkRadio,
+  onward,
+  tuneIn,
 } from '../src/index.ts';
 import type { BarEnv } from '../src/bar.ts';
 import { OWN_ROLES, drums } from '../src/drums.ts';
@@ -303,13 +303,14 @@ export function rhythmRun(
   let style: Style = { ...preset.style, entropy: ENTROPY };
   let track: StyleTrack = holding(style);
   let walked = 0;
+  let station = tuneIn(seed);
   const bpms: number[] = [];
   const styles: Style[] = [];
   const envAt = (bar: number, clock: ReturnType<typeof clockOf>): BandEnv => {
     const section = Math.floor(bar / SECTION_BARS);
     while (!held && walked < section) {
       walked++;
-      style = walkRadio(style, seed, walked, RADIO);
+      ({ station, style } = onward(station, style));
       track = glideTo(track, style, clock.barStart(walked * SECTION_BARS), PRESET_GLIDE);
     }
     const played = styleAt(track, clock.barStart(bar));
