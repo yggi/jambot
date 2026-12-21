@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { CLAVES_NOTE, DRUM_NOTES } from '@jambot/engine';
 import { describe, expect, it } from 'vitest';
-import { DRUM_ROWS, SHAPES, bandRoll, drumRow } from './bandRoll.ts';
+import { DRUM_ROWS, SHAPES, bandPlot, bandRoll, drumRow } from './bandRoll.ts';
 import { PERFORMERS, type Performer } from './sounding.ts';
 import type { BarFrame, PerformerView, PlayerView, TracksView } from './tracks.ts';
 
@@ -166,5 +166,59 @@ describe('the band’s roll: every voice on one grid', () => {
     const roll = bandRoll(tracks({ players: [player({ taken: 2 })] }));
     expect(roll.taken).toEqual([{ x: 0.4, w: 0.2, who: 'var(--source-2)' }]);
     expect(bandRoll(tracks({ players: [player()] })).taken).toEqual([]);
+  });
+});
+
+describe('the band’s roll as cell-ui draws it', () => {
+  it('is in steps across the bars shown, each note outlined by who played it, the drums in lanes past the pitches', () => {
+    const credit = { source: 'k', name: 'Ada', colour: 3, bar: 1 };
+    const lead = performer('lead', {
+      notes: [
+        { step: 4, note: 72, length: 2 },
+        { step: 20, note: 74, length: 2 },
+      ],
+      motifs: [{ at: 1, credit }],
+    });
+    const drums = performer('drums', { notes: [{ step: 0, note: DRUM_NOTES.snare, length: 1 }] });
+    const view = tracks({ performers: [drums, lead] });
+    const plot = bandPlot(bandRoll(view), view.span);
+    expect(plot.view).toEqual([0, view.span]);
+    const leads = plot.notes.filter((n) => n.pitch < 128);
+    expect(leads.map((n) => [n.start, n.end, plot.marks.outlines?.[n.outline!]])).toEqual([
+      [4, 6, 'var(--voice-lead)'],
+      [20, 22, 'var(--source-3)'],
+    ]);
+    const [snare] = plot.notes.filter((n) => n.pitch >= 128);
+    expect(snare!.pitch).toBe(128 + drumRow(DRUM_NOTES.snare));
+    expect(plot.marks.rowColours?.get(snare!.pitch)).toBe('var(--muted)');
+    expect(plot.rows.find((r) => r.row === 128)!.at).toBeGreaterThan(
+      plot.rows.find((r) => r.row === 72)!.at,
+    );
+  });
+
+  it('shapes each voice its own way, a voice that doesn’t sound here faint, the chords lowest and the lead on top', () => {
+    const view = tracks({
+      performers: [
+        performer('comp', { notes: [{ step: 0, note: 60, length: 4 }] }),
+        performer('lead', { notes: [{ step: 0, note: 72, length: 2 }], sounds: false }),
+      ],
+    });
+    const plot = bandPlot(bandRoll(view), view.span);
+    const [comp, lead] = plot.notes;
+    expect(plot.marks.shapes?.[comp!.group!]).toBe('pill');
+    expect(plot.marks.shapes?.[lead!.group!]).toBe('chevron');
+    expect(plot.marks.alphas?.[comp!.group!]).toBe(1);
+    expect(plot.marks.alphas?.[lead!.group!]).toBe(0.18);
+    const order = plot.marks.order!;
+    expect(order.indexOf(comp!.group!)).toBeLessThan(order.indexOf(lead!.group!));
+  });
+
+  it('rings the bar the Muse took from a player, in the player’s colour, and marks the step heard', () => {
+    const view = tracks({ players: [player({ taken: 1 })] });
+    const plot = bandPlot(bandRoll(view), view.span);
+    expect(plot.marks.spans).toEqual([{ from: 16, to: 32, colour: 'var(--source-2)' }]);
+    expect(plot.marks.now).toBe(view.playhead);
+    const quiet = tracks({ playhead: null });
+    expect(bandPlot(bandRoll(quiet), quiet.span).marks.now).toBeUndefined();
   });
 });

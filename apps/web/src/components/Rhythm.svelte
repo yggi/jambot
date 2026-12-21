@@ -1,14 +1,18 @@
 <!--
   The Rhythm view (#327): the bar heard as a grid over the pads, a row for
   each sound of the kit and a column for each step of the bar, in its own
-  meter. The band's hits are amber dots; a pattern of the person's own is
-  teal squares, ringed amber where the band hits too; the step heard is
-  lit. Watch shows it; Edit lets a tap on the grid put a hit in or take it
-  out; Rec writes what the pads play into the pattern at the step heard.
+  meter, drawn by cell-ui's StepGrid. The band's hits are amber dots, never
+  edited; a pattern of the person's own is teal squares, ringed amber where
+  the band hits too; the step heard is lit. Watch shows it; Edit lets a tap
+  on the grid, or Enter on its cursor, put a hit in or take it out; Rec
+  writes what the pads play into the pattern at the step heard.
   Mine plays the pattern on this device with the band, every bar, logged as
   the person's drums as a pad struck is.
 -->
 <script lang="ts">
+  import type { StepCell, StepEdit } from '@yggi/cell-ui/dsp';
+  import { StepGrid } from '@yggi/cell-ui/widgets';
+  import { plotLook } from '../plotLook.svelte.ts';
   import { type Rhythm, KIT, barHits, hasHit } from '../rhythmGrid.ts';
   import type { TracksView } from '../tracks.ts';
   import DrumPads from './DrumPads.svelte';
@@ -67,6 +71,44 @@
   const drums = $derived(tracks.performers.find((p) => p.performer === 'drums'));
   const band = $derived(frame ? barHits(drums?.notes ?? [], frame.start, frame.steps) : []);
 
+  const rows = KIT.map((sound) => sound.note);
+  const labelOf = (note: number) => KIT.find((sound) => sound.note === note)?.label ?? String(note);
+  /** The meter's pulses as the grid's groups: the steps from each pulse to the next. */
+  const groups = $derived.by(() => {
+    const at = [...pulses].filter((p) => p >= 0 && p < steps).sort((a, b) => a - b);
+    if (at.length < 2 || at[0] !== 0) return undefined;
+    return at.map((p, i) => (at[i + 1] ?? steps) - p);
+  });
+  /** Mine: group 0, ringed (outline 0) where the band hits too; the band's: group 1, ghosts never edited. */
+  const cells = $derived<StepCell[]>(
+    rhythm.map((hit) => ({
+      row: hit.note,
+      step: hit.step,
+      group: 0,
+      ...(hasHit(band, hit.note, hit.step) ? { outline: 0 } : {}),
+    })),
+  );
+  const ghosts = $derived<StepCell[]>(
+    band.map((hit) => ({ row: hit.note, step: hit.step, group: 1 })),
+  );
+  const marks = {
+    shapes: ['square', 'dot'],
+    colours: ['var(--source-0)', 'var(--amber)'],
+    alphas: [1, 0.75],
+    outlines: ['var(--amber)'],
+    ghosts: 1,
+  } as const;
+  /** An edit is a tap: a hit put in or taken out at the step it starts on. */
+  const edit = (e: StepEdit) => {
+    if ((e.kind === 'set') !== hasHit(rhythm, e.row, e.step)) ontoggle(e.row, e.step);
+  };
+  const describe = (note: number, step: number) => {
+    const mine = hasHit(rhythm, note, step);
+    const theirs = hasHit(band, note, step);
+    const what = [mine ? 'mine' : '', theirs ? 'the band' : ''].filter(Boolean).join(' and ');
+    return `${labelOf(note)}, step ${step + 1}${what ? `: ${what}` : ''}${step === heard ? ', heard' : ''}`;
+  };
+
   const pad = (note: number, velocity: number, on: boolean) => {
     onnote(note, velocity, on);
     if (on && mode === 'rec') onrecord(note);
@@ -98,28 +140,23 @@
     >
   </div>
 
-  <div class="grid" role="group" aria-label="The bar, a row for each sound" style:--steps={steps}>
-    {#each KIT as sound (sound.note)}
-      <div class="row" role="group" aria-label={sound.label}>
-        <span class="sound" aria-hidden="true">{sound.label}</span>
-        {#each { length: steps }, step (step)}
-          {@const mine = hasHit(rhythm, sound.note, step)}
-          {@const theirs = hasHit(band, sound.note, step)}
-          <button
-            type="button"
-            class="cell"
-            class:mine
-            class:theirs
-            class:pulse={pulses.has(step)}
-            class:heard={step === heard}
-            aria-label="{sound.label}, step {step + 1}"
-            aria-pressed={mine}
-            disabled={mode !== 'edit'}
-            onclick={() => ontoggle(sound.note, step)}><i></i></button
-          >
-        {/each}
-      </div>
-    {/each}
+  <div class="grid" class:editing={mode === 'edit'}>
+    <StepGrid
+      {rows}
+      {steps}
+      {cells}
+      {ghosts}
+      {groups}
+      heard={heard ?? undefined}
+      keys="labels"
+      keysWidth="62px"
+      name={labelOf}
+      {describe}
+      {marks}
+      look={plotLook()}
+      label="The bar, a row for each sound"
+      {...mode === 'edit' ? { onedit: edit } : {}}
+    />
   </div>
 
   <div class="pads">
@@ -177,76 +214,18 @@
     opacity: 0.4;
   }
   .grid {
-    display: grid;
-    grid-template-rows: repeat(7, minmax(0, 1fr));
+    min-height: 0;
     border: 1px solid var(--line);
     border-radius: 12px;
-    background: var(--surface);
     overflow: hidden;
+    /* cell-ui's grid in this theme: the surface, its lines, the step heard amber */
+    --cell-ui-face: var(--surface);
+    --cell-ui-grid: var(--line);
+    --cell-ui-ink: var(--muted);
+    --cell-ui-beam: var(--amber);
   }
-  .row {
-    display: grid;
-    grid-template-columns: 62px repeat(var(--steps), minmax(0, 1fr));
-    align-items: stretch;
-  }
-  .row + .row {
-    border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
-  }
-  .sound {
-    align-self: center;
-    padding-left: 8px;
-    font-size: 11px;
-    font-weight: 700;
-    color: var(--muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .cell {
-    display: grid;
-    place-items: center;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    background: none;
-  }
-  .cell:disabled {
+  .grid:not(.editing) :global(.grid) {
     cursor: default;
-    color: inherit;
-  }
-  .cell.pulse {
-    background: color-mix(in srgb, var(--line) 30%, transparent);
-  }
-  .cell.heard {
-    background: color-mix(in srgb, var(--amber) 22%, transparent);
-  }
-  .cell i {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: var(--muted);
-    opacity: 0.5;
-  }
-  .cell.theirs i {
-    width: 60%;
-    max-width: 14px;
-    height: auto;
-    aspect-ratio: 1;
-    border-radius: 3px;
-    background: var(--amber);
-    opacity: 0.75;
-  }
-  .cell.mine i {
-    width: 64%;
-    max-width: 15px;
-    height: auto;
-    aspect-ratio: 1;
-    border-radius: 3px;
-    background: var(--source-0);
-    opacity: 1;
-  }
-  .cell.mine.theirs i {
-    box-shadow: 0 0 0 2px var(--amber);
   }
   .pads :global(.pads) {
     grid-template-columns: repeat(4, 1fr);

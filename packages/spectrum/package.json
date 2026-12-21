@@ -11,6 +11,6 @@
     "check": "tsc -p ."
   },
   "dependencies": {
-    "@yggi/cell-ui": "github:yggi/cell-ui#v0.11.0"
+    "@yggi/cell-ui": "github:yggi/cell-ui#v0.15.0"
   }
 }

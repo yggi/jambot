@@ -12,6 +12,7 @@
  * fractions, across the bars shown and down the pitches heard.
  */
 
+import { type NoteEvent, type RollMarks, laneRows } from '@yggi/cell-ui/dsp';
 import { type Performer, performerOf } from './sounding.ts';
 import type { TracksView } from './tracks.ts';
 
@@ -135,4 +136,53 @@ export function bandRoll(tracks: TracksView): BandRollView {
         : [];
     }),
   };
+}
+
+/** The drums' rows on cell-ui's roll: lanes numbered past MIDI's notes, so none is a pitch row. */
+const DRUM_LANE = 128;
+/** The pitches' share of the roll's height against the drum strip's. */
+const PITCH_SHARE = 5;
+/** The voices drawn bottom to top: the chords under the rest, the lead on top. */
+const LAYERS: readonly Performer[] = ['comp', 'bass', 'drums', 'lead'];
+/** A mark's group: its voice's layer, twice, the second for a voice that doesn't sound here. */
+const groupOf = (m: RollMark) => LAYERS.indexOf(m.voice) * 2 + (m.sounds ? 0 : 1);
+
+/**
+ * The band's roll as cell-ui's roll draws it (`Roll` on placed rows, time in
+ * steps across): a note an event of its voice's group, its shape and its
+ * faintness the group's, outlined by who played it; the pitches over a
+ * strip of three drum rows; the bars' lines, the bars taken ringed, the
+ * notes before the step heard dimmed.
+ */
+export function bandPlot(view: BandRollView, span: number) {
+  const who = [...new Set([...view.marks.map((m) => m.who), ...view.taken.map((t) => t.who)])];
+  const pitches = Array.from({ length: view.high - view.low + 1 }, (_, i) => view.high - i);
+  const drums = Array.from({ length: DRUM_ROWS }, (_, i) => DRUM_LANE + DRUM_ROWS - 1 - i);
+  const ordered = [...view.marks].sort(
+    (a, b) => groupOf(a) - groupOf(b) || Number(a.player !== null) - Number(b.player !== null),
+  );
+  // (the marks' fractions back in steps, whole as they were)
+  const steps = (fraction: number) => Math.round(fraction * span * 1e6) / 1e6;
+  const notes: NoteEvent[] = ordered.map((m) => ({
+    start: steps(m.x),
+    end: steps(m.x + m.w),
+    pitch: m.pitch ?? DRUM_LANE + m.row,
+    group: groupOf(m),
+    outline: who.indexOf(m.who),
+  }));
+  const marks: RollMarks = {
+    shapes: LAYERS.flatMap((voice) => [SHAPES[voice], SHAPES[voice]]),
+    alphas: LAYERS.flatMap(() => [1, 0.18]),
+    outlines: who,
+    order: LAYERS.flatMap((_, i) => [i * 2 + 1, i * 2]),
+    ...(view.playhead === null ? {} : { now: steps(view.playhead), past: 0.4, ahead: 1 }),
+    lines: view.bars.map(steps).filter((step) => step > 0),
+    spans: view.taken.map((t) => ({ from: steps(t.x), to: steps(t.x + t.w), colour: t.who })),
+    rowColours: new Map(drums.map((row) => [row, 'var(--muted)'])),
+  };
+  const rows = laneRows([
+    { rows: pitches, share: PITCH_SHARE },
+    { rows: drums, share: 1 },
+  ]);
+  return { notes, rows, marks, view: [0, span] as [number, number] };
 }
