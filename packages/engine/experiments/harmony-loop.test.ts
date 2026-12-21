@@ -76,7 +76,8 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // (2,709 and 8,043 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // ([8533, 2841, 8049] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([8533, 2956, 8208] before the radio walked the station's text, #832)
-    expect([sections, mostUsed, fromRepository]).toEqual([8592, 3043, 8255]);
+    // (3,043 and 8,255 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([sections, mostUsed, fromRepository]).toEqual([8592, 3054, 8269]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -91,7 +92,8 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // (−2.31 and 1.38 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (['-0.96', '1.50'] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (−3.32 and 1.59 before the radio walked the station's text, #832)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-5.86', '1.92']);
+    // (−5.86 and 1.92 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-7.44', '1.84']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 });
@@ -104,12 +106,13 @@ describe('the composer varies a progression it tires of on the radio’s walk (E
         .map((f) => ({ ...f, layer: run.learning!.layer })),
     );
 
-  it('files 24 variations over the 40 runs, each by the composer, naming its source and how, and each reads back as filed', () => {
+  // (24 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+  it('files 23 variations over the 40 runs, each by the composer, naming its source and how, and each reads back as filed', () => {
     const all = varied();
     // (19 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (18 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (21 before the radio walked the station's text, #832)
-    expect(all.length).toBe(24);
+    expect(all.length).toBe(23);
     for (const { filing, id, held, layer } of all) {
       expect(held, id).toBe(false);
       expect(originOf(layer, id), id).toEqual({ varies: filing.varies, by: filing.by });
@@ -118,7 +121,7 @@ describe('the composer varies a progression it tires of on the radio’s walk (E
     }
   });
 
-  it('varies no cadence slot: every variation plays bars 4 and 8 as the progression it varies, 48 of 48', () => {
+  it('varies no cadence slot: every variation plays bars 4 and 8 as the progression it varies, 46 of 46', () => {
     let slots = 0;
     for (const { filing, id, layer } of varied()) {
       const source = HARMONY_REPOSITORY.read(filing.varies!, filing.bench.meter, layer)!;
@@ -131,7 +134,7 @@ describe('the composer varies a progression it tires of on the radio’s walk (E
     // (38 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (36 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (42 before the radio walked the station's text, #832)
-    expect(slots).toBe(48);
+    expect(slots).toBe(46);
   });
 });
 
@@ -144,11 +147,12 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // (2,972 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // ([8530, 2959] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([8530, 2922] before the radio walked the station's text, #832)
-    expect([sections, mostUsed]).toEqual([8592, 2935]);
+    // (2,935 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([sections, mostUsed]).toEqual([8592, 2917]);
     expect(share).toBeLessThan(0.6);
   });
 
-  it('moves the share among a run’s 3 most used themes −11.8 points (2.0 error) with the player’s progressions filed: cells’ harmonies placed above VAMP_HARM outrank them, the player’s taken first where on offer', () => {
+  it('moves the share among a run’s 3 most used themes −12.6 points (1.9 error) with the player’s progressions filed: cells’ harmonies placed above VAMP_HARM outrank them, the player’s taken first where on offer', () => {
     // (until cells v0.25.0 the player's progressions, filed, were the only fits above VAMP_HARM but where the walk came
     // near Spooky's haunted progression, yggi/cells#409, and each section that played one was a use: the share rose
     // 12.93 points (2.66), 13.42 (2.69) before v0.24.0, what was heard returning, the loop doing its job, as the owner
@@ -165,7 +169,8 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // (−6.05 and 2.37 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (['-7.25', '2.30'] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (−12.09 and 2.03 before the radio walked the station's text, #832)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-11.78', '2.00']);
+    // (−11.78 and 2.00 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-12.59', '1.89']);
   });
 
   it('files the player’s progressions under the player’s name, each reading back as filed', () => {
