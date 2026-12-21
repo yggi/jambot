@@ -198,6 +198,7 @@ export function harmonyRepository(
     bars: SECTION_BARS,
     vary: (name) => ({ workbench: harmonyBench(name), operators: PROGRESSION_OPERATORS }),
     slotted: true,
+    barSteps: () => SLOT_BAR,
   });
 }
 

@@ -1,8 +1,8 @@
 {
-  "sections that play a lead line, and those that play their run’s most used": [8533,1561],
-  "points added to the share among a run’s 3 most used lead lines, and their error": ["-53.50","1.18"],
-  "lines filed by the player, by the lead, by the composer, and held": [332,0,175,270],
+  "sections that play a lead line, and those that play their run’s most used": [8592,1725],
+  "points added to the share among a run’s 3 most used lead lines, and their error": ["-50.33","1.34"],
+  "lines filed by the player, by the lead, by the composer, and held": [326,0,171,297],
   "lines filed that an hour’s cap dropped": 0,
-  "the heaviest layer’s bytes over 3 hours, and the sections whose filing dropped the oldest": [15980,50],
-  "sections over the 3 hours": 5375
+  "the heaviest layer’s bytes over 3 hours, and the sections whose filing dropped the oldest": [15959,50],
+  "sections over the 3 hours": 5425
 }
