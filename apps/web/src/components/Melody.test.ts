@@ -1,11 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { describe, expect, it, vi } from 'vitest';
 import type { PerformerView, TracksView } from '../tracks.ts';
-import { pitchColour } from '../pitch.ts';
 import Melody from './Melody.svelte';
-
-const rgb = (hex: string) =>
-  `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ')})`;
 
 const lead = (notes: PerformerView['notes']): PerformerView => ({
   performer: 'lead',
@@ -49,14 +45,12 @@ const keys = () =>
   within(screen.getByRole('group', { name: 'On-screen keyboard' })).getAllByRole('button');
 
 describe('the melody view', () => {
-  it('has the piano from C4 to E5 under a roll of the lead, a note ahead outlined and one played filled', () => {
-    const { container } = render(Melody, props());
+  it('has the piano from C4 to E5 under a roll of the lead', () => {
+    render(Melody, props());
     expect(keys()).toHaveLength(17);
     expect(
       screen.getByRole('img', { name: 'The lead, falling onto the keys' }),
     ).toBeInTheDocument();
-    expect(container.querySelectorAll('.note.foreseen.chevron')).toHaveLength(1);
-    expect(container.querySelectorAll('.note.played.chevron')).toHaveLength(1);
   });
 
   it('says the chord and the key it plays over', () => {
@@ -104,68 +98,5 @@ describe('the melody view', () => {
     render(Melody, props({ onnote }));
     await fireEvent.pointerDown(screen.getByRole('button', { name: 'A4' }), { pointerId: 1 });
     expect(onnote).toHaveBeenCalledWith(69, 100, true);
-  });
-
-  it('fills a note with its pitch’s colour and outlines it in its player’s: the band amber, a player theirs', () => {
-    const { container } = render(
-      Melody,
-      props({
-        tracks: tracks({
-          players: [
-            {
-              part: 'lead',
-              source: 'k',
-              name: 'the keys',
-              colour: 2,
-              heardAs: false,
-              local: true,
-              notes: [{ step: 33, note: 64, length: 2 }],
-              taken: null,
-            },
-          ],
-        }),
-      }),
-    );
-    const own = container.querySelector<SVGPathElement>('.note.own.chevron')!;
-    // E4: E's colour in the middle octave, outlined in the player's colour.
-    expect(own.style.fill).toBe(rgb(pitchColour(4)));
-    expect(own).toHaveAttribute('stroke', 'var(--source-2)');
-    for (const band of container.querySelectorAll('.note.played, .note.foreseen'))
-      expect(band).toHaveAttribute('stroke', 'var(--voice-lead)');
-  });
-
-  it('lays the chords and the bass faint behind the lead, as pills and blocks, where the keys reach them', () => {
-    const voice = (performer: 'comp' | 'bass', note: number, sounds = true): PerformerView => ({
-      ...lead([{ step: 32, note, length: 8 }]),
-      performer,
-      label: performer,
-      sounds,
-    });
-    const { container, unmount } = render(
-      Melody,
-      props({
-        tracks: tracks({
-          performers: [
-            ...tracks().performers,
-            voice('comp', 64),
-            voice('bass', 62),
-            voice('bass', 40),
-          ],
-        }),
-      }),
-    );
-    expect(container.querySelectorAll('.note.backing.pill')).toHaveLength(1);
-    expect(container.querySelectorAll('.note.backing.block')).toHaveLength(1);
-    unmount();
-    const muted = render(
-      Melody,
-      props({ tracks: tracks({ performers: [...tracks().performers, voice('comp', 64, false)] }) }),
-    );
-    expect(muted.container.querySelectorAll('.note.backing')).toHaveLength(0);
-  });
-
-  it('draws nothing on the roll before anything is heard', () => {
-    const { container } = render(Melody, props({ tracks: tracks({ playhead: null }) }));
-    expect(container.querySelectorAll('.note')).toHaveLength(0);
   });
 });

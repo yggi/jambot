@@ -725,8 +725,22 @@ test("a client's drums reach the host's Muse, which files the groove under its p
   // Ada's own pattern on the Rhythm view, on steps every meter's bar has, played with the band.
   await showView(client, 'Rhythm');
   await client.getByRole('radio', { name: 'Edit' }).click();
-  for (const hit of ['Kick, step 1', 'Closed hat, step 3', 'Snare, step 5', 'Closed hat, step 7'])
-    await client.getByRole('button', { name: hit, exact: true }).click();
+  // (the grid is one application: its cursor from Kick, step 1, by the arrows, Enter putting a hit in)
+  const grid = client.locator('.rhythm [role="application"]');
+  await grid.focus();
+  const keys = [
+    'Enter',
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowDown',
+    'ArrowRight',
+    'ArrowRight',
+    'Enter',
+  ];
+  keys.push('ArrowUp', 'ArrowUp', 'ArrowRight', 'ArrowRight', 'Enter');
+  keys.push('ArrowDown', 'ArrowDown', 'ArrowRight', 'ArrowRight', 'Enter');
+  for (const key of keys) await grid.press(key);
+  await expect(grid).toHaveAttribute('aria-label', /^Closed hat, step 7: mine/);
   await client.getByRole('button', { name: '▶ Mine' }).click();
 
   // The host's Muse files it where the next section is planned: within two sections at Synth-pop's tempo.

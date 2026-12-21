@@ -11,7 +11,7 @@
   import type { BarView, ChordView } from '../hud.ts';
   import { keyboardLayout } from '@yggi/webmidi/core';
   import { KEYBOARD_HIGH, KEYBOARD_LOW, scaleLayout } from '../keyboard.ts';
-  import { rollBars, rollNotes } from '../rollView.ts';
+  import { leadRoll } from '../rollView.ts';
   import type { TracksView } from '../tracks.ts';
   import Keyboard from './Keyboard.svelte';
   import Roll from './Roll.svelte';
@@ -42,30 +42,8 @@
   const keys = $derived(
     locked && scale.length > 0 ? scaleLayout(low, high, scale) : keyboardLayout(low, high),
   );
-  const lead = $derived(tracks.performers.find((p) => p.performer === 'lead'));
-  const notes = $derived(
-    tracks.playhead === null
-      ? []
-      : rollNotes({
-          keys,
-          playhead: tracks.playhead,
-          band: lead?.notes ?? [],
-          players: tracks.players
-            .filter((p) => p.part === 'lead' && !p.heardAs)
-            .map((p) => ({ notes: p.notes, colour: p.colour, local: p.local })),
-          backing: tracks.performers
-            .filter((p) => (p.performer === 'comp' || p.performer === 'bass') && p.sounds)
-            .map((p) => ({ voice: p.performer, notes: p.notes })),
-        }),
-  );
-  const bars = $derived(
-    tracks.playhead === null
-      ? []
-      : rollBars(
-          tracks.frame.map((f) => f.start),
-          tracks.playhead,
-        ),
-  );
+  const notes = $derived(leadRoll(tracks, keys));
+  const bars = $derived(tracks.frame.map((f) => f.start));
   const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
   const nameOf = (note: number) => NAMES[note % 12]! + (Math.floor(note / 12) - 1);
   const heading = $derived(
@@ -104,7 +82,14 @@
     >
   </div>
   <div class="roll">
-    <Roll {keys} {notes} {bars} {scale} label="The lead, falling onto the keys" />
+    <Roll
+      {keys}
+      {notes}
+      playhead={tracks.playhead ?? 0}
+      {bars}
+      {scale}
+      label="The lead, falling onto the keys"
+    />
   </div>
   <div class="keys">
     <Keyboard {keys} named={locked} {down} {scale} {sounding} {onnote} />

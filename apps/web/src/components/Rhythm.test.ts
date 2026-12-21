@@ -52,29 +52,39 @@ const props = (over = {}) => ({
   ...over,
 });
 
-const cell = (sound: string, step: number) =>
-  screen.getByRole('button', { name: `${sound}, step ${step}` });
+/** The grid: one application, its cursor told in its label. */
+const grid = () => screen.getByRole('application');
+/** The cursor moved from the grid's first cell (Kick, step 1) to a row and a step, both from 0. */
+const at = async (row: number, step: number) => {
+  await fireEvent.keyDown(grid(), { key: 'Home' });
+  for (let i = 0; i < 8; i++) await fireEvent.keyDown(grid(), { key: 'ArrowUp' });
+  for (let i = 0; i < row; i++) await fireEvent.keyDown(grid(), { key: 'ArrowDown' });
+  for (let i = 0; i < step; i++) await fireEvent.keyDown(grid(), { key: 'ArrowRight' });
+  return grid().getAttribute('aria-label');
+};
 
 describe('the rhythm view', () => {
-  it('draws the bar heard as a grid: a row for each sound, a column for each step, the band’s hits and the step heard', () => {
+  it('draws the bar heard as a grid: a row for each sound, a column for each step, the band’s hits and the step heard', async () => {
     render(Rhythm, props());
-    expect(screen.getAllByRole('button', { name: /^Kick, step / })).toHaveLength(16);
-    expect(cell('Kick', 1)).toHaveClass('theirs');
-    expect(cell('Snare', 5)).toHaveClass('theirs');
-    expect(cell('Snare', 5)).toHaveClass('heard');
-    expect(cell('Kick', 2)).not.toHaveClass('theirs');
+    expect(await at(0, 0)).toBe('Kick, step 1: the band');
+    expect(await at(1, 4)).toBe('Snare, step 5: the band, heard');
+    expect(await at(0, 1)).toBe('Kick, step 2');
+    await fireEvent.keyDown(grid(), { key: 'End' });
+    expect(grid()).toHaveAttribute('aria-label', 'Kick, step 16');
   });
 
-  it('is as many steps as the bar heard is long: fourteen in 7/8', () => {
+  it('is as many steps as the bar heard is long: fourteen in 7/8', async () => {
     const seven = tracks({
       frame: [0, 14, 28, 42, 56].map((start) => ({ start, steps: 14, pulses: [start] })),
       playhead: 30,
     });
     render(Rhythm, props({ tracks: seven }));
-    expect(screen.getAllByRole('button', { name: /^Kick, step / })).toHaveLength(14);
+    await at(0, 0);
+    await fireEvent.keyDown(grid(), { key: 'End' });
+    expect(grid()).toHaveAttribute('aria-label', 'Kick, step 14');
   });
 
-  it('draws the person’s pattern, ringed where the band hits too', () => {
+  it('draws the person’s pattern, ringed where the band hits too', async () => {
     render(
       Rhythm,
       props({
@@ -84,18 +94,26 @@ describe('the rhythm view', () => {
         ],
       }),
     );
-    expect(cell('Kick', 1)).toHaveClass('mine');
-    expect(cell('Kick', 1)).toHaveClass('theirs');
-    expect(cell('Snare', 3)).toHaveAttribute('aria-pressed', 'true');
+    expect(await at(0, 0)).toBe('Kick, step 1: mine and the band');
+    expect(await at(1, 2)).toBe('Snare, step 3: mine');
   });
 
   it('watches by default: a tap on the grid does nothing until it edits', async () => {
     const ontoggle = vi.fn();
-    render(Rhythm, props({ ontoggle }));
-    expect(cell('Kick', 3)).toBeDisabled();
+    render(Rhythm, props({ ontoggle, rhythm: [{ note: snare, step: 2 }] }));
+    await at(0, 2);
+    await fireEvent.keyDown(grid(), { key: 'Enter' });
+    expect(ontoggle).not.toHaveBeenCalled();
     await fireEvent.click(screen.getByRole('radio', { name: 'Edit' }));
-    await fireEvent.click(cell('Kick', 3));
+    await fireEvent.keyDown(grid(), { key: 'Enter' });
     expect(ontoggle).toHaveBeenCalledWith(kick, 2);
+    // (a hit of the band's is never edited: Enter there puts one of the person's own in)
+    await at(0, 0);
+    await fireEvent.keyDown(grid(), { key: 'Enter' });
+    expect(ontoggle).toHaveBeenLastCalledWith(kick, 0);
+    await at(1, 2);
+    await fireEvent.keyDown(grid(), { key: 'Delete' });
+    expect(ontoggle).toHaveBeenLastCalledWith(snare, 2);
   });
 
   it('records what the pads play while it records, and only then', async () => {

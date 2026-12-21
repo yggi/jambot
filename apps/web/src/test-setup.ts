@@ -8,6 +8,19 @@ globalThis.ResizeObserver ??= class {
   disconnect() {}
 };
 
+// jsdom sees nothing on screen: a stand-in for what cell-ui's plots pause off screen with.
+globalThis.IntersectionObserver ??= class {
+  readonly root = null;
+  readonly rootMargin = '';
+  readonly thresholds = [];
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return [];
+  }
+} as unknown as typeof IntersectionObserver;
+
 // jsdom draws nothing, and says so on every canvas: a test that looks at the drawing spies on this.
 if (typeof HTMLCanvasElement !== 'undefined') HTMLCanvasElement.prototype.getContext = () => null;
 

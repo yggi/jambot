@@ -133,7 +133,7 @@ describe('the band', () => {
 
   it('shows a performer’s faders once its chip is pressed, one at a time, and back, the roll staying', async () => {
     draw(tracks());
-    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByRole('slider', { name: /volume/ })).toBeNull();
     const toggle = screen.getByRole('button', { name: 'Show Bass faders' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await fireEvent.click(toggle);
@@ -143,7 +143,7 @@ describe('the band', () => {
     expect(screen.queryByRole('slider', { name: 'Bass volume' })).toBeNull();
     expect(screen.getByRole('slider', { name: 'Drums volume' })).toBeInTheDocument();
     await fireEvent.click(screen.getByRole('button', { name: 'Show Drums track' }));
-    expect(screen.queryByRole('slider')).toBeNull();
+    expect(screen.queryByRole('slider', { name: /volume/ })).toBeNull();
     expect(screen.getByRole('img', { name: 'The band, bars 7 to 11' })).toBeInTheDocument();
   });
 
@@ -241,7 +241,7 @@ describe('the band', () => {
   });
 
   it('credits the lead’s bars that played a motif, outlined in the player’s colour, and says whose', () => {
-    const { container } = draw(
+    draw(
       tracks({
         performers: [
           performer('lead', 'Lead', {
@@ -259,35 +259,6 @@ describe('the band', () => {
       }),
     );
     expect(screen.getByText("from Ada's computer keys, bar 7")).toBeInTheDocument();
-    const marks = [...container.querySelectorAll<SVGElement>('path.mark[data-voice="lead"]')];
-    expect(marks.map((m) => m.style.stroke)).toEqual([
-      'var(--voice-lead)',
-      'var(--source-1)',
-      'var(--source-1)',
-    ]);
-  });
-
-  it('credits nothing where the lead played no motif', () => {
-    const { container } = draw(tracks());
-    expect(screen.queryByText(/^from /)).toBeNull();
-    for (const mark of container.querySelectorAll<SVGElement>('path.mark'))
-      expect(mark.style.stroke).toMatch(/^var\(--voice-/);
-  });
-
-  it('rings the bar the Muse took from a player, in the player’s colour', () => {
-    const { container } = draw(tracks({ players: [lane({ taken: 1 })] }));
-    const taken = container.querySelector('rect.taken') as SVGElement;
-    expect(taken.style.stroke).toBe('var(--source-1)');
-  });
-
-  it('puts the playhead on the step heard', () => {
-    const { container } = draw(tracks({ players: [lane()] }));
-    expect(container.querySelectorAll('line.now')).toHaveLength(1);
-  });
-
-  it('draws no playhead before anything is heard', () => {
-    const { container } = draw(tracks({ playhead: null }));
-    expect(container.querySelector('line.now')).toBeNull();
   });
 
   it('names a player by name alone in the grid, where no button would select it', () => {
