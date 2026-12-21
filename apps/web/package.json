@@ -17,7 +17,7 @@
     "@jambot/session": "workspace:*",
     "@jambot/spectrum": "workspace:*",
     "@jambot/theory": "workspace:*",
-    "@yggi/cell-ui": "github:yggi/cell-ui#v0.11.0",
+    "@yggi/cell-ui": "github:yggi/cell-ui#v0.14.0",
     "@yggi/cells": "github:yggi/cells#v0.39.0",
     "@yggi/webmidi": "github:yggi/webmidi#v0.19.0"
   },
