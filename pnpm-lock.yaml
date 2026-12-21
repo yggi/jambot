@@ -82,8 +82,8 @@ importers:
         specifier: github:yggi/cell-ui#v0.15.0
         version: https://codeload.github.com/yggi/cell-ui/tar.gz/33ddff2042031cdd5d6efae2f08aa9986f27ef4a(svelte@5.57.3(@typescript-eslint/types@8.70.1))
       '@yggi/cells':
-        specifier: github:yggi/cells#v0.40.0
-        version: https://codeload.github.com/yggi/cells/tar.gz/2127ce80ecf611891b38f64508f455455f8914af
+        specifier: github:yggi/cells#v0.40.1
+        version: https://codeload.github.com/yggi/cells/tar.gz/86b62d48301dcd069e4745baf32404f4cd76f2d2
       '@yggi/webmidi':
         specifier: github:yggi/webmidi#v0.19.0
         version: https://codeload.github.com/yggi/webmidi/tar.gz/49b82750f428a4f722026353ef8db675d84cea75(@yggi/cell-ui@https://codeload.github.com/yggi/cell-ui/tar.gz/33ddff2042031cdd5d6efae2f08aa9986f27ef4a(svelte@5.57.3(@typescript-eslint/types@8.70.1)))(svelte@5.57.3(@typescript-eslint/types@8.70.1))
@@ -150,8 +150,8 @@ importers:
         specifier: workspace:*
         version: link:../theory
       '@yggi/cells':
-        specifier: github:yggi/cells#v0.40.0
-        version: https://codeload.github.com/yggi/cells/tar.gz/2127ce80ecf611891b38f64508f455455f8914af
+        specifier: github:yggi/cells#v0.40.1
+        version: https://codeload.github.com/yggi/cells/tar.gz/86b62d48301dcd069e4745baf32404f4cd76f2d2
 
   packages/score:
     dependencies:
@@ -162,8 +162,8 @@ importers:
         specifier: workspace:*
         version: link:../theory
       '@yggi/cells':
-        specifier: github:yggi/cells#v0.40.0
-        version: https://codeload.github.com/yggi/cells/tar.gz/2127ce80ecf611891b38f64508f455455f8914af
+        specifier: github:yggi/cells#v0.40.1
+        version: https://codeload.github.com/yggi/cells/tar.gz/86b62d48301dcd069e4745baf32404f4cd76f2d2
     devDependencies:
       '@strudel/mini':
         specifier: 1.2.5
@@ -1416,9 +1416,9 @@ packages:
     peerDependencies:
       svelte: ^5.60.2
 
-  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/2127ce80ecf611891b38f64508f455455f8914af':
-    resolution: {tarball: https://codeload.github.com/yggi/cells/tar.gz/2127ce80ecf611891b38f64508f455455f8914af}
-    version: 0.40.0
+  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/86b62d48301dcd069e4745baf32404f4cd76f2d2':
+    resolution: {tarball: https://codeload.github.com/yggi/cells/tar.gz/86b62d48301dcd069e4745baf32404f4cd76f2d2}
+    version: 0.40.1
     engines: {node: '>=22'}
 
   '@yggi/webmidi@https://codeload.github.com/yggi/webmidi/tar.gz/49b82750f428a4f722026353ef8db675d84cea75':
@@ -4400,7 +4400,7 @@ snapshots:
     dependencies:
       svelte: 5.57.3(@typescript-eslint/types@8.70.1)
 
-  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/2127ce80ecf611891b38f64508f455455f8914af': {}
+  '@yggi/cells@https://codeload.github.com/yggi/cells/tar.gz/86b62d48301dcd069e4745baf32404f4cd76f2d2': {}
 
   '@yggi/webmidi@https://codeload.github.com/yggi/webmidi/tar.gz/49b82750f428a4f722026353ef8db675d84cea75(@yggi/cell-ui@https://codeload.github.com/yggi/cell-ui/tar.gz/33ddff2042031cdd5d6efae2f08aa9986f27ef4a(svelte@5.57.3(@typescript-eslint/types@8.70.1)))(svelte@5.57.3(@typescript-eslint/types@8.70.1))':
     optionalDependencies:
