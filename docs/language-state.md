@@ -39,7 +39,7 @@ A bar whose hand is the default, the bass's E2 and the comp's nothing, states no
 `seam.test.ts` (`packages/score`), "plays the same bass cold as warm from the text alone: 80 resumptions, each given its frame, play every note; without it, another register (S2)": 80 resumptions given their pin play every note, where the same bars resumed without it play another register, the same pitch classes; "plays the same comp cold as warm from the text alone: 80 resumptions, each given its frame, play every note; without it, other inversions of the same chords (S2)".
 `score.test.ts`, "compiles a bar from its own text, with no state before it: the register is the default or in the frame, so cold equals warm (S2)", "pins a register other than the default in a frame, counted from the tonic at or below the bass’s floor, so the pin moves with the key (S2, U6)" and "voices each chord close from the one before it, the first from the frame: the same chords from another voicing are other notes (S2)".
 The lead's phrase is still open (#265).
-`radio.test.ts`, "is warm when resumed cold from its carried state at sections 1, 64 and 600, and within the text’s rounding, for good, from the style as the score writes it (S2)": the radio (#313) carries only the style it reached, so a walk resumed from it is the walk; resumed from the style as a bar's header writes it, to 3 decimals (C7), it differs, and stays within that rounding, since a walk with no pull neither forgets an offset nor grows it.
+`packages/engine/src/station.test.ts`, "carries nothing but its seed, its count, its drift and its anchor, so a station resumed from them reads the same": the radio's station (#313, #617) carries a few numbers, not the style it reached, so a station resumed from them is the station (the style a player left anchors it again where the walk goes on).
 Source: T5, S1, #40's review, #37 step 5. Status: measured, failing
 (prototype); measured (the port's carried state, and the bass's and the comp's pins; the radio's carried style).
 Decided: the owner, ahead of the evidence: the frame is a pin counted from the tonic, and a text without one compiles from the default hand. Lands
@@ -81,7 +81,7 @@ while a slider is dragged (C1)", "turns back within what the glide before had
 left, whatever the new length (C1)", "stops its carry short of the axis end,
 when a long glide inherits fast motion (C1)" and "never rests at an axis end it
 was not sent to, and its rate is the slope of its value (C1)", the last over
-every order of two intents, every turning step and every axis. Source: spirit,
+every order of two intents, every turning step and every axis; `packages/engine/src/station.test.ts`, whose test of the radio's station glided a section at a time cites C1: no axis faster than a preset change. Source: spirit,
 Pd's `line~`. Status: measured (style axes); open (how the IM writes a glide,
 tension 2). Decided: spirit, inherited (the behaviour). Lands in: #37 (done),
 #13.

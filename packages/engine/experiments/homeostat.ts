@@ -22,7 +22,7 @@
  * or on the page's schedule (`ahead`, #495): the share read at each
  * section's last bar, and the lean played from `LEAN_AHEAD` sections on;
  *
- * held, or walked by the radio as E44 walks it (the walk itself at the
+ * held, or walked by the radio's station as E44 walks it (the walk itself at the
  * players' entropy, the band at the leaned), the share at each section's last
  * bar against the band at the players' entropy (`bandOf`), the controller's
  * reversals per four sections, how many sections a run starting leaned all
@@ -49,7 +49,6 @@ import {
   PATIENCE,
   PROTOTYPE_PRESETS,
   PRESET_GLIDE,
-  RADIO,
   RHYTHM_REPOSITORY,
   SECTION_BARS,
   SONG_METER,
@@ -70,7 +69,6 @@ import {
   styleAt,
   onward,
   tuneIn,
-  walkRadio,
   withLean,
   withMeter,
 } from '../src/index.ts';
@@ -104,8 +102,6 @@ export interface RunOptions {
    * from this many sections on (`LEAN_AHEAD`), not at `READ_AT` from the next bar.
    */
   readonly ahead?: number;
-  /** Where walking, how the radio walks: its station, the cells text the band plays (the default, #617, #832), or the walk before it (`walkRadio`). */
-  readonly walk?: 'station' | 'walk';
 }
 
 /** One run: each section's shares at its last bar, and its band, each reading's lean, the controller as it ends, each bar's cost. */
@@ -133,15 +129,7 @@ export function regulatedRun(
   entropy: number,
   bars: number,
   recogniser: Recogniser,
-  {
-    walking,
-    controlled,
-    step = LEAN_STEP,
-    patience = PATIENCE,
-    lean = 0,
-    ahead,
-    walk = 'station',
-  }: RunOptions,
+  { walking, controlled, step = LEAN_STEP, patience = PATIENCE, lean = 0, ahead }: RunOptions,
   now: () => number = () => performance.now(),
 ): RegulatedRun {
   let carried = band.initial as BandCarried;
@@ -162,8 +150,7 @@ export function regulatedRun(
     const section = Math.floor(bar / SECTION_BARS);
     while (walking && walked < section) {
       walked++;
-      if (walk === 'station') ({ station, style: players } = onward(station, players));
-      else players = walkRadio(players, seed, walked, RADIO);
+      ({ station, style: players } = onward(station, players));
       track = glideTo(track, players, clock.barStart(walked * SECTION_BARS), PRESET_GLIDE);
     }
     const style = walking ? styleAt(track, clock.barStart(bar)) : players;

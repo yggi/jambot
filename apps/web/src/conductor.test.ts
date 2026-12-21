@@ -13,7 +13,8 @@ import {
   TEMPO_STEP,
   fifthsApart,
   barStart,
-  walkRadio,
+  onward,
+  tuneIn,
   glideTo,
   holding,
   INITIAL_KEY,
@@ -45,6 +46,10 @@ import {
   tempoView,
   wishAfter,
 } from './conductor.ts';
+
+/** The radio's station a section on from `style`, at section `n` of a station tuned in with `seed`. */
+const walkOn = (style: Style, seed: number, n: number) =>
+  onward({ ...tuneIn(seed), walked: n }, style).style;
 
 const funk = PRESETS.find((p) => p.name === 'Funk')!;
 
@@ -390,7 +395,7 @@ describe('the radio’s section (#313)', () => {
 
   it('glides one section to the walk’s next style, from where the track is, so nothing jumps', () => {
     const track = holding(INITIAL_STYLE);
-    const next = walkRadio(INITIAL_STYLE, 4, 0);
+    const next = walkOn(INITIAL_STYLE, 4, 0);
     const { track: after } = conductRadio(track, next, 2 * section, 0);
     expect(RADIO_GLIDE).toBe(section);
     expect(styleAt(after, 2 * section)).toEqual(INITIAL_STYLE);
@@ -419,7 +424,7 @@ describe('the radio’s section (#313)', () => {
   it('walks a track along the walk exactly, section after section: the style it reached is the one the walk gave', () => {
     let track = holding(INITIAL_STYLE);
     for (let n = 0; n < 60; n++) {
-      const style = walkRadio(radioStyle(track, 0), 11, n);
+      const style = walkOn(radioStyle(track, 0), 11, n);
       track = conductRadio(track, style, (n + 1) * section, 0).track;
       expect(styleAt(track, (n + 2) * section)).toEqual(style);
     }
@@ -443,8 +448,8 @@ describe('a mix’s tempo (#547 step 2b, the owner’s ruling of 2026-11-23)', (
     let plain = holding(INITIAL_STYLE);
     let mixed = holding(INITIAL_STYLE);
     for (let n = 0; n < 40; n++) {
-      const a = walkRadio(radioStyle(plain, 0), 11, n);
-      const b = walkRadio(radioStyle(mixed, 0, n === 0 ? 1 : mix), 11, n);
+      const a = walkOn(radioStyle(plain, 0), 11, n);
+      const b = walkOn(radioStyle(mixed, 0, n === 0 ? 1 : mix), 11, n);
       expect(b).toEqual(a);
       plain = conductRadio(plain, a, (n + 1) * section, 0).track;
       mixed = conductRadio(mixed, b, (n + 1) * section, 0, mix).track;
@@ -463,7 +468,7 @@ describe('a mix’s tempo (#547 step 2b, the owner’s ruling of 2026-11-23)', (
 
   it('at a section line, walks the radio with the section’s mix, glides the tempo alone where the mix changes with no radio, and else leaves the track as it is', () => {
     const track = holding(INITIAL_STYLE);
-    const next = walkRadio(INITIAL_STYLE, 4, 0);
+    const next = walkOn(INITIAL_STYLE, 4, 0);
     const walked = conductSection(track, next, section, 0, mix, 1).track;
     expect(styleAt(walked, 2 * section)).toEqual({ ...next, bpm: next.bpm * mix });
     const alone = conductSection(track, null, section, 0, mix, 1).track;

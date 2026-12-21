@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HISTORY_DECAY, SECTION_BARS, timeConstant } from '../src/index.ts';
-import {
-  entropyWalks,
-  KIND_BOUND,
-  kindsCompared,
-  radioWalk,
-  SETTINGS,
-  styleLoop,
-} from './radio-walk.ts';
+import { radioWalk, SETTINGS, styleLoop } from './radio-walk.ts';
 
 /** E30 at a few of its settings, over 2 seeds of every preset. */
 const at = (entropy: number, energy: number, energyWalks = true) =>
@@ -42,11 +35,7 @@ describe('the radio’s walk over hours of music (E30)', () => {
     expect(hot.visited).toBeGreaterThan(cool.visited);
   });
 
-  it('would cool and freeze if entropy walked under its own temperature: its median below 0.1 within 12 hours (E30)', () => {
-    const [, twelve] = entropyWalks([3, 12], 40);
-    expect(twelve!.entropy[1]).toBeLessThan(0.1);
-  });
-  it('gives the style’s loop with nobody in it three numbers: at entropy 1, a time constant over 40 sections on every axis, over 40 times the key’s; a gain, the pull a section, 0 within twice its error, which is under a fifth of a pull of 1/128; a bound, no step past the step and no value on an end (A4, E30)', () => {
+  it('gives the style’s loop with nobody in it three numbers: at entropy 1, a time constant over 40 sections on every axis, over 40 times the key’s; a gain, the pull a section, 0 within twice its error, which is under a fifth of a pull of 1/128; a bound, no step past the step and the bridge’s share, and no value on an end (A4, E30, #832)', () => {
     const loop = styleLoop(1, 2, 20_000);
     for (const [axis, sections] of Object.entries(loop.sections)) {
       expect(sections, axis).toBeGreaterThan(40);
@@ -54,20 +43,13 @@ describe('the radio’s walk over hours of music (E30)', () => {
     }
     expect(Math.abs(loop.pull)).toBeLessThan(2 * loop.pullError);
     expect(loop.pullError).toBeLessThan(1 / 128 / 5);
+    // (the station's text is cells' `brown`, bridged: each step carries a 4,096th of the lap's drift besides its draw, so
+    // a unit axis's largest step is up to 2.4 % past the step at entropy 1, where the walk before #832 kept within it;
+    // the tempo, still Jambot's rule, keeps within it)
     for (const [axis, ratio] of Object.entries(loop.largestStep)) {
-      expect(ratio, axis).toBeLessThanOrEqual(1 + 1e-4);
+      expect(ratio, axis).toBeLessThanOrEqual(axis === 'bpm' ? 1 + 1e-4 : 1.03);
       expect(ratio, axis).toBeGreaterThan(0.99);
     }
     expect(loop.atEnd).toBe(0);
-  });
-
-  it(`walks the station, the cells text the band plays, each axis as far over 32 sections as the walk did, within ${100 * KIND_BOUND} % (entropy 0.3, energy 0.5, 2 seeds a preset, 3 hours; #782, #832)`, () => {
-    const [compared] = kindsCompared(
-      SETTINGS.filter((s) => s.entropy === 0.3 && s.energy === 0.5 && s.energyWalks),
-      2,
-    );
-    const distances = compared!.columns.filter((c) => c.name.endsWith('/32'));
-    expect(distances).toHaveLength(6);
-    for (const c of distances) expect(Math.abs(c.off), c.name).toBeLessThan(KIND_BOUND);
   });
 });
