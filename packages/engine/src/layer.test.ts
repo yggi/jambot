@@ -13,7 +13,7 @@ import {
 } from './layer.ts';
 import { METER_HOLD, MISS_DISTANCE, composedMeter, stylePoint } from './meter-query.ts';
 import { type PlanCarried, type PlanEnv, planner } from './plan.ts';
-import { walkRadio } from './radio.ts';
+import { onward, tuneIn } from './station.ts';
 import {
   METER_REPOSITORY,
   meterRepository,
@@ -61,9 +61,10 @@ function runs(entropy: number, walked: boolean, extra: Partial<TransportEnv> = {
     [0, 1].map((seed) => {
       let style = { ...preset.style, entropy };
       let track = holding(style);
+      let station = tuneIn(seed);
       if (walked)
         for (let section = 1; section < 4; section++) {
-          style = walkRadio(style, seed, section);
+          ({ station, style } = onward(station, style));
           track = glideTo(track, style, section * 128, PRESET_GLIDE);
         }
       return events({
@@ -108,8 +109,10 @@ const range = (n: number) => [...Array(n).keys()];
  * before): only the snares' ghosts on odd 16ths of a meter swung on 8n go.
  * And since a contrast with only A's on offer plays A's and a head with no verse plays A (the owner, 2026-12-20; 13,191
  * and 95721172 held, 13,427 and cf6d9eef walked, before): themes the tables wrote are cells' now.
+ * And since the radio walks its station, the cells text the band plays, where it walked `walkRadio` (#832; 13,541 and
+ * db35b5c8 walked before): the walked styles are the station's, so the walked events are others; held, nothing moves.
  */
-const MAIN = { held: [13257, '3fa1e520'], walked: [13541, 'db35b5c8'] } as const;
+const MAIN = { held: [13257, '3fa1e520'], walked: [14274, 'a8b6c2f6'] } as const;
 
 describe('the band given an empty learned layer plays exactly what main plays (#398)', () => {
   it('over the 8 presets held, 2 seeds of 32 bars: 13,257 events, each to 1e-9 s', () => {
@@ -119,7 +122,7 @@ describe('the band given an empty learned layer plays exactly what main plays (#
     }
   });
 
-  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 13,541 events', () => {
+  it('over the 8 presets walked by the radio at entropy 1, 2 seeds of 32 bars: 14,274 events', () => {
     for (const extra of [{}, { layer: EMPTY_LAYER }]) {
       const all = runs(1, true, extra).flat();
       expect([all.length, hashOf(all)]).toEqual(MAIN.walked);

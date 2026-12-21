@@ -1,8 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { walkTempo } from './radio.ts';
+import { barStart } from './events.ts';
+import { timeConstant } from './fading.ts';
+import { SECTION_BARS } from './form.ts';
+import { HISTORY_DECAY } from './history.ts';
+import { RADIO, type RadioParams, walkTempo } from './radio.ts';
 import { type Station, onward, retune, textOf, tuneIn } from './station.ts';
 import { STATION_AXES, stationAt } from './station-text.ts';
-import { INITIAL_STYLE, type Style } from './style.ts';
+import {
+  AXIS_NAMES,
+  type Axis,
+  INITIAL_STYLE,
+  PRESETS,
+  PRESET_GLIDE,
+  type Style,
+  type StyleTrack,
+  glideTo,
+  holding,
+  rateAt,
+} from './style.ts';
 
 /** The styles of `sections` sections on from `style`, with the station after each. */
 function stations(from: Style, station: Station, sections: number) {
@@ -116,5 +131,102 @@ describe('the station’s drift (#631)', () => {
   it('refuses a drift outside 0 to 1', () => {
     for (const drift of [-0.5, 1.5, Number.NaN])
       expect(() => retune(tuneIn(1), drift), String(drift)).toThrow(/drift/);
+  });
+});
+
+describe('the station left alone, as the band hears it (#313, C1, Q11, A4)', () => {
+  const range = (n: number) => [...Array(n).keys()];
+  const mean = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const UNIT = STATION_AXES;
+  /** The styles of a station tuned in at `from`, left alone for `sections` sections, with steps of `params`. */
+  const alone = (from: Style, seed: number, sections: number, params: RadioParams = RADIO) => {
+    let at = { station: tuneIn(seed), style: from };
+    const out = [from];
+    for (let i = 1; i < sections; i++) out.push((at = onward(at.station, at.style, params)).style);
+    return out;
+  };
+  /** Every step of `params` times `factor`, and its tempo's lean too. */
+  const scaled = (factor: number): RadioParams => ({
+    step: Object.fromEntries(AXIS_NAMES.map((a) => [a, RADIO.step[a] * factor])) as Style,
+    tempoLean: RADIO.tempoLean * factor,
+  });
+
+  it('holds entropy, the walk’s temperature, and walks every other axis', () => {
+    const run = alone({ ...INITIAL_STYLE, entropy: 0.7 }, 3, 200);
+    for (const style of run) expect(style.entropy).toBe(0.7);
+    for (const axis of [...UNIT, 'bpm'] as const)
+      expect(new Set(run.map((s) => s[axis])).size, axis).toBeGreaterThan(100);
+  });
+
+  it('glides no faster than a preset change between the presets farthest apart on each axis, so nothing jumps (C1), and steps twenty times as wide would', () => {
+    const steps = barStart(SECTION_BARS);
+    const fastest = (axis: Axis) => {
+      const values = axis === 'entropy' ? [0, 1] : PRESETS.map((p) => p.style[axis]);
+      const track = glideTo(
+        holding({ ...INITIAL_STYLE, [axis]: Math.min(...values) }),
+        { [axis]: Math.max(...values) },
+        0,
+        PRESET_GLIDE,
+      );
+      return Math.max(...range(PRESET_GLIDE).map((p) => Math.abs(rateAt(axis, track[axis], p))));
+    };
+    const limits = Object.fromEntries(AXIS_NAMES.map((a) => [a, fastest(a)])) as Style;
+    const rates = (params: RadioParams, seed: number) => {
+      const styles = alone({ ...INITIAL_STYLE, entropy: 1 }, seed, 120, params);
+      let track: StyleTrack = holding(styles[0]!);
+      const most = Object.fromEntries(AXIS_NAMES.map((a) => [a, 0])) as Record<Axis, number>;
+      for (const [section, style] of styles.entries()) {
+        track = glideTo(track, style, section * steps, PRESET_GLIDE);
+        for (const position of range(steps).map((p) => section * steps + p))
+          for (const axis of AXIS_NAMES)
+            most[axis] = Math.max(most[axis], Math.abs(rateAt(axis, track[axis], position)));
+      }
+      return most;
+    };
+    for (const seed of [1, 2, 3]) {
+      const most = rates(RADIO, seed);
+      for (const axis of AXIS_NAMES) expect(most[axis], axis).toBeLessThanOrEqual(limits[axis]);
+    }
+    const wild = rates(scaled(20), 1);
+    expect(UNIT.some((axis) => wild[axis] > limits[axis])).toBe(true);
+  });
+
+  it('wanders freely, pulled nowhere: hot, from Techno, each tenth of each unit axis holds about a tenth of the time after the first 1,000 sections, so it never comes home (Q11)', () => {
+    const techno = { ...PRESETS.find((p) => p.name === 'Techno')!.style, entropy: 1 };
+    const walks = range(32).map((seed) => alone(techno, seed + 1, 5000).slice(1000));
+    for (const axis of UNIT) {
+      const tenths = range(10).map(() => 0);
+      for (const style of walks.flat()) tenths[Math.min(9, Math.floor(style[axis] * 10))]!++;
+      const total = walks.flat().length;
+      for (const [tenth, count] of tenths.entries()) {
+        expect(count / total, `${axis} tenth ${tenth}`).toBeGreaterThan(0.06);
+        expect(count / total, `${axis} tenth ${tenth}`).toBeLessThan(0.14);
+      }
+    }
+  });
+
+  it('remembers itself far longer than the key’s loop: at its hottest, on its quickest axis, over ten times the key’s 6.7 bars, where a walk stepped every bar and eight times as wide would forget sooner than the key (A4)', () => {
+    const keyBars = timeConstant(HISTORY_DECAY);
+    const remembers = (params: RadioParams, barsAStep: number) => {
+      const walks = range(16).map((seed) =>
+        alone({ ...INITIAL_STYLE, entropy: 1 }, seed + 1, 4000, params),
+      );
+      return Math.min(
+        ...UNIT.map((axis) => {
+          const m = mean(walks.flat().map((s) => s[axis]));
+          let together = 0;
+          let alone = 0;
+          for (const styles of walks)
+            for (const [i, style] of styles.entries()) {
+              alone += (style[axis] - m) ** 2;
+              if (i > 0) together += (style[axis] - m) * (styles[i - 1]![axis] - m);
+            }
+          return barsAStep * timeConstant(together / alone);
+        }),
+      );
+    };
+    expect(keyBars).toBeCloseTo(6.67, 2);
+    expect(remembers(RADIO, SECTION_BARS)).toBeGreaterThan(10 * keyBars);
+    expect(remembers(scaled(8), 1)).toBeLessThan(keyBars);
   });
 });

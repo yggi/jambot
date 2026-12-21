@@ -24,15 +24,8 @@
  *   it is the preset tuned in at, and how many presets are nearest some time;
  * - the fastest each axis glides against the fastest a preset glide moves it.
  *
- * And, apart, entropy walking under its own temperature (`entropyWalks`),
- * which the radio does not do: where it is after 3, 12 and 48 hours.
- *
- * And the same columns for a second kind (`kindsCompared`, #782, #832): the
- * radio's walk before #617 (`walkRadio`), against which the station is held,
- * each column's share off, and how far each axis moves over 32 sections
- * (`per32`). The walk's own long-run measures, its loop over 100,000 sections
- * (`styleLoop`) and entropy walking (`entropyWalks`), stay the walk's: they
- * measure its rule, which the station's text does not have.
+ * And the style's loop with nobody in it (`styleLoop`, A4), over 100,000
+ * sections of the station: its time constant, its gain and its bound.
  *
  * node --experimental-strip-types --no-warnings packages/engine/experiments/radio-walk.ts
  */
@@ -60,7 +53,6 @@ import {
   timeConstant,
   onward,
   tuneIn,
-  walkRadio,
 } from '../src/index.ts';
 
 const range = (n: number) => [...Array(n).keys()];
@@ -108,12 +100,6 @@ const paramsOf = ({ energyWalks }: Setting): RadioParams =>
 
 const nearest = nearestPreset;
 
-/**
- * How the station walks: `station`, as the band plays it, its cells text (`onward`, #617); `walk`, the radio's walk
- * before it (`walkRadio`), the baseline.
- */
-export type WalkKind = 'station' | 'walk';
-
 /** The most sections `hours` hours can hold: every section at the fastest tempo. */
 export const sectionsIn = (hours: number) =>
   Math.ceil((hours * 60 * AXES.bpm.max) / (4 * SECTION_BARS)) + 1;
@@ -134,7 +120,6 @@ export function radioRun(
   seed: number,
   tuned: Setting,
   hours = HOURS,
-  kind: WalkKind = 'station',
 ): RadioRun {
   const params = paramsOf(tuned);
   let style: Style = { ...preset.style, energy: tuned.energy, entropy: tuned.entropy };
@@ -146,8 +131,7 @@ export function radioRun(
   const fastest = Object.fromEntries(AXIS_NAMES.map((a) => [a, 0])) as Record<Axis, number>;
   let minute = 0;
   for (let section = 0; minute < hours * 60; section++) {
-    if (section > 0 && kind === 'station') ({ station, style } = onward(station, style, params));
-    else if (section > 0) style = walkRadio(style, seed, section, params);
+    if (section > 0) ({ station, style } = onward(station, style, params));
     styles.push(style);
     sectionMinutes.push(minute);
     const start = section * SECTION_STEPS;
@@ -215,15 +199,10 @@ export interface RadioWalk {
 }
 
 /** E30 over one setting: every preset, `seeds` seeds. */
-export function radioWalk(
-  tuned: Setting,
-  seeds = SEEDS,
-  hours = HOURS,
-  kind: WalkKind = 'station',
-): RadioWalk {
+export function radioWalk(tuned: Setting, seeds = SEEDS, hours = HOURS): RadioWalk {
   // Each run its own seeds: the presets' runs share no draws.
   const runs = PROTOTYPE_PRESETS.flatMap((preset, p) =>
-    range(seeds).map((seed) => radioRun(preset, p * seeds + seed + 1, tuned, hours, kind)),
+    range(seeds).map((seed) => radioRun(preset, p * seeds + seed + 1, tuned, hours)),
   );
   const minutes = hours * 60;
   const sectionAt = (run: RadioRun, at: number) => {
@@ -337,52 +316,6 @@ export function radioWalk(
   };
 }
 
-/** A column #617 compares the kinds on (#782): its name and how a walk reads it. */
-export const KIND_COLUMNS: readonly {
-  readonly name: string;
-  readonly of: (w: RadioWalk) => number;
-}[] = [
-  { name: 'at home', of: (w) => w.atHome },
-  { name: 'first change', of: (w) => w.firstChange },
-  { name: 'changes/h', of: (w) => w.changesPerHour },
-  ...AXIS_NAMES.filter((a) => RADIO.step[a] > 0).map((axis) => ({
-    name: `${axis}/32`,
-    of: (w: RadioWalk) => w.per32[axis],
-  })),
-];
-
-/** The bound #782 set the station's text: each column within this share of the walk's (yggi/cells#929's bound). */
-export const KIND_BOUND = 0.15;
-
-/** Each setting walked both ways: per column, the walk's value, the station's, and the station's over the walk's, less 1. */
-export function kindsCompared(
-  settings: readonly Setting[] = SETTINGS,
-  seeds = SEEDS,
-  hours = HOURS,
-): {
-  readonly setting: Setting;
-  readonly columns: readonly {
-    readonly name: string;
-    readonly walk: number;
-    readonly station: number;
-    readonly off: number;
-  }[];
-}[] {
-  return settings.map((tuned) => {
-    const walk = radioWalk(tuned, seeds, hours, 'walk');
-    const station = radioWalk(tuned, seeds, hours, 'station');
-    return {
-      setting: tuned,
-      columns: KIND_COLUMNS.map(({ name, of }) => ({
-        name,
-        walk: of(walk),
-        station: of(station),
-        off: of(station) / of(walk) - 1,
-      })),
-    };
-  });
-}
-
 /** The style's loop with nobody in it (#210, A4) at one entropy: its time constant, gain and bound. */
 export interface StyleLoop {
   readonly entropy: number;
@@ -406,8 +339,12 @@ export function styleLoop(entropy: number, seeds = 4, sections = 100_000): Style
   const unitAxes = walking.filter((a) => AXES[a].space === 'linear');
   const walks = range(seeds).map((seed) => {
     const styles: Style[] = [{ ...PROTOTYPE_PRESETS[0]!.style, entropy }];
-    for (let section = 1; section < sections; section++)
-      styles.push(walkRadio(styles.at(-1)!, seed + 1, section));
+    let station = tuneIn(seed + 1);
+    for (let section = 1; section < sections; section++) {
+      const next = onward(station, styles.at(-1)!);
+      station = next.station;
+      styles.push(next.style);
+    }
     return styles;
   });
   const inSpace = (axis: Axis, x: number) => (AXES[axis].space === 'log' ? Math.log(x) : x);
@@ -481,33 +418,6 @@ export function styleLoop(entropy: number, seeds = 4, sections = 100_000): Style
 
 /** The entropies the style's loop is measured at. */
 export const LOOP_ENTROPIES = [0.15, 0.3, 0.6, 1] as const;
-
-/**
- * Entropy walking under its own temperature, as the other axes do (a step of
- * 0.06, scaled by itself), from 0.3: its 10th, 50th and 90th percentile
- * after each of `hours`, over `seeds` seeds. A step scaled by the value it
- * moves is a multiplicative walk, so it creeps toward 0 and freezes there.
- */
-export function entropyWalks(
-  hours: readonly number[] = [3, 12, 48],
-  seeds = 100,
-): { hours: number; entropy: readonly [number, number, number] }[] {
-  const params: RadioParams = { ...RADIO, step: { ...RADIO.step, entropy: 0.06 } };
-  const from: Style = { ...PROTOTYPE_PRESETS[0]!.style, entropy: 0.3 };
-  const styles = range(seeds).map(() => from);
-  const out: { hours: number; entropy: readonly [number, number, number] }[] = [];
-  let section = 0;
-  for (const until of hours) {
-    // A section at about 113 bpm, the middle the walk wanders around, lasts 17 s.
-    for (; section < (until * 3600) / 17; section++)
-      for (const seed of range(seeds))
-        styles[seed] = walkRadio(styles[seed]!, seed + 1, section + 1, params);
-    const sorted = styles.map((s) => s.entropy).sort((a, b) => a - b);
-    const at = (p: number) => sorted[Math.floor(p * seeds)]!;
-    out.push({ hours: until, entropy: [at(0.1), at(0.5), at(0.9)] });
-  }
-  return out;
-}
 
 const percent = (x: number, digits = 1) => (100 * x).toFixed(digits) + ' %';
 
@@ -585,25 +495,4 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       );
     }
   }
-  console.log(
-    `\nthe walk against the station, the cells text the band plays (#782, #832): each column, the walk's, the station's, and how far off ` +
-      `(over ${100 * KIND_BOUND} % marked)`,
-  );
-  for (const { setting, columns } of kindsCompared()) {
-    console.log(setting.name);
-    for (const c of columns)
-      console.log(
-        '  ' +
-          c.name.padEnd(14) +
-          c.walk.toFixed(3).padStart(9) +
-          c.station.toFixed(3).padStart(9) +
-          (Number.isFinite(c.off) ? percent(c.off, 1) : '-').padStart(9) +
-          (Math.abs(c.off) > KIND_BOUND ? '  *' : ''),
-      );
-  }
-  console.log(
-    '\nentropy walking under its own temperature (a step of 0.06), from 0.3: 10th, 50th and 90th percentile',
-  );
-  for (const { hours, entropy } of entropyWalks())
-    console.log(`  after ${hours} h: ${entropy.map((e) => e.toFixed(3)).join(' ')}`);
 }

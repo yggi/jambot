@@ -29,7 +29,7 @@ const across = (axis: Axis, n = 9) =>
 
 describe('the axes', () => {
   it('have their ranges and the space they glide in (C2)', () => {
-    // Swing is the meter's, not an axis (#360); mood, cells' since v0.23.0, comes last (`walkRadio` draws by place).
+    // Swing is the meter's, not an axis (#360); mood, cells' since v0.23.0, comes last (`walkTempo` draws by place).
     expect(AXIS_NAMES).toEqual(['sync', 'harm', 'artic', 'energy', 'entropy', 'bpm', 'mood']);
     for (const axis of AXIS_NAMES.filter((a) => a !== 'bpm'))
       expect(AXES[axis]).toEqual({ min: 0, max: 1, space: 'linear' });

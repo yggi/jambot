@@ -84,8 +84,8 @@ export const STYLE_AXIS_WORDS: Readonly<
 /**
  * The track's axes: style space's four from cells' table (sync, harm, artic,
  * mood), and the three that are the track's own, energy, entropy and the bpm.
- * Mood comes last: the radio draws an axis's step by its place here
- * (`walkRadio`), so the axes before it walk as they did before it came.
+ * Mood comes last: the radio's tempo draws its step by the tempo's place here
+ * (`walkTempo`), so it walks as it did before mood came.
  */
 export const AXES = {
   /** On the beat (0) to off the beat (1). */
