@@ -7,7 +7,7 @@ import { INITIAL_KEY } from './key.ts';
 import type { FragmentHit } from './rhythm-query.ts';
 import { INITIAL_STYLE } from './style.ts';
 import { STRAIGHT } from './swing.ts';
-import { buildTheme } from './themes.ts';
+import { buildTheme } from './progressions.ts';
 
 const ENV: BarEnv = {
   seed: 1,

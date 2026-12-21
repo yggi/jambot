@@ -22,16 +22,24 @@ describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, 
     // (the harmony 39 before cells v0.39.0's quick-change blues; 41 before #761 read the twelve-bar blues; 27, 27, 44 and 37 before cells v0.37.0, where a style's name
     // carries its area, cells decision 132: Deep house lies in Synth-pop's area, so what is placed at Synth-pop is on
     // offer there at 0 too)
-    expect(MEMBERS.map(opened)).toEqual([28, 27, 45, 40]);
-    expect(wider('lead')).toHaveLength(13);
+    // (28, 27, 45 and 40, the lead wider at 13 presets, before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect(MEMBERS.map(opened)).toEqual([29, 29, 46, 42]);
+    expect(wider('lead')).toHaveLength(14);
     expect(Math.max(...COUNTS.map((c) => c.opened.lead))).toBe(5);
     expect(COUNTS.find((c) => c.opened.lead === 5)!.preset).toBe('Acid');
   });
 
   it('opens the drums and the bass on one alone where a preset’s own lies a tenth clear of the next, as most do', () => {
     // (Deep house since cells v0.37.0, whose Synth-pop drums it finds at 0 in Synth-pop's area, cells decision 132)
-    expect(wider('rhythm')).toEqual(['Deep house', 'Spooky', 'Happy hardcore', 'Elektro']);
-    expect(wider('bass')).toEqual(['Spooky', 'Sea shanty', 'March']);
+    // (Dark ambient's drums and Happy hardcore's bass since cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect(wider('rhythm')).toEqual([
+      'Deep house',
+      'Spooky',
+      'Happy hardcore',
+      'Elektro',
+      'Dark ambient',
+    ]);
+    expect(wider('bass')).toEqual(['Spooky', 'Happy hardcore', 'Sea shanty', 'March']);
   });
 
   it('plays as many fragments over the sections as the ladder moves on to', () => {
@@ -40,6 +48,7 @@ describe('the offer in every facet, 8 seeds of 32 sections at each preset (E48, 
     // and 155 before cells v0.37.0, where a style's name carries its area, cells decision 132; the drums 436 before cells
     // v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774)
     // (the harmony 252 before cells v0.39.0's quick-change blues; [435, 422, 492, 151] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(MEMBERS.map(played)).toEqual([435, 422, 492, 245]);
+    // ([435, 422, 492, 245] before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect(MEMBERS.map(played)).toEqual([430, 417, 487, 229]);
   });
 });

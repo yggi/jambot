@@ -130,7 +130,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (3,501 before the found parts, #540, #643, #644, #646)
     // (3,019 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (8,533 and 2,996 before the radio walked the station's text, #832)
-    expect([sections, mostUsed]).toEqual([8592, 3279]);
+    // (3,279 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([sections, mostUsed]).toEqual([8592, 3305]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -143,7 +144,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (−11.09 and 1.28 before the found parts, #540, #643, #644, #646)
     // (−19.48 and 1.44 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (−19.66 and 1.48 before the radio walked the station's text, #832)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-19.00', '1.56']);
+    // (−19.00 and 1.56 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-18.46', '1.47']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 
@@ -155,7 +157,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (104 with the key and groove mixes alone, step 2a; 101 before a worn song rested, step 3)
     // (100 before the found parts, #540, #643, #644, #646)
     // (103 before the radio walked the station's text, #832)
-    expect([FILED.length, by(BASSIST), by(COMPOSER)]).toEqual([98, 0, 98]);
+    // (98 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect([FILED.length, by(BASSIST), by(COMPOSER)]).toEqual([101, 0, 101]);
     for (const run of LEARNED)
       for (const { id } of run.lineFilings.filter((f) => !f.held))
         expect(linesFiled(run.learning!.layer).map((f) => f.fragment.id)).toContain(id);
@@ -183,7 +186,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (12,755 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (12,758 before cells v0.37.2's Trip-hop drums, yggi/cells#774)
     // (13,802 before the radio walked the station's text, #832)
-    expect(bytes).toBe(14642);
+    // (14,642 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    expect(bytes).toBe(13326);
     expect(bytes).toBeLessThan(LAYER_CAP);
     expect(LONG.reduce((n, r) => n + r.learning!.dropped, 0)).toBe(0);
   });

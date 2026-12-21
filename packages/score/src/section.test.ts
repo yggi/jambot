@@ -823,24 +823,26 @@ describe('a part the composer took, written as its `from` line with the band’s
     // bars are its intro and a solo of 12 bars, each the twelve-bar blues taken whole, and a chorus of 8; 96, 50 and 33
     // before, where a section started at the lap's 9th bar took it over)
     // ({ 'harmony whole': 50, 'harmony over': 32, 'bass over': 95, 'lead over': 95, 'drums over': 95, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (56 whole and 38 over before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145: Happy hardcore finds Pop's authentic cadence on offer)
     expect(count([1])).toEqual({
-      'harmony whole': 56,
+      'harmony whole': 57,
       'bass over': 94,
       'lead over': 94,
       'drums over': 94,
-      'harmony over': 38,
+      'harmony over': 37,
     });
     // (85, 65 and 184 before cells v0.31.0, whose Pop adds 8 sections and whose Waltz takes Pop's progressions at seed
     // 2, yggi/cells#947, #764; 45, 30 and 92 at seed 1, before Pop's 4)
     // (89 whole since #761, 91 before, Blues shuffle's twelve-bar blues; 87 and 79 since cells v0.37.0, 89 and 75
     // before, as at seed 1; 87 and 77 of 190 since a section is as long as its progression's lap, #777, 79 of 192 before)
     // ({ 'harmony whole': 87, 'harmony over': 77, 'bass over': 190, 'lead over': 190, 'drums over': 190, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (99 and 89 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect(count([1, 2])).toEqual({
-      'harmony whole': 99,
+      'harmony whole': 100,
       'bass over': 188,
       'lead over': 188,
       'drums over': 188,
-      'harmony over': 89,
+      'harmony over': 88,
     });
   });
 

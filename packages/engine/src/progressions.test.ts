@@ -19,10 +19,11 @@ import {
   progressionText,
   readProgression,
   seedTextOf,
+  buildTheme,
 } from './progressions.ts';
 import { PRESETS } from './style.ts';
 import { fixedStepsOf, variations } from '@yggi/cells/edit';
-import { VAMPS, VAMP_HARM, buildTheme } from './themes.ts';
+import { VAMPS, VAMP_HARM } from './themes.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 const NAMES = Object.keys(METERS) as MeterName[];
@@ -364,7 +365,8 @@ describe('the composer’s ask (#425)', () => {
       'Swing jazz': ['turnaround'],
       'Electro swing': ['minor_swing'],
       Spooky: ['dark_cadence', 'haunted_progression'],
-      'Happy hardcore': ['axis_progression'],
+      // (and since cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145 Pop's authentic cadence)
+      'Happy hardcore': ['axis_progression', 'authentic_cadence'],
       Elektro: ['axis_progression'],
       Baroque: ['fifths_sequence'],
       // (its own, placed at its point, yggi/cells#679; before #761, which reads it, the three equally near and the three
