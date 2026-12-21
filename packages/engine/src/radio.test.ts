@@ -4,7 +4,7 @@ import { SECTION_BARS } from './form.ts';
 import { timeConstant } from './fading.ts';
 import { HISTORY_DECAY } from './history.ts';
 import { type Script, lawBreaks } from './machine.ts';
-import { RADIO, type RadioEnv, type RadioParams, radio, walkRadio } from './radio.ts';
+import { RADIO, type RadioEnv, type RadioParams, radio, walkRadio, walkTempo } from './radio.ts';
 import {
   AXES,
   AXIS_NAMES,
@@ -265,5 +265,31 @@ describe('the radio’s walk', () => {
     expect(keyBars).toBeCloseTo(6.67, 2);
     expect(remembers(RADIO, SECTION_BARS)).toBeGreaterThan(10 * keyBars);
     expect(remembers(scaled(8), 1)).toBeLessThan(keyBars);
+  });
+});
+
+describe('the radio’s tempo, weighed by the drift (#631)', () => {
+  const hot: Style = { ...INITIAL_STYLE, entropy: 1, energy: 0.9 };
+  const sections = Array.from({ length: 64 }, (_, i) => i);
+
+  it('walks as the radio walks the tempo at a drift of 1, and holds it at 0', () => {
+    for (const section of sections) {
+      expect(walkTempo(hot, 5, section)).toBe(walkRadio(hot, 5, section).bpm);
+      expect(walkTempo(hot, 5, section, 1)).toBe(walkRadio(hot, 5, section).bpm);
+      expect(walkTempo(hot, 5, section, 0)).toBe(hot.bpm);
+    }
+  });
+
+  it('moves less the lower the drift, step and lean alike', () => {
+    const reach = (drift: number) =>
+      Math.max(...sections.map((s) => Math.abs(Math.log(walkTempo(hot, 5, s, drift) / hot.bpm))));
+    expect(reach(0.25)).toBeLessThan(reach(0.5));
+    expect(reach(0.5)).toBeLessThan(reach(1));
+    expect(reach(0.25)).toBeLessThanOrEqual((RADIO.step.bpm + RADIO.tempoLean) * 0.25 + 1e-4);
+  });
+
+  it('refuses a drift outside 0 to 1', () => {
+    for (const drift of [-0.1, 1.1, Number.NaN])
+      expect(() => walkTempo(hot, 5, 0, drift), String(drift)).toThrow(/drift/);
   });
 });

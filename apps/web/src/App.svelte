@@ -61,7 +61,7 @@
   // The guides that are notes (#784): this device's active ones, passed to the band it resolves, never sent.
   player.guideLines = () => device.guides.forPlayer();
   // The radio is on the air by default: left alone, the band drifts through style space (#313).
-  player.tuneRadio(true);
+  player.tuneRadio(1);
   /** The screen stays awake while the band plays or counts in, so a tablet on a stand doesn't lock mid-jam. */
   const awake = new Awake(navigator.wakeLock, document);
   $effect(() => awake.hold(player.playing));

@@ -19,9 +19,11 @@
   card holds it, as the meter's (#360), and a preset sets it there too.
   Each preset glows as near as the style heard is to it (`presetGlow`), so a
   style halfway between two lights both. Under them the radio (#313), a
-  switch: on the air, the band drifts through style space by itself a section
-  at a time, and a preset or an axis set is where it drifts on from (#627). A client,
-  which follows its host's radio, has no switch: its header says the radio.
+  slider of its drift (#631), drawn as an axis is: above 0 the band drifts
+  through style space by itself a section at a time, each step weighed by the
+  drift, and a preset or an axis set is where it drifts on from (#627); at 0 it
+  is off the air and the style is held. A client, which follows its host's
+  radio, has no slider: its header says the radio.
 -->
 <script lang="ts">
   import {
@@ -46,16 +48,17 @@
     style: StyleView;
     /** Whether this device sets the style (`Can`'s `set`): a client's host does, and it draws no control. */
     sets?: boolean;
-    /** Whether the radio is on the air (#313). */
-    radio?: boolean;
-    /** Put the radio on the air or take it off; none where nothing tunes it. */
-    ontune?: ((on: boolean) => void) | undefined;
+    /** How far the radio drifts (#313, #631), 0 to 1: 0 off the air. */
+    drift?: number;
+    /** Set the radio's drift, 0 taking it off the air; none where nothing tunes it. */
+    ontune?: ((drift: number) => void) | undefined;
     onintent: (intent: Intent) => void;
     /** A player's, who doesn't set the style: nudge an axis a step, a bias the band leans by from the next section. */
     onnudge?: ((axis: Nudged, by: 1 | -1) => void) | undefined;
   }
 
-  let { track, style, sets = true, radio = false, ontune, onintent, onnudge }: Props = $props();
+  let { track, style, sets = true, drift = 0, ontune, onintent, onnudge }: Props = $props();
+  const radio = $derived(drift > 0);
 
   /** The axis and way this player nudged last, said under the axes until it nudges again. */
   let nudgedLast: { label: string; by: 1 | -1 } | null = $state(null);
@@ -99,21 +102,50 @@
     />
   {/if}
   {#if ontune && sets}
-    <label class="radio">
-      <input
-        type="checkbox"
-        role="switch"
-        aria-label="Radio"
-        checked={radio}
-        onchange={(e) => ontune(e.currentTarget.checked)}
-      />
-      <span class="name">Radio</span>
-      <span class="note"
-        >{radio
-          ? 'Drifting through style space, a section at a time, on from any preset or axis you set.'
-          : 'Holding the style you set.'}</span
+    <div class="axis radio">
+      <Reading label="Radio" value={radio ? `${percent(drift)} %` : 'Off'} />
+      <div class="drag">
+        <Gauge
+          label="Radio drift {percent(drift)} %"
+          from={0}
+          to={1}
+          centre={0}
+          value={drift}
+          fill
+        />
+        <input
+          type="range"
+          min="0"
+          max="100"
+          aria-label="Radio drift"
+          value={percent(drift)}
+          oninput={(e) => ontune(+e.currentTarget.value / 100)}
+        />
+      </div>
+      <Nudge
+        label="Nudge the radio's drift"
+        down={{
+          name: 'Radio drift down',
+          glyph: '−',
+          title: 'Radio drift down a tenth',
+          disabled: drift <= 0,
+        }}
+        up={{
+          name: 'Radio drift up',
+          glyph: '+',
+          title: 'Radio drift up a tenth',
+          disabled: drift >= 1,
+        }}
+        onnudge={(by) => ontune(stepped(drift, by))}
       >
-    </label>
+        held – drifting
+      </Nudge>
+      <p class="note">
+        {radio
+          ? 'Drifting through style space, a section at a time, on from any preset or axis you set.'
+          : 'Off the air: holding the style you set.'}
+      </p>
+    </div>
   {/if}
   <div class="axes">
     {#each AXES as a (a.axis)}
@@ -189,23 +221,8 @@
 </Card>
 
 <style>
-  .radio {
-    display: grid;
-    grid-template-columns: auto auto minmax(0, 1fr);
-    align-items: center;
-    gap: 4px 10px;
-    font-size: 14px;
-  }
-  .radio input {
-    width: 36px;
-    height: 20px;
-    margin: 0;
-    accent-color: var(--teal);
-  }
-  .radio .name {
-    font-weight: 700;
-  }
   .radio .note {
+    margin: 0;
     font-size: 12.5px;
     color: var(--muted);
   }

@@ -101,7 +101,7 @@ if (client) {
 } else await solo(page);
 await openStyle(page);
 await page.getByRole('slider', { name: 'Entropy' }).fill(String(Math.round(entropy * 100)));
-await page.getByRole('switch', { name: 'Radio' }).check();
+await page.getByRole('slider', { name: 'Radio drift' }).fill('100');
 await page.getByRole('button', { name: 'Start the band' }).click();
 if (client) await state(client).filter({ hasText: 'host playing' }).waitFor({ state: 'attached' });
 const started = Date.now();

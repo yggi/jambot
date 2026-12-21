@@ -1,6 +1,6 @@
 import { INITIAL_STYLE, STATION_AXES, type Style, stationAt, walkTempo } from '@jambot/engine';
 import { describe, expect, it } from 'vitest';
-import { type Station, onward, readStation, textOf, tuneIn } from './station.ts';
+import { type Station, onward, readStation, retune, textOf, tuneIn } from './station.ts';
 
 /** The styles of `sections` sections on from `style`, with the station after each. */
 function stations(from: Style, station: Station, sections: number) {
@@ -106,5 +106,41 @@ describe('a radio station in a session, read from a cells text (#313, #617)', ()
       { seed: 1, walked: 3, anchor: { ...kept.anchor, at: 0, entropy: -1 } },
     ])
       expect(readStation(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe('the station’s drift (#631)', () => {
+  it('weighs the tempo’s steps as the text’s: held at 0, the radio’s whole walk at 1', () => {
+    for (const { style } of stations(hot, tuneIn(3, 0), 6).slice(1))
+      expect(style.bpm).toBe(hot.bpm);
+    const whole = stations(hot, tuneIn(3), 6);
+    for (const [i, { style }] of whole.slice(1).entries())
+      expect(style.bpm).toBe(walkTempo(whole[i]!.style, 3, i));
+  });
+
+  it('retuned, keeps its seed and its count, and walks on from where the style is, with no jump', () => {
+    const run = stations(hot, tuneIn(3), 6);
+    const { station, style } = run.at(-1)!;
+    const slower = retune(station, 0.25);
+    expect(slower).toMatchObject({ seed: 3, walked: 6, drift: 0.25, anchor: null });
+    expect(retune(station, 1)).toBe(station);
+    const next = onward(slower, style);
+    expect(next.station.anchor).toMatchObject({ at: 6, point: { harm: style.harm } });
+    for (const axis of STATION_AXES)
+      expect(Math.abs(next.style[axis] - style[axis]), axis).toBeLessThanOrEqual(0.25 * 0.1 + 1e-6);
+  });
+
+  it('moves less the lower the drift', () => {
+    const reach = (drift: number) => {
+      const run = stations(hot, tuneIn(11, drift), 32);
+      return Math.max(...run.map((s) => Math.abs(s.style.harm - hot.harm)));
+    };
+    expect(reach(0)).toBe(0);
+    expect(reach(0.2)).toBeLessThan(reach(1));
+  });
+
+  it('refuses a drift outside 0 to 1', () => {
+    for (const drift of [-0.5, 1.5, Number.NaN])
+      expect(() => retune(tuneIn(1), drift), String(drift)).toThrow(/drift/);
   });
 });

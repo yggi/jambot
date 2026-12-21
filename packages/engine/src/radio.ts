@@ -133,16 +133,28 @@ export function walkRadio(
 
 /**
  * The tempo a section on, as `walkRadio` steps it, every other axis held: the radio's tempo, which stays Jambot's when
- * its other axes are a cells text (decision 037 D6, `station-text.ts`).
+ * its other axes are a cells text (decision 037 D6, `station-text.ts`). The drift (#631), 0 to 1, weighs its step and
+ * its lean as it weighs the text's steps: at 1 the radio's whole walk, at 0 the tempo held.
  */
 export function walkTempo(
   style: Style,
   seed: number,
   section: number,
+  drift = 1,
   params: RadioParams = RADIO,
 ): number {
-  const step = { sync: 0, harm: 0, artic: 0, energy: 0, entropy: 0, mood: 0, bpm: params.step.bpm };
-  return walkRadio(style, seed, section, { ...params, step }).bpm;
+  if (!(drift >= 0 && drift <= 1))
+    throw new Error(`walkTempo: drift ${drift} is not between 0 and 1`);
+  const step = {
+    sync: 0,
+    harm: 0,
+    artic: 0,
+    energy: 0,
+    entropy: 0,
+    mood: 0,
+    bpm: params.step.bpm * drift,
+  };
+  return walkRadio(style, seed, section, { step, tempoLean: params.tempoLean * drift }).bpm;
 }
 
 /** What the radio reads at a section's start. */

@@ -195,6 +195,7 @@ import {
   nudged,
   onward,
   releaseNudges,
+  retune,
   tuneIn,
 } from '@jambot/session';
 import { type Meter, mod, stepsOf } from '@jambot/theory';
@@ -865,15 +866,24 @@ export class Player {
   }
 
   /**
-   * Put the radio on the air or take it off (#313). Tuned in, it holds the
+   * Set the radio's drift (#313, #631), 0 to 1: 0 takes it off the air, and the
+   * style is held exactly; above it, the station walks with its steps weighed
+   * by the drift, 1 the radio's whole walk. Tuned in, or retuned, it holds the
    * style the track is going to until the next section starts, and walks from
    * there. Only this takes it off the air: a preset or an axis a person sets
    * is where the walk goes on from (the owner, #627), since the station keeps
    * no style of its own.
    */
-  tuneRadio(on: boolean) {
-    if (this.mode === 'client' || (this.station !== null) === on) return;
-    this.station = on ? tuneIn(this.#surroundings.seed()) : null;
+  tuneRadio(drift: number) {
+    if (this.mode === 'client' || !(drift >= 0 && drift <= 1)) return;
+    const station =
+      drift === 0
+        ? null
+        : this.station
+          ? retune(this.station, drift)
+          : tuneIn(this.#surroundings.seed(), drift);
+    if (station === this.station) return;
+    this.station = station;
     this.hosting?.station(this.station);
   }
 

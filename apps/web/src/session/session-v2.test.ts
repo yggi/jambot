@@ -160,7 +160,7 @@ describe('a client playing its host’s scores (#553)', () => {
 
   it('plays as its host does while the radio glides the style through the bars, the host sounding its own scores and conducts through its own player (#711)', async () => {
     const { host, client, hosting, following } = await session();
-    host.player.tuneRadio(true);
+    host.player.tuneRadio(1);
     await run([host, client], funkSeconds(FUNK_BARS));
     // (the radio walked: the style glides from the second section on, as in the session soak of #710)
     expect(host.player.station!.walked).toBeGreaterThan(1);
