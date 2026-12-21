@@ -52,6 +52,8 @@ export interface LineKind<N extends { readonly step: number }> {
   readonly varies?: ((text: string) => boolean) | undefined;
   /** Whether its lines are lines of slots, varied at any lap (`FacetRepository.slotted`): a progression's. */
   readonly slotted?: boolean | undefined;
+  /** The steps a bar of its notes counts under a meter: the meter's where none is said; a progression's slots count `SLOT_BAR` under any. */
+  readonly barSteps?: ((meter: Meter) => number) | undefined;
 }
 
 /** A meter's name as cells writes it in `meter("…")`, or null for one cells has no name for. */
@@ -211,7 +213,9 @@ export function lineRepositoryOf<N extends { readonly step: number }>(
           // (a line of a phrase spans the bars its notes do, #580 rung 3)
           bars: Math.max(
             bars,
-            Math.ceil((Math.max(...notes.map((n) => n.step)) + 1) / stepsOf(bench.meter)),
+            Math.ceil(
+              (Math.max(...notes.map((n) => n.step)) + 1) / (kind.barSteps ?? stepsOf)(bench.meter),
+            ),
           ),
           notes: [...notes].sort((a, b) => a.step - b.step),
         });

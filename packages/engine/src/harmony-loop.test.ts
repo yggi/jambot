@@ -493,6 +493,30 @@ describe('the composer varies a progression it tires of, where no song holds it 
   });
 });
 
+describe('a progression filed under any meter reads back as the bars it was filed as (#425)', () => {
+  it('filed on 6/8’s bench, eight bars of slots read back as eight, not as the bars 6/8’s steps would count them, so no bar of its theme is empty', () => {
+    for (const name of ['4/4', '6/8', '3/4', '7/8'] as const) {
+      const meter = METERS[name];
+      // (one repository: what it filed it reads from its round trip, not from cells)
+      const repository = harmonyRepository();
+      const filed = repository.file!(EMPTY_LAYER, {
+        notes: ADA,
+        bench: { meter, meterFragment: 'bar' },
+        point: stylePoint(writtenStyle({ ...SYNTH_POP.style, entropy: 1 })),
+        source: 'Ada',
+        created: 'song 0, bar 0',
+        tags: [HARMONY_TAG],
+      });
+      const read = repository.read(filed.id, meter, filed.layer);
+      expect(read?.bars, name).toBe(SECTION_BARS);
+      expect(
+        barsOf(read!.notes, read!.bars).every((bar) => bar.length > 0),
+        name,
+      ).toBe(true);
+    }
+  });
+});
+
 describe('the composer plays a progression filed as a song’s own theme, never varied, and leaves out one it rejects (#425, #761)', () => {
   const point = stylePoint(writtenStyle({ ...SYNTH_POP.style, entropy: 1 }));
   const seeded = AWAY.file!(EMPTY_LAYER, {
