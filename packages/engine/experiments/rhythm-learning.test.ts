@@ -79,7 +79,8 @@ describe('the Muse files the drummer’s grooves while the radio walks (E38, #40
     // (26,986 before the station's speed and style mixes, #547 step 2b; 27,062 before a worn song rested, step 3)
     // (27,226 sections, the misses 838 to 23, 212 grooves, 23 and 189, 11,585 a groove filed, before the found parts, #540, #643, #644, #646)
     // (27,150 before the radio walked the station's text, #832)
-    expect(count(LEARNED, (r) => r.sections)).toBe(27494);
+    // (27,494 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect(count(LEARNED, (r) => r.sections)).toBe(27493);
     // (1,025 unlearned before the station's mixes, #547 step 2, whose plays hold their drum bar where it lies past the miss)
     // (831 unlearned before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (212 grooves, 22 and 190, the misses 807 to 22, 10,927 a groove filed, before cells v0.37.2's Trip-hop drums, yggi/cells#774)
@@ -91,7 +92,8 @@ describe('the Muse files the drummer’s grooves while the radio walks (E38, #40
     expect([bySource(DRUMMER), bySource(COMPOSER)]).toEqual([18, 202]);
     expect(LEARNED.filter((r) => r.learning!.filings.length).length).toBe(40);
     // (11,541 a groove filed before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect(count(LEARNED, (r) => r.learning!.playedFiled)).toBe(12189);
+    // (12,189 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect(count(LEARNED, (r) => r.learning!.playedFiled)).toBe(12086);
   });
 
   it('reads every groove filed back from cells as it was played or varied, and finds each at its point, at distance 0, from a repository that never saw it', () => {
@@ -124,7 +126,7 @@ describe('the Muse files the drummer’s grooves while the radio walks (E38, #40
     }
   });
 
-  it('moves the share of sections among a run’s 3 most used rhythms by −28.5 points, within 5 with twice its error (cells decision 048)', () => {
+  it('moves the share of sections among a run’s 3 most used rhythms by −27.9 points, within 5 with twice its error (cells decision 048)', () => {
     expect(LEARNED.map((r) => [r.preset, r.seed])).toEqual(
       UNLEARNED.map((r) => [r.preset, r.seed]),
     );
@@ -143,9 +145,11 @@ describe('the Muse files the drummer’s grooves while the radio walks (E38, #40
     // (0.8950 to 0.6146, −28.04 (1.64), before cells v0.37.2's Trip-hop drums, yggi/cells#774)
     // (0.8958 to 0.6136, −28.21 (1.65), before the radio walked the station's text, #832)
     // (0.8757 to 0.5775, −29.82 and 1.93, before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.8778', '0.5931']);
+    // (0.8778 to 0.5931, −28.47 (1.95), before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.8778', '0.5993']);
     // (−28.06 and 1.61 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-28.47', '1.95']);
+    // (−28.47 and 1.95 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-27.85', '1.94']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 

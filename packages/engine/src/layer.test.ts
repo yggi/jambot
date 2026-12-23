@@ -11,7 +11,13 @@ import {
   filedFiles,
   layerBytes,
 } from './layer.ts';
-import { METER_HOLD, MISS_DISTANCE, composedMeter, stylePoint } from './meter-query.ts';
+import {
+  METER_HOLD,
+  MISS_DISTANCE,
+  type StylePoint,
+  composedMeter,
+  stylePoint,
+} from './meter-query.ts';
 import { type PlanCarried, type PlanEnv, planner } from './plan.ts';
 import { onward, tuneIn } from './station.ts';
 import {
@@ -227,37 +233,37 @@ describe('the composer learns each meter it keeps, a use at the section’s poin
   });
 
   it('moves a border by what it learned: a meter kept reaches a fifth farther, no more', () => {
-    // Along the line from 4/4's point to 5/4's, once 4/4 was kept at its point. (4/4 held at that point alone: cells
-    // places it at several, since v0.24.0 one near this line, and a use raises only the point that found it. And held
-    // as a point, not the area its style's name gives it: a use is learned as a point, and since cells v0.40.0 a query
-    // just past an area's edge is nearer than the centre, blended over a reach, cells decision 145, so there the area
-    // is nearer than the point learned and learning moves no border, yggi/cells#1276.)
-    const held = meterRepository(
-      METER_FRAGMENTS.map((f) => {
-        if (f.id !== 'bar') return f;
-        const { point, weight, facet } = f.association[0]!;
-        return {
-          ...f,
-          association: [{ point, weight, ...(facet === undefined ? {} : { facet }) }],
-        };
-      }),
-    );
+    // Along the line from 4/4's point to 5/4's, once 4/4 was kept at its point. cells places 4/4 at several, and a use
+    // raises only the place that found it, the area its style's name gives it with it (yggi/cells#1276): that place
+    // reaches 1.2 times as far, 4/4's others as far as they did.
     const [a, b] = [seedPoint('bar').point, seedPoint('odd_meter').point];
     const along = (t: number) =>
       Object.fromEntries(
         Object.keys(a).map((axis) => [axis, a[axis]! + t * (b[axis]! - a[axis]!)]),
       );
+    /** 4/4 held at some of its places alone, and how far it lies from a point there. */
+    const heldAt = (places: (typeof METER_FRAGMENTS)[number]['association']) => {
+      const repository = meterRepository(
+        METER_FRAGMENTS.map((f) => (f.id === 'bar' ? { ...f, association: places } : f)),
+      );
+      return (point: StylePoint) => repository.query(point).find((f) => f.id === 'bar')!.distance;
+    };
+    const places = METER_FRAGMENTS.find((f) => f.id === 'bar')!.association;
+    const [fromLearned, fromOthers] = [heldAt(places.slice(0, 1)), heldAt(places.slice(1))];
     const learned = planned({ ...SYNTH_POP, ...a }, EMPTY_LAYER, 3).at(-1)!.layer!;
     expect(learned.points.map((p) => [p.id, p.weight])).toEqual([['bar', 1.2]]);
     let flips = 0;
     for (const t of range(201).map((i) => i / 200)) {
-      const found = held.query(along(t));
-      const [nearest, own] = [found[0]!.distance, found.find((f) => f.id === 'bar')!.distance];
-      const first = held.query(along(t), learned)[0]!.id;
+      const point = along(t);
+      const found = METER_REPOSITORY.query(point);
+      const other = found.find((f) => f.id !== 'bar')!;
+      const first = METER_REPOSITORY.query(point, learned)[0]!.id;
       if (first !== found[0]!.id) flips++;
-      // 4/4 is first wherever it lies within 1.2 times the nearest's distance, and nowhere else.
-      if (own < 1.2 * nearest - 1e-9) expect(first, `at ${t}`).toBe('bar');
-      else if (own > 1.2 * nearest + 1e-9) expect(first, `at ${t}`).toBe(found[0]!.id);
+      // 4/4 is first wherever its learned place lies within 1.2 times the nearest other meter's distance, or another of
+      // its places nearer than that one, and nowhere else.
+      const own = Math.min(fromLearned(point) / 1.2, fromOthers(point));
+      if (own < other.distance - 1e-9) expect(first, `at ${t}`).toBe('bar');
+      else if (own > other.distance + 1e-9) expect(first, `at ${t}`).toBe(other.id);
     }
     expect(flips).toBeGreaterThan(0);
   });

@@ -1,15 +1,19 @@
 // tooling/style-source.ts over its cases, then over Jambot's source (#596).
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { presetsOf, restated } from './style-source.ts';
 
 const root = join(import.meta.dirname, '..');
-const STYLES = readFileSync(
-  join(root, 'packages/engine/node_modules/@yggi/cells/fragments/styles/01-styles.md'),
-  'utf8',
-);
+/** Cells' library of styles, as the engine resolves it: the pin the presets are read from. */
+const { STYLES } = (await import(
+  pathToFileURL(
+    createRequire(join(root, 'packages/engine/package.json')).resolve('@yggi/cells/library'),
+  ).href
+)) as { STYLES: Parameters<typeof presetsOf>[0] };
 const presets = presetsOf(STYLES);
 
 /** The one place each is written on purpose: the typed list of the axes (style.ts), and the score's frozen spelling. */
