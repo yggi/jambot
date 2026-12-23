@@ -4,8 +4,7 @@ import { tick } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import App from './App.svelte';
 import { fakeAudioContext } from './audio/fake-context.ts';
-import { SILENCE_FADE } from './audio/output.ts';
-import { Device, FADE_OUT } from './device.svelte.ts';
+import { FADE_OUT } from './device.svelte.ts';
 import { CLIENT_KEY } from './session/storage.ts';
 
 /** The first output's details opened, from its head in the patch. */
@@ -147,14 +146,7 @@ describe('the app', () => {
           return fake.context;
         }),
       );
-      let faded = () => {};
-      const quiet = vi
-        .spyOn(Device.prototype, 'quiet')
-        .mockReturnValue(new Promise((resolve) => (faded = resolve)));
-      onTestFinished(() => {
-        quiet.mockRestore();
-        vi.unstubAllGlobals();
-      });
+      onTestFinished(() => void vi.unstubAllGlobals());
       await renderBand();
       await fireEvent.click(screen.getByRole('button', { name: 'Start the band' }));
       await waitFor(() => expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument());
@@ -164,18 +156,16 @@ describe('the app', () => {
       // The band plays on while it fades: the door has not come yet.
       expect(screen.queryByRole('button', { name: 'Solo' })).toBeNull();
       expect(bus()[0]!.gain.events.at(-1)).toEqual(['setTargetAtTime', 0, 0, FADE_OUT / 4]);
-      // Then the band is silenced, and the volume and the door wait until the silence has faded what still rings (#842).
-      const hush = fake.gains.find((g) => g.connections.includes(bus()[0]))!;
-      await waitFor(() => expect(quiet).toHaveBeenCalledOnce(), { timeout: 2000 });
-      expect(hush.gain.events.at(-1)).toEqual(['setTargetAtTime', 0, 0, SILENCE_FADE]);
-      expect(bus()[0]!.gain.events.at(-1)).toEqual(['setTargetAtTime', 0, 0, FADE_OUT / 4]);
-      expect(screen.queryByRole('button', { name: 'Solo' })).toBeNull();
-      faded();
       expect(
         await screen.findByRole('button', { name: 'Solo' }, { timeout: 2000 }),
       ).toBeInTheDocument();
-      // What plays next opens at the volume again, not at the silence the fade left.
-      expect(bus().at(-1)!.gain.events.at(-1)).toEqual(['setValueAtTime', 0.8, 0]);
+      // Silent until the next play (#842), which opens at the volume again, not at the silence the fade left.
+      expect(bus().at(-1)!.gain.events.at(-1)).toEqual(['setTargetAtTime', 0, 0, FADE_OUT / 4]);
+      await fireEvent.click(screen.getByRole('button', { name: 'Solo' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Start the band' }));
+      await waitFor(() =>
+        expect(bus().at(-1)!.gain.events.at(-1)).toEqual(['setValueAtTime', 0.8, 0]),
+      );
     });
 
     it('keeps the volume a person set, on both sides of the door', async () => {

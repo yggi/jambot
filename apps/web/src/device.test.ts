@@ -7,7 +7,7 @@ import {
   installMidi,
   uninstallMidi,
 } from '@yggi/webmidi/testing';
-import { BUS_GAIN, SILENCE_FADE } from './audio/output.ts';
+import { BUS_GAIN } from './audio/output.ts';
 import { fakeAudioContext } from './audio/fake-context.ts';
 import {
   AS_PLAYED,
@@ -27,15 +27,7 @@ import {
   type PlaysChoice,
 } from '@yggi/webmidi/core';
 import { BINDING_KINDS } from '@yggi/webmidi/panels';
-import {
-  CONNECT_WAIT,
-  Device,
-  FADE_IN,
-  FADE_OUT,
-  QUIET,
-  VOLUME_KEY,
-  taper,
-} from './device.svelte.ts';
+import { CONNECT_WAIT, Device, FADE_IN, FADE_OUT, VOLUME_KEY, taper } from './device.svelte.ts';
 import { BAND } from './midi/patch.ts';
 
 /** A device on a fake audio context, and the gain that is its current bus. */
@@ -114,7 +106,7 @@ describe('the fades in and out of a session', () => {
     expect(bus().gain.events.at(-1)).toEqual(['setTargetAtTime', BUS_GAIN * 0.25, 0, FADE_IN / 4]);
   });
 
-  it('fades out over its time before it says it is done, and puts the volume back for what plays next', async () => {
+  it('fades out over its time before it says it is done, and leaves the volume to what plays next', async () => {
     const { device: d, bus } = device();
     d.clockOf();
     let done = false;
@@ -125,16 +117,13 @@ describe('the fades in and out of a session', () => {
     await vi.advanceTimersByTimeAsync(1);
     await fading;
     expect(done).toBe(true);
-    // What rings under the silence after it has faded to nothing by the time the volume may come back (#842).
-    expect(Math.exp(-QUIET / SILENCE_FADE)).toBeLessThan(0.0001);
-    let quiet = false;
-    const quieting = d.quiet().then(() => (quiet = true));
-    await vi.advanceTimersByTimeAsync(QUIET * 1000 - 1);
-    expect(quiet).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    await quieting;
+    const faded = [...bus().gain.events];
     d.restore();
-    expect(bus().gain.events.at(-1)).toEqual(['setValueAtTime', BUS_GAIN, 0]);
+    // Silent still (#842), a volume moved meanwhile too: the next note opens at it.
+    d.volume = 0.5;
+    expect(bus().gain.events).toEqual(faded);
+    d.clockOf().base.play('drums', 36, 100, 1, 0.1);
+    expect(bus().gain.events.at(-1)).toEqual(['setValueAtTime', BUS_GAIN * 0.25, 0]);
   });
 });
 

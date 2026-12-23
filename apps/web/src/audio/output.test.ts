@@ -52,6 +52,44 @@ describe('the built-in synth’s level', () => {
     output.play('drums', 36, 100, 3, 0.1);
     expect(hush.gain.events.at(-1)).toEqual(['setTargetAtTime', 1, 2.99, 0.002]);
   });
+
+  it('stays at the level a fade left until the next note, which opens at the level told, once (#842)', async () => {
+    const { fake, output, bus } = synth();
+    await output.resume();
+    output.level!(0, 0.5);
+    fake.context.currentTime = 1;
+    output.silence();
+    const faded = [...bus().gain.events];
+    output.opensAt!(0.5);
+    expect(bus().gain.events).toEqual(faded);
+    fake.context.currentTime = 2;
+    output.play('drums', 36, 100, 3, 0.1);
+    expect(bus().gain.events).toEqual([...faded, ['setValueAtTime', BUS_GAIN * 0.5, 2]]);
+    output.play('bass', 40, 100, 3, 1);
+    expect(bus().gain.events).toHaveLength(faded.length + 1);
+  });
+
+  it('opens a click at the level told too', async () => {
+    const { output, bus } = synth();
+    await output.resume();
+    output.opensAt!(0.5);
+    output.click!('downbeat', 1, 1);
+    expect(bus().gain.events).toEqual([['setValueAtTime', BUS_GAIN * 0.5, 0]]);
+  });
+
+  it('opens at a level glided to meanwhile, still silent until the note; a level set at once takes its place', async () => {
+    const { output, bus } = synth();
+    await output.resume();
+    output.opensAt!(0.5);
+    output.level!(0.25, 0.1);
+    expect(bus().gain.events).toEqual([]);
+    output.play('drums', 36, 100, 1, 0.1);
+    expect(bus().gain.events).toEqual([['setValueAtTime', BUS_GAIN * 0.25, 0]]);
+    output.opensAt!(0.5);
+    output.level!(0, 0);
+    output.play('drums', 36, 100, 2, 0.1);
+    expect(bus().gain.events.slice(1)).toEqual([['setValueAtTime', 0, 0]]);
+  });
 });
 
 describe('the built-in synth’s notes, pressed into cells’ voices', () => {

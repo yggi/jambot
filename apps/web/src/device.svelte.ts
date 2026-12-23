@@ -23,7 +23,7 @@
  */
 
 import { bandOutput } from './audio/band-output.ts';
-import { type Output, SILENCE_FADE, webAudioOutput } from './audio/output.ts';
+import { type Output, webAudioOutput } from './audio/output.ts';
 import {
   KEYS,
   type ClockOffset,
@@ -70,8 +70,6 @@ import type { Part } from '@jambot/engine';
 /** How long, in seconds, the band takes to come in when a session is joined, and to go when it is left. */
 export const FADE_IN = 1.5;
 export const FADE_OUT = 0.5;
-/** How long, in seconds, a silence takes to fade what rang on (`SILENCE_FADE`): ten time constants, e⁻¹⁰ of it left. */
-export const QUIET = 10 * SILENCE_FADE;
 /** A volume moved glides, so its step is no click. */
 const GLIDE = 0.1;
 
@@ -242,17 +240,9 @@ export class Device {
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   }
 
-  /**
-   * Wait until the silence that ended what played has faded it (`QUIET`): what a fade out turned down still rings
-   * under it, and the volume back before that would bring it back up (#842).
-   */
-  async quiet() {
-    await new Promise((resolve) => setTimeout(resolve, QUIET * 1000));
-  }
-
-  /** The volume back at once, once nothing sounds (`quiet`): what plays next opens at it. */
+  /** The volume back for what plays next: silent until its first note, which opens at it (`Output.opensAt`, #842). */
   restore() {
-    this.#base?.level?.(taper(this.#volume), 0);
+    this.#base?.opensAt?.(taper(this.#volume));
   }
 
   /** The output pair's estimate, or null before anything needed the clocks. */

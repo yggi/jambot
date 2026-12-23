@@ -157,6 +157,7 @@ export function bandOutput(
     heard: () => offset.heard(),
     resume: () => base.resume(),
     level: (gain, seconds) => base.level?.(gain, seconds),
+    opensAt: (gain) => base.opensAt?.(gain),
     // The style is the built-in synth's alone: MIDI sends notes, and the device makes the sound.
     style: (style, seconds) => base.style?.(style, seconds),
     play(part, note, velocity, seconds, duration) {

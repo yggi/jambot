@@ -39,7 +39,7 @@ import type { Fragment, Meta, QueryOptions } from '@yggi/cells/repository';
 import { SECTION_BARS } from './form.ts';
 import type { LearnedLayer } from './layer.ts';
 import { METER_HOLD, MISS_DISTANCE, type StylePoint } from './meter-query.ts';
-import { type Boredom, type Lineage, lineageOf, wantsVariation } from './novelty.ts';
+import { type Boredom, type Lineage, lineageOf, rejectedOf, wantsVariation } from './novelty.ts';
 import { type Stream, draw, nameKey } from './random.ts';
 
 /** What a fragment must fit: the section's meter, and the meter fragment it came from, where it came from one. */
@@ -335,6 +335,12 @@ export const placeIn = (layer: LearnedLayer, facet: string, id: string): number 
     .findIndex((f) => f.fragment.id === id);
 
 /**
+ * How many variations the composer draws of a fragment, at most, for one it hasn't rejected (#844). With half of a
+ * fragment's variations rejected, all of them land on those at 1 section in 256.
+ */
+export const VARIATION_DRAWS = 8;
+
+/**
  * The novelty ladder where a member's fragment is found (#411, #414,
  * `novelty.ts`): the lineage its family belongs to (cells' `familyOf`), a seed's or
  * one the layer filed; where the composer is bored enough to vary it, one
@@ -344,7 +350,10 @@ export const placeIn = (layer: LearnedLayer, facet: string, id: string): number 
  * varies it as the band will and another member's filings don't move the
  * draw; filed in the layer at the section's point, on its bench, by the
  * composer, created at the section's first bar, naming the fragment it
- * varies and how (`by`), and played in its place. The fragment and the
+ * varies and how (`by`), and played in its place. A variation that is a
+ * fragment the composer has rejected, note for note (cells files an equal
+ * text as the fragment it is), is what it tired of, so it is drawn again, up
+ * to `VARIATION_DRAWS` times, and past them the fragment repeats (#844). The fragment and the
  * layer as they were, and no lineage, where the section found none, or a
  * seed's where the repository files nothing. A fragment whose lap is more
  * than a bar isn't varied, but for a line of slots (`slotted`, a progression),
@@ -377,23 +386,30 @@ export function climbedFigure<R extends { readonly bars: number }, C>(
   if (!read || (read.bars !== 1 && !repository.slotted)) return { id, layer, playing: lineage };
   const position = filedHere ? placeIn(layer, facet, id) : -1;
   const drawKey = position === -1 ? nameKey(id) : position;
-  const variation = repository.vary!(id, bench, draw(at.seed, stream, drawKey), layer);
-  if (!variation) return { id, layer, playing: lineage };
-  const { by, ...content } = variation;
-  const filed = repository.file!(layer, {
-    ...(content as unknown as C),
-    bench,
-    point: at.point,
-    source: COMPOSER,
-    created: `song ${at.seed}, bar ${at.start ?? at.index * SECTION_BARS}`,
-    tags: at.tags,
-    varies: id,
-    by,
-  });
-  const grooves = lineage.grooves.includes(filed.id)
-    ? lineage.grooves
-    : [...lineage.grooves, filed.id];
-  return { id: filed.id, layer: filed.layer, playing: { ...lineage, grooves } };
+  const rejected = rejectedOf(boredom);
+  for (let k = 0; k < VARIATION_DRAWS; k++) {
+    // (the first draw keyed as it is alone, so drawing again moves no variation that stands)
+    const drawn = draw(at.seed, stream, drawKey, ...(k === 0 ? [] : [k]));
+    const variation = repository.vary!(id, bench, drawn, layer);
+    if (!variation) break;
+    const { by, ...content } = variation;
+    const filed = repository.file!(layer, {
+      ...(content as unknown as C),
+      bench,
+      point: at.point,
+      source: COMPOSER,
+      created: `song ${at.seed}, bar ${at.start ?? at.index * SECTION_BARS}`,
+      tags: at.tags,
+      varies: id,
+      by,
+    });
+    if (filed.held && rejected.includes(filed.id)) continue;
+    const grooves = lineage.grooves.includes(filed.id)
+      ? lineage.grooves
+      : [...lineage.grooves, filed.id];
+    return { id: filed.id, layer: filed.layer, playing: { ...lineage, grooves } };
+  }
+  return { id, layer, playing: lineage };
 }
 
 /** What a source played over a section, as the Muse heard it: each bar's, as the member's ear reads it. */

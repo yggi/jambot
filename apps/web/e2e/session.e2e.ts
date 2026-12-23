@@ -664,19 +664,22 @@ test('a session joined comes in on a fade, not at full volume, and leaving fades
   );
 
   // Leaving fades the band out: it plays on while it does, and the door comes once it is quiet.
-  const leaving = record(client, 3000);
+  const leaving = record(client, 2500);
   const clicked = Date.now();
   await end(client, 'Leave session', 'Yes, leave');
   await expect(client.getByRole('button', { name: 'Solo', exact: true })).toBeVisible();
   expect(Date.now() - clicked).toBeGreaterThanOrEqual(400);
+  // Counted from the fade the page asked of the master, not from the click, whose way through the dialog takes its own
+  // time: half a second of fade, then nothing that still rings is raised again, since the master waits for the next
+  // play (#842).
   const { began: from, samples: after } = await leaving;
-  // The volume comes back for what plays next only once nothing sounds: from then on nothing is heard (#842).
-  const back = (await masterCalls(client)).findLast((c) => c.kind === 'set' && c.value > 0);
-  expect(back, 'the volume is put back at the door').toBeDefined();
-  expect(back!.at).toBeGreaterThan(from);
-  const silent = after.filter((s) => s.t >= back!.at - from).map((s) => s.level);
-  expect(silent.length).toBeGreaterThan(20);
-  expect(Math.max(...silent)).toBeLessThan(0.0005);
+  const asked = await masterCalls(client);
+  const fall = asked.findLast((c) => c.kind === 'target' && c.value === 0);
+  expect(fall, 'the master falls on a time constant').toBeDefined();
+  expect(asked.filter((c) => c.at > fall!.at)).toEqual([]);
+  const quiet = after.filter((s) => s.t > fall!.at - from + 1000).map((s) => s.level);
+  expect(quiet.length).toBeGreaterThan(20);
+  expect(Math.max(...quiet)).toBeLessThan(0.0005);
 });
 
 test('one tap does not end a session: closing or leaving asks first', async ({ page, context }) => {

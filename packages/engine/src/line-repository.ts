@@ -187,6 +187,9 @@ export function lineRepositoryOf<N extends { readonly step: number }>(
         ]);
         return { layer: cappedLayer(used), id: seed.id, held: true };
       }
+      // (a composer's variation whose text a fragment holds already is answered as that fragment, a use of it, by cells'
+      // `fileFragment`: `climbedFigure` draws again where that one is rejected, so a line the ladder tired of never
+      // returns as another's variation, #844)
       // (a line given as its text, a form over the seed's motifs, is filed as it; any other is stated from its notes)
       const text = given ?? kind.text(notes, stepsOf(bench.meter));
       const filed = fileFragment(cells, layer, {
