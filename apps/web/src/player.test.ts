@@ -2031,6 +2031,58 @@ describe('the band through cells (#399, #469)', () => {
     expect(await following(player)).toEqual(['begin']);
   });
 
+  it('keeps its texts’ worker warm in a session, from its opening and between its songs, so a song’s first bars find it warm, and lets it go with the session', async () => {
+    const { world, s } = surroundings();
+    // (whether the worker is up, as `WorkerJobs` makes one once and ends it)
+    let warm = false;
+    const texts: SectionTexts = {
+      ...inlineTexts(),
+      begin: () => void (warm = true),
+      end: () => void (warm = false),
+    };
+    const player = new Player({ ...s, texts: () => texts });
+    const opened = player.prepareWithin();
+    expect(warm).toBe(true);
+    world.resolve();
+    await opened;
+
+    player.follow({ judged: () => {}, played: () => {}, forget: () => {}, skew: () => 0 });
+    expect(warm).toBe(true);
+    const song = {
+      seed: 3,
+      start: world.currentTime + 2,
+      track: holding(INITIAL_STYLE),
+      swing: holdingSwing(STRAIGHT),
+      tempoMeter: METERS['4/4'],
+    };
+    void player.followScores(song, [], []);
+    world.resolve();
+    await settle();
+    expect(player.playing).toBe(true);
+    player.halt();
+    expect(warm).toBe(true);
+    player.unfollow();
+    expect(warm).toBe(false);
+
+    // A host's likewise, let go as it closes where nothing plays, else with the song it plays on alone.
+    player.mode = 'host';
+    void player.start();
+    world.resolve();
+    await settle();
+    player.halt();
+    expect(warm).toBe(true);
+    player.alone();
+    expect(warm).toBe(false);
+    player.mode = 'host';
+    void player.start();
+    world.resolve();
+    await settle();
+    player.alone();
+    expect(warm).toBe(true);
+    player.halt();
+    expect(warm).toBe(false);
+  });
+
   it('a host plays cells’ events as a band alone does and tells its session each text it takes as a score, which it gives a client joining mid-song (#446, #553)', async () => {
     const [alone, hosting] = [await played(SECTIONS_3), await played(SECTIONS_3, { host: true })];
     const { readout } = hosting.player.shadow;

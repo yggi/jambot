@@ -326,7 +326,12 @@
     comingIn = false;
     sessions.forget();
     if (hostSession.session !== null) sessions.end();
-    if (player.playing) await device.fadeOut();
+    if (player.playing) {
+      await device.fadeOut();
+      player.halt();
+      // (the door waits for it too, so nothing joined or started there meets the volume on its way back)
+      await device.quiet();
+    }
     sessions.end();
     player.halt();
     device.restore();

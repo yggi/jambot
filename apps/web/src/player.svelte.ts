@@ -1257,6 +1257,8 @@ export class Player {
    * song's start waits for it by itself.
    */
   async prepareWithin(wait = OUTPUT_WAIT): Promise<void> {
+    // A session is opening: the first song's texts are built, or its host's scores read, by a worker already warm.
+    this.shadow.prepare();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const ready = this.prepare().then(() => {});
     const patience = new Promise<void>((resolve) => (timer = setTimeout(resolve, wait)));
@@ -1588,11 +1590,17 @@ export class Player {
     this.players = players;
   }
 
-  /** Play alone again. */
+  /** Out of a session: with nothing playing, the worker it kept warm for its next song is let go. */
+  alone() {
+    this.mode = 'solo';
+    if (this.status === 'stopped') this.shadow.end();
+  }
+
+  /** Play alone again, following no host. */
   unfollow() {
     this.halt();
     this.#follow = null;
-    this.mode = 'solo';
+    this.alone();
     this.skew = 0;
     this.track = holding(INITIAL_STYLE);
     this.#mixTempo = 1;
@@ -1634,6 +1642,8 @@ export class Player {
     this.countStep = null;
     if (!wasPlaying) return;
     this.shadow.end();
+    // (a session's next song is its host's to start: its first text finds the worker warm)
+    if (this.mode !== 'solo') this.shadow.prepare();
     this.hearing?.end();
     this.#stopTicker?.();
     this.#stopFrames?.();

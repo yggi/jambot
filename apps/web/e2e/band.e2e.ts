@@ -1,5 +1,6 @@
 import { type Page, expect, test } from '@playwright/test';
 import {
+  LEAD,
   CLICK,
   FRAME,
   type Start,
@@ -148,14 +149,12 @@ test('plays every event once', async ({ page }) => {
 /**
  * How far a note heard may lie from its time, MIDI's (#802): 1 ms, the bound today's timing checks hold a beat to
  * (#367). Cells' player starts a key on the frame at or after its time, so a note is heard within a frame of it where
- * it reached the player before the player had rendered its frame: pressed at least `LEAD` ahead of the context's clock
- * (the ring and a block, 2560 frames at 44.1 kHz, `LEAD_FRAMES` in `src/audio/output.ts`, and 10 ms for the message).
+ * it reached the player before the player had rendered its frame: pressed at least `LEAD` ahead of the context's clock.
  * One pressed later, where the page stalled past it, is heard as late as it was pressed, as MIDI sends it then. And
  * where the worklet played quanta late, as silence (a rig's compile, yggi/cells#1188), the notes the player had laid
  * are heard late by them: those are counted, up to `LATE_QUANTA` over the 8 bars.
  */
 const ONSET_BOUND = 0.001;
-const LEAD = 2560 / 44100 + 0.01;
 /** The render quanta the worklet may play late over 8 bars: 32, 93 ms of silence at 44.1 kHz, a few restyles' worth under the checks' load. */
 const LATE_QUANTA = 32;
 

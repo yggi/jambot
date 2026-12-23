@@ -378,7 +378,7 @@ export class HostSession implements BridgeWire {
     this.#player.session = null;
     this.#player.playerId = null;
     this.#player.players = {};
-    this.#player.mode = 'solo';
+    this.#player.alone();
     this.session = null;
     this.code = null;
     this.guests = [];
