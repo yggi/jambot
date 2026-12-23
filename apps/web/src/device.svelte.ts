@@ -240,9 +240,9 @@ export class Device {
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
   }
 
-  /** The volume back at once, once nothing sounds: what plays next opens at it. */
+  /** The volume back for what plays next: silent until its first note, which opens at it (`Output.opensAt`, #842). */
   restore() {
-    this.#base?.level?.(taper(this.#volume), 0);
+    this.#base?.opensAt?.(taper(this.#volume));
   }
 
   /** The output pair's estimate, or null before anything needed the clocks. */
