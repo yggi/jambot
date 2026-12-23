@@ -103,7 +103,8 @@ describe('the band learns the meters it keeps while the radio walks (E34, #398)'
   it('adds 0.6 points to the share of sections among a run’s 3 most used meters, within 5 with twice its error (cells decision 048)', () => {
     // The same walks, each run paired with its own unlearned: a meter learned may last other than the one it replaced, so the hours hold other counts of sections.
     expect(LEARNED.map((r) => [r.preset, r.seed])).toEqual(RUNS.map((r) => [r.preset, r.seed]));
-    expect(LEARNED.reduce((n, r) => n + r.sections, 0)).toBe(27490);
+    // (27,490 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect(LEARNED.reduce((n, r) => n + r.sections, 0)).toBe(27489);
     const { before, after, added, error } = lockIn(RUNS, LEARNED);
     if (process.env.E34_REPORT) console.log({ before, after, added, error });
     expect([before.toFixed(4), after.toFixed(4)]).toEqual(['0.9553', '0.9616']);
@@ -118,8 +119,9 @@ describe('the band learns the meters it keeps while the radio walks (E34, #398)'
   // at the next section, where it is back 7 times at Synth-pop's area edge, as the walk unlearned)
   // (311 times, back 7, before the radio walked its station's cells text, #832)
   // (344 times, back 10, all at Synth-pop's edge, before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-  it('changes the meter 317 times in 120 hours, never back at the next section, and misses never: learning reaches farther', () => {
-    expect(LEARNED.reduce((n, r) => n + r.changes.length, 0)).toBe(317);
+  it('changes the meter 313 times in 120 hours, never back at the next section, and misses never: learning reaches farther', () => {
+    // (317 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect(LEARNED.reduce((n, r) => n + r.changes.length, 0)).toBe(313);
     expect(LEARNED.flatMap(wentBack)).toEqual([]);
     expect(LEARNED.reduce((n, r) => n + r.missed, 0)).toBe(0);
   });

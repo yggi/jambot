@@ -156,8 +156,9 @@ describe('what the lean can reach: the band’s entropy from 0 to 1, and restles
       // 0.828, 0.719 and 0.623 at the first, third and last before cells v0.37.0, where a style's name carries its area,
       // cells decision 132; 0.717 at the third before cells v0.38.0, where a progression's cadence is read from its
       // chords, yggi/cells#948; 0.781, 0.718 and 0.622 at the last three before a ghost kept to the 8ths under swung
-      // 8ths, #345; 0.829, 0.783, 0.72 and 0.628 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    ).toEqual([0.836, 0.788, 0.722, 0.63]);
+      // 8ths, #345; 0.829, 0.783, 0.72 and 0.628 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20;
+      // 0.722 and 0.63 at the last two before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    ).toEqual([0.836, 0.788, 0.723, 0.631]);
     for (const preset of new Set(held.open.map((r) => r.preset))) {
       const of = (runs: RegulatedRun[]) =>
         against(
@@ -194,8 +195,9 @@ describe('the controller closed (E45, #237)', () => {
     // before a ghost kept to the 8ths under swung 8ths, #345, within it too)
     // ([ 0.169, 0.609, 0.725, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (0.156 open before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145, within the ±0.03)
+    // (0.597 closed before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
     expect([held.open, held.closed, held.top].map((r) => fixed(insideOf(r)))).toEqual([
-      0.153, 0.597, 0.716,
+      0.153, 0.6, 0.716,
     ]);
     // (0.211 and 0.688 walked over 128 bars before #655; 0.212 and 0.688 before the station's rotation, #547 rung 5;
     // 0.216 and 0.672 before cells v0.29.0; 0.2 and 0.669 before cells v0.30.0; 0.2 and 0.678 before cells v0.31.0,
@@ -261,8 +263,9 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     // (0.198, 0.604 and 0.635 over 96 bars of the chain's sections before #655; 0.181, 0.628 and 0.634 before the station's rotation, #547 rung 5; 0.188, 0.628 and 0.625 before cells v0.29.0; 0.616 closed before the station's mixes, #547 step 2; 0.166, 0.625 and 0.634 before cells v0.30.0; 0.616 on the page before cells v0.31.0; 0.184, 0.619 and 0.631 before the found parts, #540, #643, #644, #646; 0.172, 0.603 and 0.625 before the harmony ladder varied a progression, #761; 0.169 open before a mode's vamps drawn in the order cells' ask gives them, #761; 0.172, 0.606 and 0.622 before cells v0.37.0, where a style's name carries its area, cells decision 132; 0.628 closed before cells v0.38.0, where a progression's cadence is read from its chords, yggi/cells#948; 0.613 and 0.631 before a ghost kept to the 8ths under swung 8ths, #345)
     // ([ 0.169, 0.6, 0.609, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (0.156 open before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (0.597 closed before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
     expect([held.open, held.page, held.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.153, 0.575, 0.597,
+      0.153, 0.575, 0.6,
     ]);
     // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761; 0.659 at the page before the tables' secondary dominant was a written stack, #761; 0.181 and 0.7 open and closed before a mode's vamps drawn in the order cells' ask gives them, #761; 0.194 and 0.662 open and at the page before cells v0.37.0, where a style's name carries its area, cells decision 132)
     // (0.678 and 0.681 at the page and closed before a ghost kept to the 8ths under swung 8ths, #345)

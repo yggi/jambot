@@ -22,7 +22,7 @@ const all = (runs: readonly StationRun[], of: 'playsAtRest' | 'restLengths') =>
   runs.flatMap((r) => r[of]).toSorted((a, b) => a - b);
 
 describe('the station, 3 hours a run (E47, #547)', () => {
-  it('runs every preset at both seeds, held and walked: 31,576 sections each way, 4,654 and 4,652 songs started', () => {
+  it('runs every preset at both seeds, held and walked: 31,576 sections each way, 4,654 and 4,656 songs started', () => {
     // (4,695 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145: what a walk finds moves just past an area's edge)
     // (46 runs and 30,270 sections each way before v0.31.0)
     expect([held.length, walked.length]).toEqual([48, 48]);
@@ -31,7 +31,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // before cells v0.37.0, where a style's name carries its area, cells decision 132)
     // (4,557 walked before the radio walked its station's cells text, #832)
     // (4,653 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'starts'), sum(walked, 'starts')]).toEqual([4654, 4652]);
+    // (4,652 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'starts'), sum(walked, 'starts')]).toEqual([4654, 4656]);
   });
 
   it('never plays a song twice in a row', () => {
@@ -49,7 +50,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // ([545, 1021] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (1,026 walked before the radio walked its station's cells text, #832)
     // (1,093 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1089]); // (1,090 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (1,089 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'made'), sum(walked, 'made')]).toEqual([545, 1087]); // (1,090 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([sum(held, 'overCap'), sum(walked, 'overCap')]).toEqual([0, 0]);
   });
 
@@ -59,11 +61,13 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // ([27751, 24286] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (24,249 walked, and 3,485 lead lines, 4 unread, before the radio walked its station's cells text, #832)
     // (23,982 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24007]); // (24,092 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (24,007 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'themesCompared'), sum(walked, 'themesCompared')]).toEqual([27751, 24030]); // (24,092 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([sum(held, 'themesDiffering'), sum(walked, 'themesDiffering')]).toEqual([0, 0]);
     // ([4072, 3490] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (3,546 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3549]); // (3,591 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (3,549 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'leadsCompared'), sum(walked, 'leadsCompared')]).toEqual([4072, 3555]); // (3,591 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([sum(held, 'leadsDiffering'), sum(walked, 'leadsDiffering')]).toEqual([0, 0]);
     // (walked, a play of a 7/8 song back from its rest whose filed line no longer reads, so another plays; 6 before
     // v0.30.0, 4 before the found parts, 1 before cells v0.37.0, where a style's name carries its area, cells decision
@@ -83,7 +87,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // ([3163, 1287] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (3,157 and 1,288 walked, 2.09, before the radio walked its station's cells text, #832: its draws fit better)
     // ([3152, 1476] walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3161, 1477]); // ([3160, 1503] before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (3,161 and 1,477 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(walked, 'draws'), sum(walked, 'nearest')]).toEqual([3163, 1477]); // ([3160, 1503] before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([sum(held, 'draws'), sum(held, 'nearest')]).toEqual([4109, 1157]);
     // (2.39 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     // The ratios within 0.03 of 2.32 walked and 2.16 held, not to two decimals (#788): with the same draws and the same
@@ -94,7 +99,7 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     for (const runs of [held, walked]) expect(ratio(runs)).toBeGreaterThanOrEqual(1.2);
   });
 
-  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,075 of 3,563 walked (0.30), at 0.3', () => {
+  it('mixes a song played again as often as the entropy says: 1,125 of 4,109 plays held (0.27), 1,089 of 3,569 walked (0.31), at 0.3', () => {
     // (1,108 of 3,605 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     // (1,127 of 4,086 and 1,117 of 3,835 before step 3; 1,068 of 3,933 and 983 of 3,360 before v0.30.0; 1,095 of 3,966
     // and 1,021 of 3,429 before v0.31.0; 3,552 plays walked before the found parts; 3,557 before the harmony ladder varied a progression, #761; 3,556 before v0.35.0; 1,038 of 3,557 walked before cells v0.37.0, where a style's name carries its area, cells decision 132)
@@ -102,7 +107,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // ([3536, 1045] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (1,044 of 3,531 before the radio walked its station's cells text, #832)
     // ([3560, 1076] walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3563, 1075]);
+    // (1,075 of 3,563 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(walked, 'replays'), sum(walked, 'mixed')]).toEqual([3569, 1089]);
     for (const runs of [held, walked])
       expect(Math.abs(sum(runs, 'mixed') / sum(runs, 'replays') - 0.3)).toBeLessThan(0.04);
   });
@@ -115,7 +121,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // ([3168, 2545] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (2,541 walked compared and 1,159 rejected before the radio walked its station's cells text, #832)
     // (2,527 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2532]); // (2,545 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (2,532 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'versionsCompared'), sum(walked, 'versionsCompared')]).toEqual([3168, 2530]); // (2,545 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     // (one walked under cells v0.40.0 before a variation that is a rejected fragment was drawn again, #844: the ladder's variation of tiptoe's bass was the
     // root bass note for note, a line the station had rejected)
     expect([sum(held, 'versionsDiffering'), sum(walked, 'versionsDiffering')]).toEqual([0, 0]);
@@ -124,7 +131,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // (1,608 and 1,157 before cells v0.37.2, whose Trip-hop drums weigh 1, not 0.5, yggi/cells#774)
     // ([1616, 1152] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (1,156 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1607, 1161]); // ([1616, 1130] before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (1,607 held and 1,161 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'versionsRejected'), sum(walked, 'versionsRejected')]).toEqual([1603, 1166]); // ([1616, 1130] before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
   });
 
   it('makes every new mix differ from its original in what it changes, and keeps at most MIXES_KEPT mixes a song', () => {
@@ -132,7 +140,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // ([941, 991] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (990 walked before the radio walked its station's cells text, #832)
     // (1,033 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'mixesMade'), sum(walked, 'mixesMade')]).toEqual([941, 1031]); // (1,060 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (1,031 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'mixesMade'), sum(walked, 'mixesMade')]).toEqual([941, 1039]); // (1,060 walked before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([sum(held, 'mixesSame'), sum(walked, 'mixesSame')]).toEqual([0, 0]);
     expect(Math.max(...RUNS.map((r) => r.mostMixes))).toBe(MIXES_KEPT);
   });
@@ -155,7 +164,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // station's cells text, #832)
     // ({ style: 283, speed: 300, key: 337, groove: 303 } before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     // ({ style: 285, speed: 276, key: 302, groove: 319 } walked before a variation that is a rejected fragment was drawn again, #844)
-    expect(changed(walked)).toEqual({ style: 287, speed: 277, key: 299, groove: 316 });
+    // ({ style: 287, speed: 277, key: 299, groove: 316 } before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect(changed(walked)).toEqual({ style: 286, speed: 290, key: 297, groove: 322 });
     expect([sum(held, 'speedsOutside'), sum(walked, 'speedsOutside')]).toEqual([0, 0]);
     expect([sum(held, 'sectionsMarked'), sum(walked, 'sectionsMarked')]).toEqual([31576, 31576]);
     expect([sum(held, 'marksDiffering'), sum(walked, 'marksDiffering')]).toEqual([0, 0]);
@@ -171,7 +181,8 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // (495 walked, after 3 to 14 plays, 276 back for 152 to 221 sections, before the radio walked its station's cells
     // text, #832)
     // (534 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'rests'), sum(walked, 'rests')]).toEqual([170, 533]);
+    // (533 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'rests'), sum(walked, 'rests')]).toEqual([170, 527]);
     const span = (xs: readonly number[]) => [xs[0], xs[Math.floor((xs.length - 1) / 2)], xs.at(-1)];
     expect(span(all(held, 'playsAtRest'))).toEqual([5, 8, 22]);
     expect(span(all(walked, 'playsAtRest'))).toEqual([3, 4, 13]);
@@ -181,17 +192,20 @@ describe('the station, 3 hours a run (E47, #547)', () => {
     // area, cells decision 132)
     // ([108, 279] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (270 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'returns'), sum(walked, 'returns')]).toEqual([108, 271]);
+    // (271 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'returns'), sum(walked, 'returns')]).toEqual([108, 272]);
     expect(span(all(held, 'restLengths'))).toEqual([161, 176, 213]);
-    expect(span(all(walked, 'restLengths'))).toEqual([159, 176, 222]);
+    // (176 the median before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect(span(all(walked, 'restLengths'))).toEqual([159, 177, 222]);
     expect([sum(held, 'restingStarts'), sum(walked, 'restingStarts')]).toEqual([0, 0]);
   });
 
-  it('brings a rested song back where it fits: walked, 56 come back where the radio has left them and leave at once as the songs on air are trimmed; held, none', () => {
+  it('brings a rested song back where it fits: walked, 55 come back where the radio has left them and leave at once as the songs on air are trimmed; held, none', () => {
     // (62 before v0.30.0; 49 before v0.31.0; 53 before the found parts)
     // ([0, 52] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (55 before the radio walked its station's cells text, #832)
     // (57 walked before a variation that is a rejected fragment was drawn again, #844)
-    expect([sum(held, 'leftOnReturn'), sum(walked, 'leftOnReturn')]).toEqual([0, 56]); // (63 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
+    // (56 walked before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sum(held, 'leftOnReturn'), sum(walked, 'leftOnReturn')]).toEqual([0, 55]); // (63 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
   });
 });

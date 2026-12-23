@@ -131,7 +131,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (3,019 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (8,533 and 2,996 before the radio walked the station's text, #832)
     // (3,279 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([sections, mostUsed]).toEqual([8592, 3305]);
+    // (3,305 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sections, mostUsed]).toEqual([8592, 3293]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -145,7 +146,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (−19.48 and 1.44 before cells v0.37.0, where a style's name carries its area, yggi/cells decision 132)
     // (−19.66 and 1.48 before the radio walked the station's text, #832)
     // (−19.00 and 1.56 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-18.46', '1.47']);
+    // (−18.46 and 1.47 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-18.62', '1.45']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 
@@ -158,7 +160,8 @@ describe('the bass on the radio’s walk, learning (E41, #423)', () => {
     // (100 before the found parts, #540, #643, #644, #646)
     // (103 before the radio walked the station's text, #832)
     // (98 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([FILED.length, by(BASSIST), by(COMPOSER)]).toEqual([101, 0, 101]);
+    // (101 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([FILED.length, by(BASSIST), by(COMPOSER)]).toEqual([100, 0, 100]);
     for (const run of LEARNED)
       for (const { id } of run.lineFilings.filter((f) => !f.held))
         expect(linesFiled(run.learning!.layer).map((f) => f.fragment.id)).toContain(id);

@@ -9,26 +9,11 @@ export interface PresetPoint {
   readonly values: readonly number[];
 }
 
-/** The presets in cells' library of styles, read from its text (`fragments/styles/01-styles.md`): each `&id map=style … axis=n …`. */
-export function presetsOf(text: string): PresetPoint[] {
-  return [...text.matchAll(/^&(\w+) map=style\b(.*)$/gm)].map((m) => {
-    // (an axis is a number, or an area by its ends whose centre is the point: `sync=0.15..0.45`, cells decision 132)
-    const named = [
-      ...m[2]!.matchAll(
-        /(?:^|\s)([a-z]+)=(-?(?:\d+(?:\.\d+)?|\.\d+))(?:\.\.(-?(?:\d+(?:\.\d+)?|\.\d+)))?(?=\s|$)/g,
-      ),
-    ].filter(([, k]) => k !== 'step');
-    return {
-      id: m[1]!,
-      axes: named.map(([, k]) => k!),
-      values: named.map(([, , v, hi]) =>
-        hi === undefined
-          ? parseFloat(v!)
-          : Math.round(((parseFloat(v!) + parseFloat(hi)) / 2) * 1e9) / 1e9,
-      ),
-    };
-  });
-}
+/** The presets of cells' library of styles (`STYLES`), each point's axes in cells' order: however its text writes them, as numbers, as areas or as another style's sum. */
+export const presetsOf = (
+  styles: readonly { readonly id: string; readonly point: Readonly<Record<string, number>> }[],
+): PresetPoint[] =>
+  styles.map(({ id, point }) => ({ id, axes: Object.keys(point), values: Object.values(point) }));
 
 /** What a source restates: a preset's point (its values, consecutive, as numbers written in order) or the axes' list. */
 export interface Restated {

@@ -77,7 +77,8 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // ([8533, 2841, 8049] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([8533, 2956, 8208] before the radio walked the station's text, #832)
     // (3,043 and 8,255 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([sections, mostUsed, fromRepository]).toEqual([8592, 3054, 8269]);
+    // (3,054 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sections, mostUsed, fromRepository]).toEqual([8592, 3041, 8269]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -93,7 +94,8 @@ describe('the harmony on the radio’s walk, learning (E43, #425)', () => {
     // (['-0.96', '1.50'] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (−3.32 and 1.59 before the radio walked the station's text, #832)
     // (−5.86 and 1.92 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-7.44', '1.84']);
+    // (−7.44 and 1.84 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-7.73', '1.82']);
     expect(added + 2 * error).toBeLessThanOrEqual(5);
   });
 });
@@ -148,7 +150,8 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // ([8530, 2959] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([8530, 2922] before the radio walked the station's text, #832)
     // (2,935 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([sections, mostUsed]).toEqual([8592, 2917]);
+    // (2,917 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([sections, mostUsed]).toEqual([8592, 2911]);
     expect(share).toBeLessThan(0.6);
   });
 
@@ -170,7 +173,8 @@ describe('the harmony on the radio’s walk, a player playing progressions one s
     // (['-7.25', '2.30'] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (−12.09 and 2.03 before the radio walked the station's text, #832)
     // (−11.78 and 2.00 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
-    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-12.59', '1.89']);
+    // (−12.59 and 1.89 before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    expect([added.toFixed(2), error.toFixed(2)]).toEqual(['-12.55', '1.90']);
   });
 
   it('files the player’s progressions under the player’s name, each reading back as filed', () => {
