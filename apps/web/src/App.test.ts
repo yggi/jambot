@@ -159,8 +159,13 @@ describe('the app', () => {
       expect(
         await screen.findByRole('button', { name: 'Solo' }, { timeout: 2000 }),
       ).toBeInTheDocument();
-      // What plays next opens at the volume again, not at the silence the fade left.
-      expect(bus().at(-1)!.gain.events.at(-1)).toEqual(['setValueAtTime', 0.8, 0]);
+      // Silent until the next play (#842), which opens at the volume again, not at the silence the fade left.
+      expect(bus().at(-1)!.gain.events.at(-1)).toEqual(['setTargetAtTime', 0, 0, FADE_OUT / 4]);
+      await fireEvent.click(screen.getByRole('button', { name: 'Solo' }));
+      await fireEvent.click(screen.getByRole('button', { name: 'Start the band' }));
+      await waitFor(() =>
+        expect(bus().at(-1)!.gain.events.at(-1)).toEqual(['setValueAtTime', 0.8, 0]),
+      );
     });
 
     it('keeps the volume a person set, on both sides of the door', async () => {

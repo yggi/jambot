@@ -318,7 +318,8 @@
   /**
    * Close the session, leave it, or go back from solo to the lobby. What a
    * reload would come back to is forgotten at once, and a host's clients are
-   * told; the band fades out, and the volume is back for what plays next.
+   * told; the band fades out, and it stays silent until the next play, which
+   * opens at the volume.
    */
   async function leave() {
     if (leaving) return;

@@ -106,7 +106,7 @@ describe('the fades in and out of a session', () => {
     expect(bus().gain.events.at(-1)).toEqual(['setTargetAtTime', BUS_GAIN * 0.25, 0, FADE_IN / 4]);
   });
 
-  it('fades out over its time before it says it is done, and puts the volume back for what plays next', async () => {
+  it('fades out over its time before it says it is done, and leaves the volume to what plays next', async () => {
     const { device: d, bus } = device();
     d.clockOf();
     let done = false;
@@ -117,8 +117,13 @@ describe('the fades in and out of a session', () => {
     await vi.advanceTimersByTimeAsync(1);
     await fading;
     expect(done).toBe(true);
+    const faded = [...bus().gain.events];
     d.restore();
-    expect(bus().gain.events.at(-1)).toEqual(['setValueAtTime', BUS_GAIN, 0]);
+    // Silent still (#842), a volume moved meanwhile too: the next note opens at it.
+    d.volume = 0.5;
+    expect(bus().gain.events).toEqual(faded);
+    d.clockOf().base.play('drums', 36, 100, 1, 0.1);
+    expect(bus().gain.events.at(-1)).toEqual(['setValueAtTime', BUS_GAIN * 0.25, 0]);
   });
 });
 

@@ -52,6 +52,13 @@ export interface Output {
    */
   level?(gain: number, seconds: number): void;
   /**
+   * The level the next note or click opens at, once a fade has left what
+   * played quiet: until that note the level stays where it is, so nothing
+   * still ringing comes back at full (#842). A `level` glided to before that
+   * note is the level it opens at instead; one set at once takes its place.
+   */
+  opensAt?(gain: number): void;
+  /**
    * The metronome's click of a weight at a time on the clock, at a gain from
    * 0 to 1. Only the built-in synth sounds it: never MIDI, so it is heard on
    * this device alone.
@@ -222,6 +229,8 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
   hush.connect(bus);
   /** Whether a silence closed the hush, so the next note opens it. */
   let closed = false;
+  /** The level the next note opens the bus at (`opensAt`), or null where it plays at the bus's own. */
+  let nextLevel: number | null = null;
   let shell: LivePlayer | null = null;
   let opening: Promise<void> | null = null;
   /** The player's second at the context's second 0: the worklet's clock, as it last said. */
@@ -314,6 +323,11 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     seconds: number,
     duration?: number,
   ) => {
+    // (at the press, not the note's time: after a silence the hush holds the bus's input shut until the note)
+    if (nextLevel !== null) {
+      bus.gain.setValueAtTime(BUS_GAIN * nextLevel, ctx.currentTime);
+      nextLevel = null;
+    }
     if (!shell || offset === null) {
       waiting.push(() => {
         const now = ctx.currentTime + LEAD_FRAMES / ctx.sampleRate;
@@ -378,8 +392,14 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       outputLatency: ctx.outputLatency ?? null,
     }),
     level(gain, seconds) {
-      if (seconds <= 0) bus.gain.setValueAtTime(BUS_GAIN * gain, ctx.currentTime);
+      if (seconds <= 0) {
+        nextLevel = null;
+        bus.gain.setValueAtTime(BUS_GAIN * gain, ctx.currentTime);
+      } else if (nextLevel !== null) nextLevel = gain;
       else bus.gain.setTargetAtTime(BUS_GAIN * gain, ctx.currentTime, seconds / 4);
+    },
+    opensAt(gain) {
+      nextLevel = gain;
     },
     style: (style, seconds) => restyle(style, seconds),
     play(part, note, velocity, seconds, duration) {
