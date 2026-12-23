@@ -458,9 +458,17 @@ export class Shadow {
   }
 
   /**
+   * Start where the texts are built ahead of the song, so its first text finds it warm: a session's, whose clients
+   * read each score only once its host has built it, and have the same count-in for both.
+   */
+  prepare() {
+    this.#texts.begin();
+  }
+
+  /**
    * A song starts: what was stated for the last is forgotten, and what was
    * counted is kept, since the page opened; where its texts are built starts,
-   * warming while the band counts in.
+   * where nothing has yet (`prepare`), warming while the band counts in.
    */
   reset(from: TextsFrom = 'asked') {
     this.#from = from;

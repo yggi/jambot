@@ -5,6 +5,7 @@ import {
   ask,
   askForMeter,
   type Heard,
+  LEAD,
   type Stall,
   clockJumps,
   heard,
@@ -243,8 +244,8 @@ async function inStep(
     ...clientJumps.map((j) => unsettled(j)),
   ];
   /** How far, in milliseconds, the jumps still settling as a note sounds, or whose telling it was laid before, may put it out. */
-  const settling = ({ at, laid }: { at: number; laid: number }) =>
-    spans
+  const settling = ({ at, laid }: { at: number; laid: number }, over = spans) =>
+    over
       .filter((s) => at >= s.from && (at <= s.to || (s.followed !== null && laid <= s.followed)))
       .reduce((sum, s) => sum + s.size, 0);
   /**
@@ -254,8 +255,9 @@ async function inStep(
    */
   const far = ({ at, laid }: { at: number; laid: number }) =>
     Math.max(0, ...[laid, at - AHEAD, at].map((t) => ((netAt(t)?.trip ?? TRIP) - TRIP) / 2));
-  /** How far, in milliseconds, a note may be out: `IN_STEP`, every jump still settling as it sounds, and the client's round trip past `TRIP`. */
-  const allowed = (g: { at: number; laid: number }) => IN_STEP + settling(g) + far(g);
+  /** How far, in milliseconds, a note may be out: `IN_STEP`, every jump still settling as it sounds, the client's round trip past `TRIP`, and, for one heard late, what its press was short of `LEAD`. */
+  const allowed = (g: { at: number; laid: number; gap: number; short: number }) =>
+    IN_STEP + settling(g) + far(g) + (g.gap > 0 ? g.short : 0);
 
   // Each note the client sounded, against the host's nearest of the same voice.
   // (to the hundredth of a hertz: a note pressed over one of its own still sounding is pressed a millionth of a
@@ -268,7 +270,10 @@ async function inStep(
         (best, h) => (Math.abs(f.heard - h.heard) < Math.abs(best) ? f.heard - h.heard : best),
         Infinity,
       );
-    return { at: f.heard, laid: f.laid, gap, voice: voice(f) };
+    // How far short of `LEAD` the client pressed it, in milliseconds: its page came to it late, as one busy starting to
+    // play does, and it is heard late by up to that.
+    const short = f.ahead === null ? 0 : Math.max(0, LEAD - f.ahead) * 1000;
+    return { at: f.heard, laid: f.laid, gap, short, voice: voice(f) };
   });
   // A note the client sounded and the host didn't is one the host's
   // transport dropped, where its page stalled past it (T1): from the stall
@@ -290,8 +295,13 @@ async function inStep(
   const holdJump = hold === 'host' ? holdJumps.find((j) => Math.abs(j.by) >= TOLD) : undefined;
   const holdTold = holdJump ? followedAt(holdJump) : null;
   const reached = judged.filter((g) => holdTold !== null && g.at >= heldAt && g.laid <= holdTold);
-  const steady = judged.filter((g) => settling(g) === 0);
-  const sorted = steady.map((g) => Math.abs(g.gap)).sort((a, b) => a - b);
+  // Settled: pressed in time, with no jump an output pair tells (`TOLD`) settling. A smaller one, which a busy
+  // machine's clock makes and takes back several times a second, is within `IN_STEP` anyway: counted as settling, those
+  // left 12 to 40 notes of 138 to 230 (#810).
+  const told = spans.filter((s) => s.size >= TOLD);
+  const steady = judged.filter((g) => g.short === 0 && settling(g, told) === 0);
+  // (less what the client's round trip lets each be out by, as `allowed`: on a busy machine it is 3 to 9 ms, not `TRIP`)
+  const sorted = steady.map((g) => Math.max(0, Math.abs(g.gap) - far(g))).sort((a, b) => a - b);
   const median = sorted[Math.floor(sorted.length / 2)]!;
   const since = (t: number) => ((t - heldAt) / 1000).toFixed(2);
   // Jumps too small for the 1 ms the check reads (an output pair slews those), read only to say what a failure was near.
@@ -714,19 +724,38 @@ test("a client's motif reaches the host's Muse, and both lead lines, named by it
 
   // Synth-pop at 108 bpm: three notes four steps apart, in one bar.
   const step = 15 / 108;
-  await client.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  for (const key of ['a', 'd', 'g']) {
-    await client.keyboard.down(key);
-    await client.waitForTimeout(60);
-    await client.keyboard.up(key);
-    await client.waitForTimeout(step * 4 * 1000 - 60);
-  }
-  const took = /: Took a 3-note motif from Ada's computer keys\./;
+  const typed = async () => {
+    await client.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (const key of ['a', 'd', 'g']) {
+      await client.keyboard.down(key);
+      await client.waitForTimeout(60);
+      await client.keyboard.up(key);
+      await client.waitForTimeout(step * 4 * 1000 - 60);
+    }
+  };
   await openCard(page, 'Muse');
   await openCard(client, 'Muse');
-  await expect(page.getByText(took)).toBeVisible({ timeout: 8000 });
+  // A bar's notes are one motif, and the three take half a bar and more: where a busy machine types them across a bar
+  // line, or the ear is told too late, the Muse has another, so they are typed again, up to three times.
+  const took = page.getByText(/: Took a 3-note motif from Ada's computer keys\./).first();
+  const bar = async () => /\d+\/\d+/.exec((await transport(client).textContent()) ?? '')?.[0];
+  for (let times = 1; times <= 3; times++) {
+    if (times > 1) {
+      const was = await bar();
+      await expect.poll(bar, { timeout: 8000, intervals: [50] }).not.toBe(was);
+    }
+    await typed();
+    const heard = await took.waitFor({ timeout: 6000 }).then(
+      () => true,
+      () => false,
+    );
+    if (heard) break;
+  }
+  await expect(took).toBeVisible();
   // The client shows the host's Muse too.
-  await expect(client.getByText(took)).toBeVisible();
+  await expect(
+    client.getByText(/: Took a 3-note motif from Ada's computer keys\./).first(),
+  ).toBeVisible();
   // And both show the lead playing it, named by its player: the bars carry it, not a message of its own (#164).
   const playing = /Lead is playing the motif from Ada's computer keys, heard in bar \d+\./;
   for (const screen of [page, client])

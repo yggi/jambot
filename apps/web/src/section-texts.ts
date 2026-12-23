@@ -10,7 +10,8 @@
  * of a worker that runs it (`off-clock.ts`): the worker is made as a song
  * starts (`begin`) and warmed with a text of its own while the band counts
  * in, so the first section's text compiles warm, and it ends with the song
- * (`end`), as the ticker's does. `inlineTexts` runs the job on the thread that asks,
+ * (`end`), as the ticker's does; a session keeps one warm from its opening and
+ * between its songs (`Shadow.prepare`). `inlineTexts` runs the job on the thread that asks,
  * answering before `ask` returns: what the tests and a player without a
  * worker use.
  *
@@ -284,7 +285,7 @@ export function warmSection(): readonly unknown[] {
 
 /** Where a section's text is built, compiled and played: the band through cells' side of it. */
 export interface SectionTexts {
-  /** A song starts. */
+  /** A song starts, or a session opens: where one has begun already, nothing. */
   begin(): void;
   /**
    * Build, compile and play the bars as one text, and `answer` with what cells plays, once; with this page's `guides`

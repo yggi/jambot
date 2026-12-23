@@ -317,6 +317,13 @@ export const workers = (page: Page) =>
     () => (window as unknown as { workers: { running: number; made: number } }).workers,
   );
 
+/**
+ * How long, in seconds, before its time a key must be pressed to be heard at it: the ring and a block, 2560 frames at
+ * 44.1 kHz (`LEAD_FRAMES` in `src/audio/output.ts`), and 10 ms for the message. One pressed later is heard late by up
+ * to what it lacks.
+ */
+export const LEAD = 2560 / 44100 + 0.01;
+
 /** A sound source started, and when it was heard. */
 export interface Heard extends Start {
   /**
