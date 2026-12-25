@@ -201,6 +201,7 @@ async function inStep(
   const hosted = hostedAll.filter((n) => n.heard <= horizon + 50);
   const followed = followedAll.filter((n) => n.heard <= horizon);
   const hostStalls = await stalls(page);
+  const clientStalls = await stalls(client);
   const net = await networkReadings(client);
   /** The client's network pair as it read at `t`: its best round trip bounds its offset to half of it (#509). */
   const netAt = (t: number) => net.findLast((n) => n.wall <= t);
@@ -271,9 +272,9 @@ async function inStep(
         Infinity,
       );
     // How far short of `LEAD` the client pressed it, in milliseconds: its page came to it late, as one busy starting to
-    // play does, and it is heard late by up to that.
+    // play does, and it is heard late by up to that (#854). `steady` below asks that most are pressed in time.
     const short = f.ahead === null ? 0 : Math.max(0, LEAD - f.ahead) * 1000;
-    return { at: f.heard, laid: f.laid, gap, short, voice: voice(f) };
+    return { at: f.heard, laid: f.laid, gap, short, ahead: f.ahead, voice: voice(f) };
   });
   // A note the client sounded and the host didn't is one the host's
   // transport dropped, where its page stalled past it (T1): from the stall
@@ -315,7 +316,7 @@ async function inStep(
     `${wide.length} out by 50 ms or more in a jump${hold === 'host' ? `, ${reached.length} of them the hold could reach` : ''}; ` +
     `${steady.length} settled: median ${median.toFixed(2)} ms, worst ${sorted.at(-1)!.toFixed(2)} ms; ` +
     `clocks jumped ${jumps.map((s) => `${s.by.toFixed(1)} ms at ${since(s.at)} s`).join(', ')} from the hold; ` +
-    `out past what is allowed: ${out.map((g) => `${g.voice} ${g.gap.toFixed(1)} at ${since(g.at)} s, past ${allowed(g).toFixed(1)}, the client's best round trip ${netAt(g.at)?.trip?.toFixed(1)} ms, laid ${(g.at - g.laid).toFixed(0)} ms before it sounded, the trip then ${netAt(g.laid)?.trip?.toFixed(1)} ms`).join('; ') || 'none'}; ` +
+    `out past what is allowed: ${out.map((g) => `${g.voice} ${g.gap.toFixed(1)} at ${since(g.at)} s, past ${allowed(g).toFixed(1)}, the client's best round trip ${netAt(g.at)?.trip?.toFixed(1)} ms, pressed ${g.ahead === null ? 'by no press the probe knows' : `${(g.ahead * 1000).toFixed(0)} ms ahead, ${g.short.toFixed(1)} ms short`}, laid ${(g.at - g.laid).toFixed(0)} ms before it sounded, the trip then ${netAt(g.laid)?.trip?.toFixed(1)} ms`).join('; ') || 'none'}; ` +
     `jumps over 0.3 ms within a second of a note out: ${
       fine
         .filter((j) => out.some((g) => Math.abs(j.at - g.at) <= 1000))
@@ -324,7 +325,13 @@ async function inStep(
     }; ` +
     `the client's skew followed the host's jumps ${hostJumps.map((j) => `${j.by.toFixed(1)} ms at ${since(j.at)} s after ${followedAfter(j)}`).join(', ') || 'none'}; ` +
     `the client's best round trip ${trips.length ? `${Math.min(...trips).toFixed(1)} to ${Math.max(...trips).toFixed(1)} ms` : 'unread'}; ` +
-    `the host's stalls ${hostStalls.map((s) => `${since(s.from)} to ${since(s.to)} s`).join(', ')}`;
+    `the host's stalls ${hostStalls.map((s) => `${since(s.from)} to ${since(s.to)} s`).join(', ')}; ` +
+    `the client's within a second of a note out ${
+      clientStalls
+        .filter((s) => out.some((g) => s.from <= g.at + 1000 && s.to >= g.at - 1000))
+        .map((s) => `${since(s.from)} to ${since(s.to)} s`)
+        .join(', ') || 'none'
+    }`;
   console.log(summary);
   // Each fault met its path: the stall dropped host notes the client
   // played, and the wide hold put notes 50 ms or more out, where the band played any it could reach.

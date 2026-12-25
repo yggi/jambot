@@ -168,6 +168,13 @@ interface Held {
   readonly to: number;
 }
 
+/** A key as the probe keeps it until it is heard: the second it was asked for, when it was pressed and how far ahead (`ProbedOnset`). */
+interface KeyPress {
+  readonly seconds: number;
+  readonly laid: number;
+  readonly ahead: number;
+}
+
 /** How far apart, in semitones, a second key of one pitch is pressed while the first still sounds: inaudible. */
 const EPSILON = 1e-6;
 
@@ -241,8 +248,20 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
   let held: Held[] = [];
   const probe = (globalThis as Record<string, unknown>)[PROBE] as ProbedOnset[] | undefined;
   const pressed = (globalThis as Record<string, unknown>)[PRESSED] as Asked[] | undefined;
-  /** Where the probe listens, each key pressed by its voice and the player's frame it falls on, with the second asked. */
-  const asked = new Map<string, { seconds: number; laid: number; ahead: number; keys: number }>();
+  /**
+   * Where the probe listens, the keys pressed by their voice and the player's frame each falls on, in the order pressed
+   * (a chord's fall on one).
+   */
+  const asked = new Map<string, KeyPress[]>();
+  const fallsOn = (at: string, p: KeyPress) => asked.set(at, [...(asked.get(at) ?? []), p]);
+  /** The key pressed that an onset is heard of, taken: each is heard once. */
+  const pressOf = (o: ShellHeardOnset) => {
+    const at = `${o.voice}@${o.frame}`;
+    const [first, ...rest] = asked.get(at) ?? [];
+    if (rest.length > 0) asked.set(at, rest);
+    else asked.delete(at);
+    return first;
+  };
   const frameOf = (seconds: number) => Math.ceil(seconds * ctx.sampleRate - 1e-6);
 
   /** The player's second a second on the context's clock is heard at. */
@@ -280,8 +299,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       setInterval(() => {
         const taken = performance.now();
         for (const o of shell?.onsets() ?? []) {
-          const at = `${o.voice}@${o.frame}`;
-          const was = asked.get(at);
+          const was = pressOf(o);
           probe.push({
             ...o,
             taken,
@@ -291,8 +309,6 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
             context: ctx,
             late,
           });
-          // (a chord's keys fall on one frame of one voice: each is heard, then the next)
-          if (was && --was.keys <= 0) asked.delete(at);
         }
       }, 20);
     while (offset === null) {
@@ -314,6 +330,30 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       .catch((e: unknown) => {
         console.error('jambot: cells’ live player did not open', e);
       }));
+
+  /**
+   * Where the probe listens, keep a press for the onset heard of it. One that reached the player after it had rendered
+   * its frame falls on the next frame it renders, which the player answers before it tells that onset: kept there, so a
+   * note heard late still says what it was asked for and how late it was pressed (#854).
+   */
+  const probed = (
+    voice: string,
+    from: number,
+    keyPress: KeyPress,
+    answer: ReturnType<LivePlayer['press']>,
+  ) => {
+    if (!probe) return;
+    const frame = frameOf(from);
+    const at = `${voice}@${frame}`;
+    fallsOn(at, keyPress);
+    void answer.then(({ frame: fell }) => {
+      if (fell === null || fell <= frame) return;
+      const rest = (asked.get(at) ?? []).filter((p) => p !== keyPress);
+      if (rest.length > 0) asked.set(at, rest);
+      else asked.delete(at);
+      fallsOn(`${voice}@${fell}`, keyPress);
+    });
+  };
 
   /** Press a key into a voice from a second on the context's clock, let go at its end where it has one. */
   const press = (
@@ -349,17 +389,9 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
       hush.gain.setTargetAtTime(1, Math.max(ctx.currentTime, seconds - 0.01), 0.002);
     }
     const from = toPlayer(seconds);
-    if (probe) {
-      const at = `${voice}@${frameOf(from)}`;
-      asked.set(at, {
-        seconds,
-        laid: performance.now(),
-        ahead: seconds - ctx.currentTime,
-        keys: (asked.get(at)?.keys ?? 0) + 1,
-      });
-    }
+    const keyPress = { seconds, laid: performance.now(), ahead: seconds - ctx.currentTime };
     if (duration === undefined || key === undefined) {
-      void shell.press(voice, key, velocity, from);
+      probed(voice, from, keyPress, shell.press(voice, key, velocity, from));
       return;
     }
     const to = from + duration;
@@ -368,7 +400,7 @@ export function webAudioOutput(open: OpenShell = openShell): Output {
     let k = key;
     while (held.some((h) => h.voice === voice && h.key === k && h.to > from)) k += EPSILON;
     held.push({ voice, key: k, from, to });
-    void shell.press(voice, k, velocity, from);
+    probed(voice, from, keyPress, shell.press(voice, k, velocity, from));
     void shell.release(voice, k, to);
   };
 
