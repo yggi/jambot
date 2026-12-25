@@ -1,7 +1,14 @@
 import { INITIAL_STYLE, PRESETS } from '@jambot/engine';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakeAudioContext, fakeShell } from './fake-context.ts';
-import { BUS_GAIN, type OpenShell, SILENCE_FADE, webAudioOutput } from './output.ts';
+import {
+  BUS_GAIN,
+  type OpenShell,
+  PROBE,
+  type ProbedOnset,
+  SILENCE_FADE,
+  webAudioOutput,
+} from './output.ts';
 import { rigOf } from './rig.ts';
 
 /** A synth on a fake context and a fake shell; its bus the gain that feeds the compressor. */
@@ -18,7 +25,7 @@ function synth(ahead = 0) {
   const output = webAudioOutput(open);
   const bus = () => fake.gains.find((g) => g.connections.includes(fake.compressors[0]))!;
   const asked = (kind: string) => calls.filter((c) => c[0] === kind).map((c) => c.slice(1));
-  return { fake, output, bus, calls, asked };
+  return { fake, output, bus, calls, asked, shell };
 }
 
 describe('the built-in synth’s level', () => {
@@ -178,6 +185,60 @@ describe('the built-in synth’s notes, pressed into cells’ voices', () => {
     expect(asked('release').slice(2)).toEqual([
       ['bassV', -20, 2],
       ['bassV', -17, 2.5],
+    ]);
+  });
+});
+
+describe('what the probe hears', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  /** A probed synth at 1 s whose player has rendered up to `rendered`: a key before it falls there, as cells' does. */
+  async function probed(rendered: number) {
+    vi.useFakeTimers();
+    const onsets: ProbedOnset[] = [];
+    vi.stubGlobal(PROBE, onsets);
+    const { fake, output, shell } = synth();
+    const rate = fake.context.sampleRate;
+    const laid: { voice: string; frame: number; time: number }[] = [];
+    shell.press = async (voice, _key, _velocity, at) => {
+      const frame = Math.max(rendered, Math.ceil(at! * rate - 1e-6));
+      laid.push({ voice, frame, time: frame / rate });
+      return { ok: true, frame };
+    };
+    shell.onsets = () => laid.splice(0) as unknown as ReturnType<typeof shell.onsets>;
+    await output.resume();
+    fake.context.currentTime = 1;
+    const hear = async () => {
+      await vi.advanceTimersByTimeAsync(20);
+      return onsets.map((o) => [o.voice, o.asked, o.ahead?.toFixed(3), o.time > o.asked! + 0.001]);
+    };
+    return { output, hear };
+  }
+
+  it('says of a note pressed too late for its frame what it was asked for and how late it was pressed (#854)', async () => {
+    const { output, hear } = await probed(1.05 * 44100);
+    output.play('drums', 36, 100, 1.02, 0.1);
+    output.play('drums', 36, 100, 1.1, 0.1);
+    expect(await hear()).toEqual([
+      ['bd', 1.02, '0.020', true],
+      ['bd', 1.1, '0.100', false],
+    ]);
+  });
+
+  it('keeps each of the notes that fall on one frame apart: a chord’s, and a late one on a frame another was asked for', async () => {
+    const { output, hear } = await probed(1.05 * 44100);
+    output.play('pad', 60, 100, 1.1, 1);
+    output.play('pad', 64, 100, 1.1, 1);
+    output.play('drums', 36, 100, 1.02, 0.1);
+    output.play('drums', 36, 100, 1.03, 0.1);
+    expect(await hear()).toEqual([
+      ['padV', 1.1, '0.100', false],
+      ['padV', 1.1, '0.100', false],
+      ['bd', 1.02, '0.020', true],
+      ['bd', 1.03, '0.030', true],
     ]);
   });
 });
