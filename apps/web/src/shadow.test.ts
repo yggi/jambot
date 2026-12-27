@@ -302,6 +302,7 @@ function run({
       laidWith.tempoMeter,
     );
     const conducts = conducted.map((bar, i) => conductOf(bar, digests[i]!));
+    arrivals.push(...next.output.composed.map((composed) => ({ composed })));
     arrivals.push(...conducts.map((conduct) => ({ conduct })));
     if (follow && joined) {
       const finale = carried.finale.bar;
@@ -641,16 +642,16 @@ describe('the band through cells (#399, #469)', () => {
     expect(inBar(played, last).map(key).sort()).toEqual(inBar(band, last).map(key).sort());
   });
 
-  it('plays silent wherever no score states a bar, each bar counted and said with the reason the score gives, and none of the band’s own (#711)', () => {
-    const { readout, played, lacked } = run({ unstated: 'a test states none', bars: 16 });
-    expect(played).toEqual([]);
-    expect(readout.played).toEqual({ cells: 0, band: 0 });
-    expect(lacked!.silent).toBeGreaterThanOrEqual(16);
-    expect(lacked!.lacked).toBe(0);
-    expect(lacked!.said.at(-1)).toMatchObject({
-      why: 'silent',
-      text: expect.stringContaining('a test states none'),
-    });
+  it('plays the band’s own notes wherever no score states a bar, each bar counted as a gap with the reason the score gives, never a bar of silence', () => {
+    const { readout, band, played, lacked } = run({ unstated: 'a test states none', bars: 16 });
+    expect(played.length).toBeGreaterThan(0);
+    expect(played).toEqual(band);
+    expect(readout.played).toEqual({ cells: 0, band: band.length });
+    expect(lacked).toMatchObject({ lacked: 0, silent: 0, said: [] });
+    const [reason, ...others] = Object.keys(readout.gaps);
+    expect(others).toEqual([]);
+    expect(reason).toContain('a test states none');
+    expect(readout.gaps[reason!]!.bars).toBeGreaterThanOrEqual(16);
   });
 
   it('holds the band to what it checks: a lead note moved in the text, an onset 2 ms late, a note the band plays that cells lacks, a velocity one louder or a note sounding shorter, each fails it', () => {
@@ -829,20 +830,29 @@ describe('a section’s text from a worker (#406)', () => {
     playsAsTheBand(band, played);
   });
 
-  it('lacks a bar whose score is still being read as its bar is laid, and says why, where it played the band’s own before: what it plays, it plays as the band does (#711)', () => {
-    const { readout, band, played, lacked } = run({ delay: 2 });
-    expect(lacked!.lacked).toBeGreaterThan(0);
-    expect(lacked!.silent).toBe(0);
-    expect(lacked!.said.map((s) => s.why)).toContain(LACKED_AS.reading);
-    expect(lacked!.said.some((s) => s.text.includes(SAYS.reading))).toBe(true);
-    expect(readout.played.band).toBe(0);
-    expect(readout.played.cells).toBeGreaterThan(0);
-    const bars = new Set(played.map((e) => e.bar));
-    expect(lacked!.said.every((s) => !bars.has(s.bar))).toBe(true);
-    playsAsTheBand(
-      band.filter((e) => bars.has(e.bar)),
-      played,
-    );
+  it('plays the band’s own notes in a bar whose score is still being written as it is laid, and cells’ from the step it is ready: every bar sounds as the band plays it, none silent', () => {
+    let moved = false;
+    // (a worker slower than a beat, and a control moved: the bar composed next is written again, too late for its first step)
+    const { readout, band, played, lacked, bars } = run({
+      delay: 0.9,
+      countIn: COUNT_IN,
+      control: (env, carried) => {
+        if (moved || carried.nextBar !== 11) return env;
+        moved = true;
+        return {
+          ...env,
+          track: glideTo(env.track, { energy: 0.95, artic: 0.9 }, carried.head.step, 0),
+        };
+      },
+    });
+    expect(readout.texts.again).toBeGreaterThan(0);
+    expect(readout.arrival.late).toBeGreaterThan(0);
+    expect(readout.played.band).toBeGreaterThan(0);
+    expect(readout.played.cells).toBeGreaterThan(readout.played.band);
+    expect(lacked).toMatchObject({ lacked: 0, silent: 0, said: [] });
+    const sounding = new Set(played.map((e) => e.bar));
+    for (const { bar } of bars!.slice(0, -1)) expect(sounding, `bar ${bar}`).toContain(bar);
+    playsAsTheBand(band, played);
   });
 
   it('times the page’s own work for each text apart from the job’s, which a worker does', () => {
@@ -985,7 +995,7 @@ describe('a session through cells: the section’s score on the wire, host to cl
     );
   });
 
-  it('a client never plays a score in a bar its conduct says was composed otherwise than the score foresaw: it lacks the bar, as the host’s own player does, until the host’s score again has come (#711)', () => {
+  it('a client never plays a score in a bar its conduct says was composed otherwise than the score foresaw: it lacks the bar until the host’s score again has come, where the host plays the band’s own (#711)', () => {
     let moved = false;
     // The host's worker slower than a beat: its score again comes after the bar it was asked at, on both pages.
     const { readout, played, lacked, client } = run({
@@ -1002,15 +1012,14 @@ describe('a session through cells: the section’s score on the wire, host to cl
       },
     });
     const theirs = client!;
-    expect(lacked!.lacked).toBeGreaterThan(0);
-    expect(readout.played.band).toBe(0);
+    expect(lacked!.lacked).toBe(0);
+    expect(readout.played.band).toBeGreaterThan(0);
     expect(theirs.lacked!.lacked).toBeGreaterThan(0);
     expect(theirs.lacked!.said.map((s) => s.why)).toContain(LACKED_AS.digest);
     expect(theirs.readout.played.band).toBe(0);
     expect(theirs.readout.errors).toEqual([]);
-    // Every bar the host's own player lacked, its client lacked too; what the client plays, it plays as the host does.
+    // What the client plays, it plays as the host does.
     const bars = new Set(theirs.played.map((e) => e.bar));
-    expect(lacked!.said.every((s) => !bars.has(s.bar))).toBe(true);
     playsAsTheHost(
       played.filter((e) => bars.has(e.bar)),
       theirs.played,

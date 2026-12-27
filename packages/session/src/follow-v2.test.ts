@@ -270,6 +270,61 @@ describe('what a score states of each of its bars, as a client reads it', () => 
   });
 });
 
+describe('the page’s own player, handed each bar as its band composed it (#711)', () => {
+  const composed = song().hostBars.get(9)!;
+  const env = { bar: composed.bar, style: composed.style } as Parameters<
+    typeof scoreSource.compose
+  >[0];
+  const conduct: BarConduct = {
+    bar: composed.bar,
+    start: 7,
+    seed: composed.seed,
+    entropy: composed.style.entropy,
+    offer: null,
+    foreseen: digestOf(composed.bar),
+  };
+  const stated = statedOf(composed);
+  const { bar, foreseen } = stated;
+  /** The bar given for what arrived of it, with the band's own beside it or not. */
+  const given = (arrived: readonly ScoreArrival[], own: boolean) =>
+    scoreSource.compose(
+      env,
+      scoreSource.receive(scoreSource.initial, own ? [{ composed }, ...arrived] : arrived),
+    );
+  const unplayable: [string, ScoreArrival[]][] = [
+    ['no conduct', [{ stated }]],
+    ['no score', [{ conduct }]],
+    ['a score still read', [{ conduct }, { stated: { bar, foreseen, kind: 'reading' } }]],
+    [
+      'a score that states nothing',
+      [{ conduct }, { stated: { bar, foreseen, kind: 'unstated', why: 'a test' } }],
+    ],
+    [
+      'a score not playable here',
+      [{ conduct }, { stated: { bar, foreseen, kind: 'lacking', why: 'a test' } }],
+    ],
+    ['another digest', [{ conduct }, { stated: { ...stated, foreseen: 'another' } }]],
+  ];
+
+  it.each(unplayable)(
+    'gives the band’s own bar for %s, nothing lacked or silent, where a client lacks it',
+    (_, arrived) => {
+      const own = given(arrived, true);
+      expect(own.bar).toBe(composed);
+      expect(own.carried).toMatchObject({ lacked: 0, silent: 0, said: [], composed: [] });
+      const client = given(arrived, false);
+      expect(client.bar).toBeNull();
+      expect(client.carried.lacked + client.carried.silent).toBe(1);
+    },
+  );
+
+  it('gives the score’s bar where it can play, the band’s notes beside it for a gap, and none on a client', () => {
+    const own = given([{ conduct }, { stated }], true);
+    expect(own).toMatchObject({ start: 7, bar: { dough: composed.dough, chords: [] } });
+    expect(given([{ conduct }, { stated }], false).bar!.dough).toEqual([]);
+  });
+});
+
 describe('what a client keeps of what it was told (#553, #626)', () => {
   const conduct = (bar: number): BarConduct => ({
     bar,

@@ -10,6 +10,7 @@
 import { appendFileSync } from 'node:fs';
 import { type Page, expect, test } from '@playwright/test';
 import { type SessionComparison, compareSession, sessionBreaks } from '../src/played.ts';
+import { ON_ITS_WAY } from '../src/shadow.ts';
 
 export interface Start {
   /** The cells voice it sounded on (`VOICE`, `CLICK`): a part's, a member of the kit's, or a click's. */
@@ -245,14 +246,16 @@ function logShadow(page: Page) {
 
 /**
  * How the band played through cells on the page so far (#399, #469, `window.jambot.shadow`):
- * every event from cells, none a gap's falling back on the band's own, and nothing thrown.
+ * every event from cells, and nothing thrown. A machine too slow to write a score by its bar plays the band's own notes
+ * until it is ready, which is the one gap allowed; no other event is the band's.
  */
 export async function playsThroughCells(page: Page) {
   const shadow = (await page.evaluate(() => window.jambot?.shadow))!;
   expect(shadow.errors).toEqual([]);
   expect(shadow.played.cells).toBeGreaterThan(0);
-  expect(shadow.played.band).toBe(0);
-  expect(shadow.gaps).toEqual({});
+  const { [ON_ITS_WAY]: late, ...others } = shadow.gaps;
+  expect(others).toEqual({});
+  expect(shadow.played.band).toBe(late?.events ?? 0);
 }
 
 /** Through the lobby's door into the band, playing alone. */

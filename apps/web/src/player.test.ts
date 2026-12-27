@@ -1918,23 +1918,57 @@ describe('the band through cells (#399, #469)', () => {
     expect(player.shadow.readout.played).toEqual({ cells: ofSong(world, player).length, band: 0 });
   });
 
-  it('plays silent a bar no score states, counted and said with its reason, where it played the band’s own events before (#711)', async () => {
+  it('plays the band’s own notes in a bar no score states, counted as a gap with its reason, never silence', async () => {
     const reason = 'a test states none';
     const { world, player } = await played(SECTIONS_3, { unstated: reason });
-    // (the drummer's count-in alone, the bar before the song, #646)
-    expect(ofSong(world, player)).toEqual([]);
-    expect(player.shadow.readout.played).toEqual({ cells: 0, band: 0 });
-    // (every bar the song reached, from its first, its transport passed)
-    expect(player.silent).toBeGreaterThanOrEqual(3 * SECTION_BARS);
-    expect(player.lacked).toBe(0);
-    // (said as a client tells its host, `lacked`: the contract's why, and the reason in its text)
-    expect(player.said.at(-1)).toMatchObject({
-      why: 'silent',
-      text: expect.stringContaining(reason),
-    });
+    const { readout } = player.shadow;
+    expect(readout.played).toEqual({ cells: 0, band: ofSong(world, player).length });
+    const bars = new Set(player.played.since().events.map((e) => e.bar));
+    for (const bar of range(3 * SECTION_BARS)) expect(bars, `bar ${bar}`).toContain(bar);
+    expect([player.lacked, player.silent, player.said]).toEqual([0, 0, []]);
+    expect(Object.keys(readout.gaps)).toEqual([expect.stringContaining(reason)]);
   });
 
-  it('lacks the bars whose score could not be written, and says why, where the ask threw (#711)', async () => {
+  it('plays every bar while controls move and a player plays along, though each score takes longer than a beat to write', async () => {
+    const { world, s } = surroundings();
+    const inline = inlineTexts();
+    const due: { at: number; deliver: () => void }[] = [];
+    const texts: SectionTexts = {
+      ...inline,
+      ask: (bars, answer, guides) =>
+        inline.ask(
+          bars,
+          (stated) => due.push({ at: world.page + 0.9, deliver: () => answer(stated) }),
+          guides,
+        ),
+    };
+    const player = new Player({ ...s, texts: () => texts });
+    void player.start();
+    world.resolve();
+    await settle();
+    for (let i = 0; i * 0.025 < SECTIONS_3; i++) {
+      world.currentTime += 0.025;
+      world.page += 0.025;
+      for (const d of due.filter((d) => d.at <= world.page)) {
+        due.splice(due.indexOf(d), 1);
+        d.deliver();
+      }
+      if (i % 12 === 0)
+        player.humanNoteOn('lead', [69, 72, 76, 74][(i / 12) % 4]!, 90, 'keys', world.currentTime);
+      if (i % 400 === 200)
+        player.apply({ kind: 'axis', axis: 'artic', value: i % 800 === 200 ? 0.9 : 0.1 });
+      world.tickers[0]!.tick();
+      world.frames[0]!.follow();
+    }
+    const { readout } = player.shadow;
+    expect(readout.texts.again).toBeGreaterThan(0);
+    expect(readout.played.band).toBeGreaterThan(0);
+    expect([player.lacked, player.silent]).toEqual([0, 0]);
+    const bars = new Set(player.played.since().events.map((e) => e.bar));
+    for (const bar of range(3 * SECTION_BARS - 1)) expect(bars, `bar ${bar}`).toContain(bar);
+  });
+
+  it('plays the band’s own notes in the bars whose score could not be written, and keeps why, where the ask threw (#711)', async () => {
     const { world, s } = surroundings();
     const inline = inlineTexts();
     // (the second section's text throws, as one whose chords name no quality does, #702)
@@ -1953,11 +1987,10 @@ describe('the band through cells (#399, #469)', () => {
       world.currentTime += 0.025;
       world.tickers[0]!.tick();
     }
-    expect(player.lacked).toBeGreaterThanOrEqual(SECTION_BARS);
-    expect(player.silent).toBe(0);
-    expect(player.said.at(-1)!.why).toBe('lock');
-    expect(player.said.at(-1)!.text).toMatch(/could not be written: Error: a test throws/);
-    expect(player.shadow.readout.errors.length).toBeGreaterThan(0);
+    expect([player.lacked, player.silent]).toEqual([0, 0]);
+    const bars = new Set(player.played.since().events.map((e) => e.bar));
+    for (const bar of range(3 * SECTION_BARS)) expect(bars, `bar ${bar}`).toContain(bar);
+    expect(player.shadow.readout.errors.join()).toContain('a test throws');
   });
 
   it('leans its entropy as it hears itself, alone (#495): from two sections after the one read, every text written ahead as it plays, nothing written again', async () => {
