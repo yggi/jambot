@@ -1,6 +1,6 @@
 import { METERS, type MeterName, stepsOf } from '@jambot/theory';
 import { RHYTHM_FRAGMENTS } from './library.ts';
-import { cachedFit, unionOf } from '@yggi/cells/repository';
+import { cachedFit, collides, unionOf } from '@yggi/cells/repository';
 import { resolveSeed } from '@yggi/cells/library';
 import { describe, expect, it } from 'vitest';
 import { type BandBar, type BandCarried, band } from './band.ts';
@@ -25,7 +25,6 @@ import {
   RHYTHM_REPOSITORY,
   benchText,
   cellsFit,
-  collides,
   grooveLines,
   heldRhythms,
   readRhythm,
@@ -308,10 +307,6 @@ describe('a fragment layered beside the rhythm chosen (#397, #430)', () => {
         if (!fit(chosen.text, workbench).fits) continue;
         const withIt = unionOf(chosen.text, workbench).text;
         for (const other of held) {
-          // (the band's fast check is cells' union's, on every pair)
-          expect(collides(other.text, withIt), `${chosen.id} + ${other.id}`).toBe(
-            unionOf(other.text, withIt).renamed.size > 0,
-          );
           if (other.text === chosen.text || collides(other.text, withIt)) continue;
           pairs++;
           if (!added.includes(chosen.id) && !added.includes(other.id)) before++;

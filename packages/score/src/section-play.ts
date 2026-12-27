@@ -12,7 +12,7 @@
  * read apart from the parts (`members`), and the guides a client passes
  * (yggi/cells decision 112, #784): lines beside the score, each on a MIDI card
  * of its own, read back by their card as `guides`, held where a guide holds
- * (`guideNotes`). Where each bar starts and the chord in force are cells'
+ * (cells' `notesOf` given them, yggi/cells#1158). Where each bar starts and the chord in force are cells'
  * reading of the plan (`readOf`: each bar's start, and `&harm` sounded through
  * a voice on C4). A note's step, and a chord's, is read off cells' time
  * through the band's swing undone (`leanMap`'s `written`), and a note's
@@ -61,20 +61,10 @@ import {
   type Plan,
   outlineOf,
   planOf,
-  windowAt,
 } from '@yggi/cells';
 import { resolveSeed, CENTRE, resolveBand, scoreStyle } from '@yggi/cells/library';
-import {
-  type Reading,
-  channelTable,
-  midiNote,
-  notesOf,
-  readOf,
-  readerOf,
-  router,
-  routesOf,
-} from '@yggi/cells/midi';
-import { type Guide, type Resolve, guideOf, holdGuides } from '@yggi/cells';
+import { type Reading, notesOf, readOf, readerOf } from '@yggi/cells/midi';
+import { type Guide, type Resolve } from '@yggi/cells';
 import { heldAt } from '@yggi/cells/inspect';
 import {
   type NotePart,
@@ -285,44 +275,6 @@ export type { Outline, OutlineNode, OutlinePart } from '@yggi/cells';
 export const sectionOutline = (plan: Plan): Outline => outlineOf(plan.result);
 
 /**
- * The notes of the guides a client passes (yggi/cells decision 112, #784), each with the guide it comes from: the plan's
- * tracks on a guide's card, played over `to` seconds, held where a guide holds (`holdGuides`) and sent through cells' MIDI
- * out; and the outputs they play, which the score's notes (`notesOf`) leave to them. A guide that holds is a reading of
- * the played events, which `notesOf` doesn't take, so the guides' notes are the one run to MIDI kept here, by name, until
- * cells' `notesOf` holds a client's guides (yggi/cells#1158).
- */
-function guideNotes(
-  plan: Plan,
-  guides: readonly Guide[],
-  to: number,
-): { outputs: ReadonlySet<string | undefined>; notes: GuidedNote[] } {
-  if (guides.length === 0) return { outputs: new Set(), notes: [] };
-  const cards = new Set(guides.map((g) => g.name));
-  const tracks = plan.tracks.filter((t) => t.output.midi?.some((m) => cards.has(m.card)));
-  const route = router(plan.result, channelTable(plan.result));
-  const played = windowAt({ ...plan, tracks, drones: [] }, 0, to).events;
-  const notes = holdGuides(plan, played, guides).flatMap((e) => {
-    const guide = guideOf(e, guides);
-    if (guide === null) return [];
-    return routesOf(route(e)).flatMap((r) => {
-      const n = midiNote(e, r);
-      return n ? [{ ...n, guide }] : [];
-    });
-  });
-  return { outputs: new Set(tracks.map((t) => t.output.id)), notes };
-}
-
-/** A guide's note as MIDI sends it, and the guide it comes from. */
-interface GuidedNote {
-  readonly channel: number;
-  readonly note: number;
-  readonly velocity: number;
-  readonly at: number;
-  readonly end: number;
-  readonly guide: string;
-}
-
-/**
  * A section's text played through cells' MIDI out, read back bar by bar
  * (compiled first, unless given compiled).
  * Each time is read as a step of its bar through the band's swing undone
@@ -338,21 +290,7 @@ export function playSection(
   const steps = stepsOf(bars[0]!.meter);
   const estimate = bars.length * steps * stepSeconds(bars[0]!.style.bpm, bars[0]!.meter);
   const to = estimate * 1.25;
-  const guided = guideNotes(plan, guides, to);
-  const scored = notesOf(plan, { to }).flatMap((n) => {
-    if (guided.outputs.has(n.output)) return [];
-    const read = noteLine(n.reading);
-    return [
-      {
-        ...n,
-        guide: null,
-        share: shareOf(plan, n.output, n.at),
-        line: read?.line,
-        role: read?.role,
-      },
-    ];
-  });
-  const out = [...scored, ...guided.notes];
+  const out = notesOf(plan, { to, guides });
   const reading = readOf(plan, { to });
   const laps = reading.barStarts.slice(0, bars.length + 1);
   const end = laps[bars.length]!;
@@ -395,7 +333,7 @@ export function playSection(
     const placed = barAt(n.at);
     if (!placed) continue;
     const { i, from, step, stepOf } = placed;
-    if (n.guide !== null) {
+    if (n.guide) {
       const onset = stepOf(n.at);
       read[i]!.guides.push({
         guide: n.guide,
@@ -421,19 +359,21 @@ export function playSection(
     const part = (Object.keys(CHANNEL_OF) as NotePart[]).find((p) => CHANNEL_OF[p] === n.channel);
     if (!part) continue;
     const onset = stepOf(n.at);
+    const share = shareOf(plan, n.output, n.at);
+    const line = noteLine(n.reading);
     read[i]!.timed.push({
       at: n.at,
-      share: n.share,
+      share,
       onset: (n.at - from) / step,
       end: (n.end - from) / step,
-      line: n.line,
-      role: n.role,
+      line: line?.line,
+      role: line?.role,
       note: {
         part,
         step: onset,
         note: n.note,
         velocity: n.velocity,
-        written: (stepOf(n.end) - onset) / n.share,
+        written: (stepOf(n.end) - onset) / share,
         length: stepOf(n.end) - onset,
       },
     });
