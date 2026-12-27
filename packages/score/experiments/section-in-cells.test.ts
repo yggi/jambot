@@ -245,7 +245,7 @@ describe('the band writes a whole section as one cells text, every part, the lea
   // its part, `part=bass`, yggi/cells#708; since #531 the section is a score: no performer, voice or card, the parts
   // passed to the band, `* from band(…)`, and each level the shortest decimal cells strikes at its velocity, `scoreLevel`)
   // (2,490, 2,223 and 7,792, 71 %, before #655's song forms)
-  it('states the host’s lines and the harmony once a section: 2,076 characters a section, 1,881 without the lead, against E33’s 6,758 for the same 8 bars, 72 % fewer', () => {
+  it('states the host’s lines and the harmony once a section: 2,072 characters a section, 1,879 without the lead, against E33’s 6,758 for the same 8 bars, 72 % fewer', () => {
     const e35 = characters(SECTIONS.map((s) => s.text));
     // (159,356 in all before #655's song forms: the meter 9,136, the harmony 8,285, the drums 60,238, the bass 23,974,
     // the comp 24,556, the lead 17,097 and the band 13,866; 132,593 in all and the lead 12,469 before the station's rotation, #547 rung 5;
@@ -256,10 +256,11 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // 104bpm`, decision 103; 133,754 in all and the drums 48,501 before the found parts, #540, #643, #644, #646; 133,886
     // in all and the drums 48,633 before a ghost kept to the 8ths under swung 8ths, #345)
     // ({ total: 132834, meter: 8072, key: 2204, harmony: 8297, drums: 47581, bass: 20356, comp: 20468, lead: 12468, band: 13388, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (132,780 in all and the meter 8,072 before cells v0.42.0, where a sum past 0 or 1 is no longer held, so a section whose intensity is held writes the number, yggi/cells decision 151)
     expect(e35).toEqual({
-      total: 132780,
+      total: 132580,
       harmony: 8345,
-      meter: 8072,
+      meter: 7872,
       key: 2204,
       drums: 47581,
       bass: 20361,
@@ -292,9 +293,10 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // (2,073, 1,877 and 6,752 before the drummer wrote the rim's metric accent, #749; 2,072 before the station's rotation,
     // #547 rung 5; 2,112, 1,916 and 6,881 before cells v0.30.0; 2,090, 1,895 and 6,822 before the found parts, #540, #643, #644, #646; 2,092, 1,897 and 6,824 before a ghost kept to the 8ths under swung 8ths, #345)
     // (2076 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(Math.round(e35.total / 64)).toBe(2075);
+    // (2075 and 1882 before cells v0.42.0, as above)
+    expect(Math.round(e35.total / 64)).toBe(2072);
     // (1881 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(Math.round((e35.total - e35.lead) / 64)).toBe(1882);
+    expect(Math.round((e35.total - e35.lead) / 64)).toBe(1879);
     // (6758 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(Math.round(e33.total / 64)).toBe(6759);
     expect(Math.round((100 * (e33.total - (e35.total - e35.lead))) / e33.total)).toBe(72);
@@ -305,9 +307,9 @@ describe('the band writes a whole section as one cells text, every part, the lea
       // and whose jazz song form plays its solos hotter and without the pad, and Ambient straight: each row's first pair
       // named by no change; the found parts are #540, #643, #644 and #646)
       'Synth-pop': [18264, 16309], // (18,274 and 16,319 before the found parts; 18,290 and 16,335; 17,523 and 15,568 before #749; 20,367 and 18,220 before #655's song forms)
-      Techno: [19675, 17890], // (19,504 and 17,719 before the found parts; 19,520 and 17,735; 19,248 and 17,463 before #749; 19,902 and 17,419; 19,197 before the station's rotation, #547 rung 5)
+      Techno: [19539, 17754], // (19,675 and 17,890 before cells v0.42.0, as above; 19,504 and 17,719 before the found parts; 19,520 and 17,735; 19,248 and 17,463 before #749; 19,902 and 17,419; 19,197 before the station's rotation, #547 rung 5)
       'Deep house': [17351, 15685], // (17,375 and 15,709; 17,245 and 15,579 before #749; 22,508 and 19,981)
-      Ambient: [9742, 8888], // (9,677 and 8,823 before the found parts; 9,658 and 8,804; 13,397 and 12,222)
+      Ambient: [9678, 8824], // (9,742 and 8,888 before cells v0.42.0, as above; 9,677 and 8,823 before the found parts; 9,658 and 8,804; 13,397 and 12,222)
       'Lo-fi hip hop': [15531, 14071], // (15,553 and 14,093 before the found parts; 15,577 and 14,117; 15,471 and 14,011 before #749; 20,902 and 18,570)
       Funk: [18804, 17423], // (18,828 and 17,447; 18,601 and 17,220 before #749; 22,320 and 20,494)
       'Bossa nova': [18679, 17429], // (18,833 and 17,337 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 18,853 and 17,357 before the found parts; 19,497 and 17,949; 18,669 and 17,121 before #749; 22,308 and 20,196)
@@ -629,7 +631,7 @@ describe.runIf(process.env.E35_FULL)(
     // (73,444 notes and 2,467 bars that read back each chord's function before #655's song forms; 68,614 notes before
     // cells v0.30.0, whose jazz solos play hotter and without the pad; 68,042 before the found parts, #540, #643, #644, #646;
     // 2,427 bars with their functions before #779, whose tables' secondary dominant, a written stack, reads as its numeral)
-    it('plays every part of every bar as written: 2,560 of 2,560 bars a part, 67,531 notes, each within 1 ms of the transport, with no diagnostic', () => {
+    it('plays every part of every bar as written: 2,560 of 2,560 bars a part, 67,685 notes, each within 1 ms of the transport, with no diagnostic', () => {
       expect(sections).toHaveLength(320);
       expect(equalBars(sections)).toEqual({
         drums: 2560,
@@ -638,15 +640,16 @@ describe.runIf(process.env.E35_FULL)(
         harmony: 2560,
         lead: 2560,
       });
-      expect(bars.filter((m) => m.functions)).toHaveLength(2452);
+      expect(bars.filter((m) => m.functions)).toHaveLength(2436);
       // The sounding length too, swung or straight (cells v0.6.0, yggi/cells#120).
       expect(
         bars.filter((m) => m.sounding.bass && m.sounding.comp && m.sounding.lead),
       ).toHaveLength(2560);
       const offsets = sections.flatMap((s) => s.offsets);
-      // (68,085 before a ghost kept to the 8ths under swung 8ths, #345)
-      expect(bars.reduce((n, m) => n + m.notes, 0)).toBe(67531);
-      expect(offsets.filter((o) => Math.abs(o) < 0.001)).toHaveLength(67531);
+      // (68,085 before a ghost kept to the 8ths under swung 8ths, #345; 67,531, and 2,452 bars with their functions, before
+      // a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+      expect(bars.reduce((n, m) => n + m.notes, 0)).toBe(67685);
+      expect(offsets.filter((o) => Math.abs(o) < 0.001)).toHaveLength(67685);
       for (const s of sections) {
         expect(s.played.diagnostics).toEqual([]);
         expect(s.unmatched).toBe(0);
@@ -658,7 +661,7 @@ describe.runIf(process.env.E35_FULL)(
     // of 748, 2,027, 1,832 and 6,682 before cells v0.30.0, whose jazz solos rest the pad and whose meter line names `bar`;
     // 2,041, 1,846 and 6,736 before the found parts, #540, #643, #644, #646; 2,042, 1,847 and 6,738 before a ghost kept to
     // the 8ths under swung 8ths, #345)
-    it('reads the chord in force in 672 of 721 bass, pad and stab lines, the lead over the key in 190; 2,028 characters a section, 1,832 without the lead, against E33’s 6,688', () => {
+    it('reads the chord in force in 673 of 721 bass, pad and stab lines, the lead over the key in 190; 2,027 characters a section, 1,832 without the lead, against E33’s 6,691', () => {
       const lines = sections.flatMap((s) => s.text.pitched);
       const by = (part: string) => {
         const own = lines.filter((p) => p.part === part);
@@ -671,7 +674,7 @@ describe.runIf(process.env.E35_FULL)(
       // ([320, 283, 2], [201, 201, 0], [206, 198, 0] and [216, 0, 0] before #655's song forms; the pad's 209 before cells
       // v0.30.0)
       expect(['bass', 'pad', 'stab', 'lead'].map(by)).toEqual([
-        [320, 278, 1],
+        [320, 279, 1],
         [182, 182, 0],
         [219, 212, 0],
         [190, 0, 0],
@@ -681,14 +684,15 @@ describe.runIf(process.env.E35_FULL)(
       // before cells v0.24.0, whose drum lines write their roles, `role=kick`; 682,778 before #645, whose levels the band
       // drives by the section's intensity; 682,321 and 69,844 before #655's song forms; 648,641 and 62,532 before cells
       // v0.30.0; 653,052 before the found parts, #540, #643, #644, #646; 653,487 before a ghost kept to the 8ths under
-      // swung 8ths, #345)
-      expect([e35.total, e35.lead]).toEqual([648802, 62440]);
+      // swung 8ths, #345; 648,802 and 62,440 before a contrast with only A's on offer played A's, the owner's ruling of
+      // 2026-12-20; 649,701 before cells v0.42.0, as above)
+      expect([e35.total, e35.lead]).toEqual([648701, 62590]);
       const e33 = table(sections, RUNS).reduce((n, row) => n + row.e33, 0);
       // (2,178,078 before #655's song forms; 2,138,319 before cells v0.30.0; 2,155,653 before the found parts; 2,156,108
-      // before a ghost kept to the 8ths under swung 8ths, #345)
-      expect(e33).toBe(2140298);
+      // before a ghost kept to the 8ths under swung 8ths, #345; 2,140,298 before a contrast with only A's played A's)
+      expect(e33).toBe(2141026);
       expect([e35.total, e35.total - e35.lead, e33].map((n) => Math.round(n / 320))).toEqual([
-        2028, 1832, 6688,
+        2027, 1832, 6691,
       ]);
     });
   },

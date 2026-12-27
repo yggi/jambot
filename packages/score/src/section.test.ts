@@ -79,8 +79,14 @@ import {
   writtenNotes,
 } from './section-text.ts';
 
-/** A preset's first section, or as many bars as asked, as the band composes it at entropy 0.3, seed 1 or the one asked for, in its meter or the one asked for. */
-function section(name: string, meter?: MeterName, seed = 1, bars = SECTION_BARS): BandBar[] {
+/** A preset's first section, or as many bars as asked, as the band composes it at entropy 0.3, seed 1 or the one asked for, in its meter or the one asked for, its style changed as asked. */
+function section(
+  name: string,
+  meter?: MeterName,
+  seed = 1,
+  bars = SECTION_BARS,
+  style: { readonly energy?: number } = {},
+): BandBar[] {
   const preset = PRESETS.find((p) => p.name === name)!;
   let carried: BandCarried = band.initial;
   return Array.from({ length: bars }, (_, bar) => {
@@ -88,7 +94,7 @@ function section(name: string, meter?: MeterName, seed = 1, bars = SECTION_BARS)
       {
         seed,
         bar,
-        style: { ...preset.style, entropy: 0.3 },
+        style: { ...preset.style, entropy: 0.3, ...style },
         wish: { tonic: null, mode: presetMode(preset)!, melodic: null },
         swing: presetSwing(preset)!,
         ...(meter && { meter: METERS[meter] }),
@@ -1117,26 +1123,44 @@ describe('a section as a score holds what the band plays (#531’s bounds)', () 
     );
   });
 
-  it('writes a section’s intensity, its song’s plus its kind’s offset, and a build’s levels repeat bar to bar once the band drives them: Techno’s build from bar 17 (seed 1), 2,189 characters of levels (#645)', () => {
+  it('writes a section’s intensity, its song’s plus its kind’s offset, and a build’s levels repeat bar to bar once the band drives them: Techno’s build from bar 17 (seed 1), 2,149 characters of levels (#645)', () => {
     // (Funk's build from bar 17 before #655's song forms, whose 2,619 characters of levels took 3,312 undriven: Funk's
     // song, a vamp, plays no build, and Techno's plays its first there)
-    const bars = section('Techno', undefined, 1, 24).slice(16, 24);
+    const intensityOf = (text: string) =>
+      text.split('\n').filter((l) => /^&(song|rise|intensity) /.test(l));
+    /** The section's text, which plays as the band writes it, each velocity. */
+    const textOf = (bars: BandBar[]) => {
+      const text = sectionTextOf(sectionAsCells(bars));
+      const played = playSection(text, bars);
+      bars.forEach((bar, i) =>
+        expect(mismatches(writtenNotes(bar), played.bars[i]!.notes), `bar ${i}`).toEqual([]),
+      );
+      return text;
+    };
+    const techno = section('Techno', undefined, 1, 32);
+    const bars = techno.slice(16, 24);
     expect(bars[0]!.plan.section.type).toBe('build');
-    const text = sectionTextOf(sectionAsCells(bars));
-    expect(text.split('\n').filter((l) => /^&(song|rise|intensity) /.test(l))).toEqual([
-      '&song .8',
-      '&rise step=1m 0 .142857 .285714 .428571 .571429 .714286 .857143 1',
-      '&intensity [&song + -.15 + &rise * .45]',
+    // (Techno's .8 rises past 1, where the band holds its energy and cells' sum goes on since v0.42.0, yggi/cells decision
+    // 151: the bars' intensities, where it wrote `&intensity [&song + -.15 + &rise * .45]` and 2,189 characters of levels
+    // before; and its drop at 1.1, one number)
+    const text = textOf(bars);
+    expect(intensityOf(text)).toEqual([
+      '&intensity step=1m .65 .714286 .778571 .842857 .907143 .971429 1 1',
     ]);
     const levels = text
       .split('\n')
       .filter((l) => !l.startsWith('* from') && /Level|:0:|\* \.|\* [0-9]/.test(l));
-    expect(levels.join('\n').length).toBe(2189);
-    // (and it plays as the band writes it, each velocity)
-    const played = playSection(text, bars);
-    bars.forEach((bar, i) =>
-      expect(mismatches(writtenNotes(bar), played.bars[i]!.notes), `bar ${i}`).toEqual([]),
-    );
+    expect(levels.join('\n').length).toBe(2149);
+    expect(intensityOf(textOf(techno.slice(24, 32)))).toEqual(['&intensity 1']);
+    // (a song whose build stays within 1, the sum; Ambient's intro at -.1, held at 0)
+    const calm = section('Techno', undefined, 1, 24, { energy: 0.7 }).slice(16, 24);
+    expect(calm[0]!.plan.section.type).toBe('build');
+    expect(intensityOf(textOf(calm))).toEqual([
+      '&song .7',
+      '&rise step=1m 0 .142857 .285714 .428571 .571429 .714286 .857143 1',
+      '&intensity [&song + -.15 + &rise * .45]',
+    ]);
+    expect(intensityOf(textOf(section('Ambient')))).toEqual(['&intensity 0']);
   });
 });
 
