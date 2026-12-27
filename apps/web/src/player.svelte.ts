@@ -39,8 +39,9 @@
  * calls (#711, `docs/briefs/conductor-and-player.md`): the conductor's
  * transport composes, listens and runs the Muse, its events laid by no one,
  * and hands each score its band takes and each bar's conduct to the page's own
- * player, which sounds them as a client does (`scoreSource`), at a skew of 0: a bar no score states plays silent and is
- * counted (`silent`), and one whose score is still being read is lacked
+ * player, which sounds them as a client does (`scoreSource`), at a skew of 0. It hands over each bar as composed too, so
+ * a bar no score states, or whose score is still being written as it is due, plays the band's own notes, counted as a gap
+ * (`shadow`), never a bar of silence; on a client, which has only the scores, such a bar is silent (`silent`) or lacked
  * (`lacked`). The Muse hears the page's own players through the conductor's
  * transport, as before.
  * What the outputs played is kept, event by event (`played`), and what the
@@ -606,13 +607,13 @@ export class Player {
   harmonicHistory: HarmonicWeights = $state.raw(NO_HISTORY);
   mode: Mode = $state('solo');
   /**
-   * How many bars were lacked, as a client (#553), or alone and hosting, by the page's own player (#711): no conduct, a
-   * score still read or not playable here, or a digest not its score's.
+   * How many bars were lacked, as a client (#553): no conduct, a score still read or not playable here, or a digest not
+   * its score's. None alone or hosting, where the band's own notes play such a bar.
    */
   lacked = $state(0);
-  /** How many bars played silent, as a client or the page's own player: no score stated them (#553, #711). */
+  /** How many bars played silent, as a client: no score stated them (#553). None alone or hosting. */
   silent = $state(0);
-  /** The latest bars lacked or silent, as a client or the page's own player, and why (#553, #711). */
+  /** The latest bars lacked or silent, as a client, and why (#553). */
   said: readonly Said[] = $state.raw([]);
   /** Told what a host does, while it hosts. */
   hosting: Hosting | null = null;
@@ -1851,6 +1852,8 @@ export class Player {
       now,
       envFrom: (first) => this.#envFrom(first),
     });
+    // (and hands its player each bar as composed: its notes play while the bar's score is still being written)
+    for (const composed of scheduled.composed) this.#own.arrivals.push({ composed });
     for (const [i, bar] of sent.entries()) {
       const foreseen = digests[i];
       if (foreseen != null) this.#own.arrivals.push({ conduct: conductOf(bar, foreseen) });

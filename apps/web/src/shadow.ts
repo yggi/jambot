@@ -49,8 +49,11 @@
  * (`gaps`): a bar whose text is still on its way as its bar is laid (late,
  * `arrival`), a bar whose beats swing at a share that moves within it, a bar
  * cells said something of, and a bar no text was stated for. A gap plays what
- * the transport gave for the bar, which over scores (`scoreSource`) is
- * nothing. A note's level is composed within MIDI's 1 to 127 (`composedLevel`,
+ * the transport gave for the bar: the band's own notes, as it composed them,
+ * on the page's own player, and nothing on a client, which has only the
+ * scores (`scoreSource`). So a band alone or hosting plays on while a text is
+ * written again, and cells' events take over at the step it is ready.
+ * A note's level is composed within MIDI's 1 to 127 (`composedLevel`,
  * #433), so a text states every level the band plays on. That cells plays a
  * bar it states as the band would have is held by the tests (`shadow.test.ts`),
  * not counted as it plays.
@@ -63,7 +66,7 @@
  * from when it is asked until then. A band alone or hosting asks for a
  * section's bars in runs that each hold one meter, swing, key and melodic
  * scale (`split`), so no bar a looper mixes from two keys, nor a swing that
- * glides, goes unstated, which would play silent on its own player and its
+ * glides, goes unstated, which would play silent on its
  * clients.
  *
  * A client asks for no text: it is given its host's scores (`givenScore`,
@@ -169,7 +172,7 @@ export interface ShadowReadout {
   readonly gaps: Readonly<Record<string, { readonly bars: number; readonly events: number }>>;
   /** Anything the band through cells threw: the tick then plays what the transport gave. */
   readonly errors: readonly string[];
-  /** The events played from cells, and from the transport in a gap, which over scores gives none. */
+  /** The events played from cells, and the band's own in a gap, none on a client. */
   readonly played: { readonly cells: number; readonly band: number };
   /**
    * In ms: writing a text, compiling it, the two together, and playing it, where the job runs (a worker, `section-texts.ts`);
@@ -349,7 +352,7 @@ interface Pending {
 }
 
 /** The reason a step is laid without cells: its bar's text is still on its way. */
-const ON_ITS_WAY = 'the text was on its way when its bar was laid (late)';
+export const ON_ITS_WAY = 'the text was on its way when its bar was laid (late)';
 
 /** The reason a client's step is laid without cells where it joined: the score that states its bar came with the welcome (#446). */
 const JOINING = 'the text came with the welcome and was on its way when its bar was laid (joined)';
@@ -399,8 +402,8 @@ export class Shadow {
   stated: ((bars: readonly ScoreStatement[]) => void) | null = null;
   /**
    * Whether the bars asked for as one text are asked for in runs, split where the key, the meter, the swing or the
-   * melodic scale moves (`sectionRuns`), each run a text of its own, since a bar no score states plays silent, on a
-   * client and on the page's own player (#553, #626, #711). Off, which only a test sets to show it firing, a section
+   * melodic scale moves (`sectionRuns`), each run a text of its own, since a bar no score states plays silent on a
+   * client (#553, #626). Off, which only a test sets to show it firing, a section
    * whose bars part on any of them is unstated (a looper over two plans whose keys part, #648).
    */
   split = true;
@@ -729,12 +732,12 @@ export class Shadow {
         textStart: clock.barStart(run[0]!.bar),
         main: null,
       };
-      // (its bars are being read until the answer comes: a bar laid meanwhile is lacked, as on a client; its digest unread)
+      // (its bars are being read until the answer comes: a bar laid meanwhile plays the band's own notes, its digest unread)
       this.stated?.(run.map((b) => ({ bar: b.bar, foreseen: '', kind: 'reading' })));
       try {
         this.#ask(pending, (answer) => this.#texts.ask(run, answer, this.guides()));
       } catch (error) {
-        // (an ask that throws is answered by no one: its bars are lacked, and why said)
+        // (an ask that throws is answered by no one: its bars play the band's own notes, and why is kept)
         const why = `its score could not be written: ${String(error)}`;
         this.stated?.(run.map((b) => ({ bar: b.bar, foreseen: '', kind: 'lacking', why })));
         throw error;
