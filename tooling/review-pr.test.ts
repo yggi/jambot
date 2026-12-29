@@ -379,22 +379,20 @@ describe('review-pr prepare.sh', () => {
   }, 20_000);
 
   it('fetches and checks out only once it holds the lock, since a fetch fails on a worktree still being added', async () => {
-    const lock = join(git(clone, 'rev-parse', '--absolute-git-dir'), 'review-pr.lock');
-    mkdirSync(lock);
-    writeFileSync(join(lock, 'pid'), `${process.pid}\n`);
+    const lock = join(git(clone, 'rev-parse', '--absolute-git-dir'), 'review-pr.pid');
+    writeFileSync(lock, `${process.pid}\n`);
     const run = prepareAsync(['7', join(root, 'wt')], passing);
     await new Promise((resolve) => setTimeout(resolve, 1500));
     expect(existsSync(join(root, 'wt'))).toBe(false);
     expect(() => git(clone, 'rev-parse', '--verify', '-q', 'refs/remotes/origin/pr/7')).toThrow();
-    rmSync(lock, { recursive: true });
+    rmSync(lock);
     expect((await run).status).toBe(0);
   }, 20_000);
 
   it('takes over a lock whose review is gone', () => {
-    const lock = join(git(clone, 'rev-parse', '--absolute-git-dir'), 'review-pr.lock');
-    mkdirSync(lock);
+    const lock = join(git(clone, 'rev-parse', '--absolute-git-dir'), 'review-pr.pid');
     // A pid that no process has: above the kernel's limit.
-    writeFileSync(join(lock, 'pid'), '99999999\n');
+    writeFileSync(lock, '99999999\n');
     const { status, stdout } = prepare(['7', join(root, 'wt')]);
     expect(status).toBe(0);
     expect(stdout).toContain('pnpm verify passes');

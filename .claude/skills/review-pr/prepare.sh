@@ -81,15 +81,17 @@ dir=${1:-${TMPDIR:-/tmp}/jambot-review-$name}
 
 # One review at a time, in this repository and its worktrees: its fetch,
 # checkout and checks. A fetch walks every worktree's HEAD, so it fails on
-# one another review is still adding. The lock holds the pid of its
-# review, so one left by a review that died is taken over.
-lock="$(git rev-parse --git-common-dir)/review-pr.lock"
+# one another review is still adding. The lock is a file with the pid of its
+# review, so one left by a review that died is taken over. The shell makes
+# it itself, and only where there is none (noclobber), so no `mkdir` has to
+# be atomic: two reviews held a lock made by one at once on Ubuntu 26.04 (#859).
+lock="$(git rev-parse --git-common-dir)/review-pr.pid"
 case $lock in /*) ;; *) lock="$repo/$lock" ;; esac
 waited=''
-until mkdir "$lock" 2>/dev/null; do
-  holder=$(cat "$lock/pid" 2>/dev/null)
+until (set -C && echo $$ >"$lock") 2>/dev/null; do
+  holder=$(cat "$lock" 2>/dev/null)
   if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
-    rm -rf "$lock"
+    rm -f "$lock"
     continue
   fi
   if [ -z "$waited" ]; then
@@ -98,8 +100,7 @@ until mkdir "$lock" 2>/dev/null; do
   fi
   sleep 1
 done
-echo $$ >"$lock/pid"
-trap 'rm -rf "$lock"' EXIT
+trap 'rm -f "$lock"' EXIT
 trap 'exit 1' INT TERM
 
 refspecs="main:refs/remotes/origin/main +$source:$ref"
@@ -179,7 +180,7 @@ if [ -n "$e2e" ]; then
   # Playwright's summary lines start with a count.
   e2e_tests=$(grep -E '^ +[0-9]+ (passed|failed|flaky)' "$log" | sed 's/^ *//' | paste -sd ';' - | sed 's/;/; /g')
 fi
-rm -rf "$lock"
+rm -f "$lock"
 trap - EXIT INT TERM
 
 base=$(git merge-base origin/main HEAD)
