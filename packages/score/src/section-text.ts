@@ -796,21 +796,22 @@ type AtStep = ComposedNote & { readonly at: number; readonly level: string };
 /**
  * The section's intensity (yggi/cells decision 096): its song's, the style's energy, plus its kind's offset, a sum the
  * band's drives read (`&song .55`, `&intensity [&song + -.45]`; a build's ramp a line by its weight). Where that sum
- * wouldn't play each bar's energy (a style that moves within the section, or a sum past 0 or 1, where the energy is held:
- * cells reads a sum as its sum, yggi/cells decision 151), a line of the bars' intensities, or the one they share.
- * Each bar's intensity as cells reads what is written.
+ * wouldn't play each bar's energy (a style that moves within the section), a line of the bars' intensities, or the one
+ * they share. A sum past 0 or 1 is written as it is: the band holds it (`&energy`, yggi/cells#1306).
+ * Each bar's intensity as the band holds what is written.
  */
 function intensityOf(bars: readonly BandBar[]): { lines: string[]; at: number[] } {
   const kind = bars[0]!.plan.section.type;
   const word = (x: number) => String(Number(x.toFixed(6))).replace(/^(-?)0\./, '$1.');
   const songs = new Set(bars.map((b) => word(b.style.energy)));
   const inSection = bars.map((b) => b.bar % SECTION_BARS);
+  const held = (x: number) => Math.max(0, Math.min(1, x));
   if (songs.size === 1 && bars.every((b) => b.plan.section.type === kind)) {
     const song = Number([...songs][0]!);
     if (kind === 'build') {
       const rise = inSection.map((k) => Number(word(k / (SECTION_BARS - 1))));
       // (cells' sum: its constant, the song's number folded in, then the rise by its weight)
-      const at = rise.map((r) => -0.15 + song + 0.45 * r);
+      const at = rise.map((r) => held(-0.15 + song + 0.45 * r));
       if (at.every((e, i) => Math.abs(e - bars[i]!.barEnergy) < 1e-5))
         return {
           lines: [
@@ -822,7 +823,7 @@ function intensityOf(bars: readonly BandBar[]): { lines: string[]; at: number[] 
         };
     } else {
       const offset = energyOffset(kind, 0);
-      const at = bars.map(() => song + offset);
+      const at = bars.map(() => held(song + offset));
       if (at.every((e, i) => Math.abs(e - bars[i]!.barEnergy) < 1e-5))
         return { lines: [`&song ${word(song)}`, `&intensity [&song + ${word(offset)}]`], at };
     }
