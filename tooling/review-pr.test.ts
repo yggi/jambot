@@ -398,6 +398,39 @@ describe('review-pr prepare.sh', () => {
     expect(stdout).toContain('pnpm verify passes');
   }, 20_000);
 
+  it('lets one review at a time take over a dead lock, so none removes the lock another has just made (#859)', async () => {
+    writeFileSync(
+      join(git(clone, 'rev-parse', '--absolute-git-dir'), 'review-pr.pid'),
+      '99999999\n',
+    );
+    // An `rm` whose first call waits half a second and whose later ones a whole one: the reviews all find the lock dead
+    // first, one takes it over, and the others' removals would come while it runs.
+    const bin = join(root, 'bin');
+    mkdirSync(bin);
+    writeFileSync(
+      join(bin, 'rm'),
+      `#!/bin/sh\nmkdir "${bin}/first" 2>/dev/null && sleep .5 || sleep 1\nPATH=$REAL_PATH exec rm "$@"\n`,
+      { mode: 0o755 },
+    );
+    const times = join(root, 'times');
+    const verify = `echo start >>${times}; sleep 1; echo end >>${times}; ${passing}`;
+    const path = process.env.PATH;
+    process.env.REAL_PATH = path;
+    process.env.PATH = `${bin}:${path}`;
+    try {
+      const runs = await Promise.all([
+        prepareAsync(['7', join(root, 'a')], verify),
+        prepareAsync(['feature', join(root, 'b')], verify),
+        prepareAsync(['main', join(root, 'c')], verify),
+      ]);
+      for (const run of runs) expect(run.status).toBe(0);
+    } finally {
+      process.env.PATH = path;
+      delete process.env.REAL_PATH;
+    }
+    expect(readFileSync(times, 'utf8')).toBe('start\nend\n'.repeat(3));
+  }, 30_000);
+
   it('names the files it conflicts in with another pull request, with --against', () => {
     git(clone, 'checkout', '-q', '-b', 'rival', 'main');
     commit('shared.txt', 'rival\n', 'Rival changes the shared file');
