@@ -82,7 +82,9 @@ dir=${1:-${TMPDIR:-/tmp}/jambot-review-$name}
 # One review at a time, in this repository and its worktrees: its fetch,
 # checkout and checks. A fetch walks every worktree's HEAD, so it fails on
 # one another review is still adding. The lock is a file with the pid of its
-# review, so one left by a review that died is taken over. The shell makes
+# review, so one left by a review that died is taken over, by one review at
+# a time (`.takeover`), or a second would remove the lock the first has just
+# made. The shell makes
 # it itself, and only where there is none (noclobber), so no `mkdir` has to
 # be atomic: two reviews held a lock made by one at once on Ubuntu 26.04 (#859).
 lock="$(git rev-parse --git-common-dir)/review-pr.pid"
@@ -90,8 +92,11 @@ case $lock in /*) ;; *) lock="$repo/$lock" ;; esac
 waited=''
 until (set -C && echo $$ >"$lock") 2>/dev/null; do
   holder=$(cat "$lock" 2>/dev/null)
-  if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
-    rm -f "$lock"
+  if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null && (set -C && echo $$ >"$lock.takeover") 2>/dev/null; then
+    # Read again now that no other review can take it over: the one that
+    # did just before may hold the lock.
+    [ "$(cat "$lock" 2>/dev/null)" = "$holder" ] && rm -f "$lock"
+    rm -f "$lock.takeover"
     continue
   fi
   if [ -z "$waited" ]; then
