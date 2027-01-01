@@ -377,7 +377,7 @@ export type ClientMessage =
   /** A ping, stamped with the client's page clock as it was sent, in seconds. */
   | { readonly kind: 'ping'; readonly sent: number }
   /**
-   * A bar the client didn't play, and why (minor 2, protocol 32 on, yggi/music-commons#74): one a bar, which a host
+   * A bar the client didn't play, or entered after its start (`late`, #856), and why (minor 2, protocol 32 on, yggi/music-commons#74): one a bar, which a host
    * counts by client (`countLacked`).
    */
   | {
@@ -401,9 +401,9 @@ export type ClientMessage =
   | { readonly kind: 'lost' };
 
 /**
- * Why a client didn't play a bar, as the session contract's `lacked` names it (minor 2): no score stated it
+ * Why a client didn't play a bar whole, as the session contract's `lacked` names it (minor 2): no score stated it
  * (`silent`), its conduct's digest is not the one its score foresaw (`digest`), its score locks a fragment the client
- * lacks (`lock`), or the client came to it too late to play it (`late`).
+ * lacks (`lock`), or it came too late to play, or to play from its start (`late`).
  */
 export const LACKED_WHYS = ['silent', 'digest', 'lock', 'late'] as const;
 export type LackedWhy = (typeof LACKED_WHYS)[number];

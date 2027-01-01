@@ -589,17 +589,19 @@ describe('the transport listening', () => {
 /**
  * A source that plays back bars given to it, as a client plays a host's:
  * each as its first step is laid, none for a bar it lacks, and a bar's start
- * where one is given.
+ * where one is given. A bar in `from` it has only from that moment on.
  */
 const replay = (
   bars: readonly BandBar[],
   starts: ReadonlyMap<number, number> = new Map(),
+  from: ReadonlyMap<number, number> = new Map(),
 ): BarSource<null> => ({
   initial: null,
   ahead: 0,
   receive: (carried) => carried,
-  compose(env, carried) {
-    const bar = bars.find((b) => b.bar === env.bar) ?? null;
+  compose(env, carried, now) {
+    const has = now >= (from.get(env.bar) ?? -Infinity);
+    const bar = (has && bars.find((b) => b.bar === env.bar)) || null;
     const start = starts.get(env.bar);
     return start === undefined ? { carried, bar } : { carried, bar, start };
   },
@@ -636,6 +638,36 @@ describe('the transport over a source of bars', () => {
       outputs.flatMap((o) => o.events).filter((e) => e.bar === 4);
     expect(barFour(again).length).toBeGreaterThan(0);
     expect(barFour(again)).toEqual(barFour(played.outputs));
+  });
+
+  it('holds a bar open that its source has late, and plays the rest of it as the band did, from the step the clock is at (finite: late into each step)', () => {
+    const laid = played.outputs.flatMap((o) => o.steps).filter((s) => s.step >= 48 && s.step < 64);
+    const before = played.outputs.flatMap((o) => o.events);
+    for (const at of laid.slice(0, -1)) {
+      const again = runOver(replay(bars, new Map(), new Map([[3, at.seconds + 0.001]])));
+      const steps = again.flatMap((o) => o.steps);
+      const entered = steps.find((s) => s.step >= 48)!;
+      // It is entered on the tick after the source has it, a tick of 25 ms on.
+      expect(entered.seconds + entered.length).toBeGreaterThan(at.seconds);
+      expect(entered.seconds).toBeLessThan(at.seconds + 0.026);
+      expect(steps.filter((s) => s.step >= 48 && s.step < 64)).toEqual(
+        laid.filter((s) => s.step >= entered.step),
+      );
+      expect(again.reduce((sum, o) => sum + o.missed, 0)).toBe(entered.step - 48);
+      // Every event plays where the band played it, or is said as dropped late.
+      const events = again.flatMap((o) => o.events);
+      const late = again.flatMap((o) => o.lateEvents);
+      for (const e of events) expect(before).toContainEqual(e);
+      expect(late.every((e) => e.bar === 3)).toBe(true);
+      expect(events.length + late.length).toBe(before.length);
+    }
+  });
+
+  it('plays a bar whole that its source has after it is first asked for and before it starts', () => {
+    const start = played.outputs.flatMap((o) => o.steps).find((s) => s.step === 48)!.seconds;
+    const again = runOver(replay(bars, new Map(), new Map([[3, start - LOOKAHEAD / 2]])));
+    expect(again.flatMap((o) => o.events)).toEqual(played.outputs.flatMap((o) => o.events));
+    expect(again.flatMap((o) => o.lateEvents)).toEqual([]);
   });
 
   it("lays a bar's first step where the source says the bar starts, and the steps after from there", () => {

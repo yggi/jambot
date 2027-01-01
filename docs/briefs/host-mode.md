@@ -85,7 +85,8 @@ is the same transport with another source.
   least 333 ms, at 180 bpm. A score goes four bars and a beat before its
   section.
 - A bar whose conduct or score is missing when its first step is laid is
-  passed, as a stall passes one: the clock doesn't wait for the network.
+  held open and entered late once it can play, from the step the clock is at (#856),
+  or passed, as a stall passes one: the clock doesn't wait for the network.
   The client counts them (`lacked`), shows the count, and tells its host.
 - Each bar's conduct carries where it starts on the host's clock
   (`conductOf`), and the follower lays its first step there. A tempo glide
@@ -433,7 +434,7 @@ e2e` pass unchanged, and a transport over bars the band composed, given
   A bar has a beat from the host composing it to the client laying it (333
   ms at 180 bpm, 500 ms at 120), and over WebSocket one lost packet holds
   it and everything after it until TCP sends it again. Over a model of that
-  stream, a bar is lacked exactly where it was held past a beat (T13): at
+  stream, a bar is lacked, or entered late (#856), exactly where it was held past a beat (T13): at
   200 ms, Linux's least retransmission timeout, no bar in two minutes at up
   to 180 bpm over 2% loss; at 1 s, RFC 6298's, 8 to 12% of bars at 120 to
   180 bpm. So an unreliable channel (#93), or the host composing further

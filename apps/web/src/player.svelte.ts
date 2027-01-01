@@ -41,8 +41,8 @@
  * and hands each score its band takes and each bar's conduct to the page's own
  * player, which sounds them as a client does (`scoreSource`), at a skew of 0. It hands over each bar as composed too, so
  * a bar no score states, or whose score is still being written as it is due, plays the band's own notes, counted as a gap
- * (`shadow`), never a bar of silence; on a client, which has only the scores, such a bar is silent (`silent`) or lacked
- * (`lacked`). The Muse hears the page's own players through the conductor's
+ * (`shadow`), never a bar of silence; on a client, which has only the scores, such a bar is entered late once its score is read
+ * (#856, counted in `lacked`), or else silent (`silent`) or lacked (`lacked`). The Muse hears the page's own players through the conductor's
  * transport, as before.
  * What the outputs played is kept, event by event (`played`), and what the
  * transport dropped late (#462), to set a client's beside its host's.
@@ -607,7 +607,7 @@ export class Player {
   harmonicHistory: HarmonicWeights = $state.raw(NO_HISTORY);
   mode: Mode = $state('solo');
   /**
-   * How many bars were lacked, as a client (#553): no conduct, a score still read or not playable here, or a digest not
+   * How many bars were lacked, or entered late (#856), as a client (#553): no conduct, a score still read or not playable here, or a digest not
    * its score's. None alone or hosting, where the band's own notes play such a bar.
    */
   lacked = $state(0);

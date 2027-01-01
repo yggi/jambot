@@ -385,14 +385,15 @@ share one shape, a plain integer on each cycle (#126, #263); tension 7; #125.
 the link holds its conduct less than a beat.** Witness: a bar is composed a beat
 before it starts (`COMPOSE_AHEAD`) and its conduct sent then, and a client takes
 it as it lays the bar's first step (`scoreSource`), both within a lookahead,
-which cancels; what misses is passed, never played late (T1). Over TCP, as a WebSocket's, a lost
+which cancels; a bar that misses is entered late, from the step the clock is at
+once it comes, and nothing in it plays late (T1, #856). Over TCP, as a WebSocket's, a lost
 message holds up every one behind it until it is sent again, after the
 platform's recovery: some tens of milliseconds where a tail-loss probe fires,
 200 ms at Linux's least retransmission timeout, 1 s at RFC 6298's. So a bar is
-lacked only where a recovery, with the backoff of any loss again, outlasts a
+lacked, in part or whole, only where a recovery, with the backoff of any loss again, outlasts a
 beat: never below one beat's recovery, and at a 1 s recovery on 2% loss, 8% of
 bars at 120 bpm and 12% at 180 (a model of the stream, not a network).
-Counterexample: a bar held less than a beat and lacked, or held more and played.
+Counterexample: a bar held less than a beat and lacked, or held more and played whole.
 Test: `packages/session/src/session.test.ts`, "lack a bar exactly where the
 stream held it past a beat, at 60, 120 and 180 bpm (T13)" and "lack no bar in
 two minutes where the stream recovers within 200 ms, the least Linux waits, over
