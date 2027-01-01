@@ -663,7 +663,7 @@ describe('what the composer took, written as its `from` line (#531, yggi/cells#7
     expect(text).not.toMatch(/^&clave role=/m);
   });
 
-  it('plays every preset’s 32 bars, seeds 1 and 2, as the band writes them where it finds its parts in the repository, the clave taken wherever it plays whole', () => {
+  it('plays every preset’s 32 bars, seeds 1 and 2, as the band writes them where it finds its parts in the repository, the clave taken wherever it plays whole (Q1a)', () => {
     let claves = 0;
     let taken = 0;
     let stated = 0;

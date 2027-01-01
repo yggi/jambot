@@ -114,6 +114,9 @@ import {
   slotStepOn,
 } from '@jambot/engine';
 import {
+  chordOfNumeral,
+  type DiatonicModeName,
+  CHORD_QUALITIES,
   type Chord,
   type Helix,
   METERS,
@@ -136,7 +139,6 @@ import {
 } from '@jambot/theory';
 import { fromLine, signatureOf } from '@yggi/cells';
 import { bandLine, resolveSeed } from '@yggi/cells/library';
-import { type ScoreKey, lowerNumeral } from './score.ts';
 
 // ---------------------------------------------------------------------------
 // The drums' voices and levels (E31): the engine's, which states a groove the Muse files the same way (#401)
@@ -146,8 +148,25 @@ export { VOICE_OF_NOTE, euclidOf, levelOf } from '@jambot/engine';
 // ---------------------------------------------------------------------------
 // The key, the stacks and the pins (E32)
 
+/** A key as the score states it: a tonic's pitch class, 0–11, C = 0, and a mode. */
+export interface ScoreKey {
+  readonly tonic: number;
+  readonly mode: DiatonicModeName;
+}
+
 /** A key as a helix: its mode's degrees from its tonic. */
 export const scoreKeyHelix = (key: ScoreKey): Helix => shift(diatonicMode(key.mode), key.tonic);
+
+/**
+ * The chord a numeral means in a key, in the key's register: its root
+ * within a turn above the tonic, its tones below the root's octave as the
+ * helix and the rest as tensions (P6).
+ */
+export function lowerNumeral(key: ScoreKey, numeral: Numeral): Chord {
+  const { root, quality } = chordOfNumeral(scoreKeyHelix(key), numeral);
+  const inRegister = key.tonic + wrap(root - key.tonic, 12);
+  return splitChord(CHORD_QUALITIES[quality]!.stack.map((x) => inRegister + x))!;
+}
 
 /** The key's tonic as the score spells it: `F#`, `Bb`. */
 function tonicName(key: ScoreKey): string {

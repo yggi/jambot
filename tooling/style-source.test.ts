@@ -16,8 +16,8 @@ const { STYLES } = (await import(
 )) as { STYLES: Parameters<typeof presetsOf>[0] };
 const presets = presetsOf(STYLES);
 
-/** The one place each is written on purpose: the typed list of the axes (style.ts), and the score's frozen spelling. */
-const ALLOWED = new Set(['packages/engine/src/style.ts', 'packages/score/src/score.ts']);
+/** The one place it is written on purpose: the typed list of the axes (style.ts). */
+const ALLOWED = new Set(['packages/engine/src/style.ts']);
 
 describe('no preset and no list of the style axes in Jambot’s source (#596)', () => {
   it('reads cells’ library of styles: every preset, its point on its axes', () => {

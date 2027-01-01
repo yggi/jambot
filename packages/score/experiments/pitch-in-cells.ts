@@ -30,15 +30,15 @@
  * that differs; and the frame pin as degrees of the key, `&frame` (the comp's
  * voicing before the bar, counted from its voice at C3 and the key's tonic
  * above it) and `&frameBass` (the bass's register, from C1), each where the
- * score's own `frame` line states it. The scaffold that plays them (a bar, the
+ * band's hand is not the default. The scaffold that plays them (a bar, the
  * voices, MIDI cards) is the reading's, and not counted.
  *
  * A stacks or shapes text is read back through cells itself: compiled by
  * `@yggi/cells`, played through its MIDI out (`notesOf`), each chord's
  * notes read as Jambot reads a chord in a key
  * (`numeralOf`). A numerals text is read by its tokens (`parseNumeral`), its
- * pins through cells. The score's own frozen spelling (`encodeBar`'s `key=`,
- * `harm`, `next` and `frame`) is the baseline, read by `compileBar`.
+ * pins through cells. The baseline was Jambot's own spelling before cells (`key=`,
+ * `harm`, `next` and `frame`), retired with #554: its count is E32's entry's.
  *
  * It runs under vitest, as E31. Its test, `pitch-in-cells.test.ts`, holds
  * what it found;
@@ -56,6 +56,7 @@ import {
   PROTOTYPE_PRESETS,
   SONG_METER,
   band,
+  bass,
   chordNumeral,
   slotStepOn,
   voicing,
@@ -77,21 +78,15 @@ import { planOf } from '@yggi/cells';
 import { notesOf } from '@yggi/cells/midi';
 import { SCALES, TONAL_SCALES } from '@yggi/cells/library';
 import {
-  BASS_INITIAL,
-  type ScoreBar,
-  type ScoreKey,
-  compileBar,
-  encodeBar,
-  lowerNumeral,
-} from '../src/score.ts';
-import {
   CLOCK_OF_UNIT,
   PIN_VOICES,
   QUALITY_DEGREES,
+  type ScoreKey,
   type Tone,
   chordTones,
   degreeText,
   keyText,
+  lowerNumeral,
   numeralOfNotes,
   pinTone,
   rhythmText,
@@ -172,11 +167,11 @@ const hitsOf = (bar: BandBar, part: 'pad' | 'stab') => {
   return [...byStep].map(([step, notes]) => ({ step, notes: notes.sort((a, b) => a - b) }));
 };
 
-/**
- * The bar as the score states it, as the seam's test builds it (`seam.test.ts`),
- * its drums left out: what `encodeBar` writes the baseline from.
- */
-export function scoreBarOf({ bar, before, nextKey }: Played): ScoreBar {
+/** The register a bass reads from when its bar pins none: the engine's initial (E2). */
+const BASS_INITIAL = bass.initial;
+
+/** A bar's harmony, as the band wrote it. */
+export function harmonyOf({ bar, before, nextKey }: Played): Harmony {
   if (bar.meter !== SONG_METER) throw new Error(`bar ${bar.bar}: only 4/4 is written`);
   const key = bar.plan.key;
   const pad = hitsOf(bar, 'pad');
@@ -191,49 +186,27 @@ export function scoreBarOf({ bar, before, nextKey }: Played): ScoreBar {
       ]!.join(),
   );
   const coming = bar.next[0];
-  const hasComp = pad.length > 0 || stab.length > 0;
+  const comp = pad.length > 0 || stab.length > 0 ? before.parts.comp : null;
+  const register = before.parts.bass !== BASS_INITIAL ? before.parts.bass : undefined;
   return {
-    bar: bar.bar,
-    section: bar.plan.section.type,
     key,
-    theme: bar.plan.theme.kind,
-    style: bar.style,
-    harm: bar.chords.map((chord) => ({
+    chords: bar.chords.map((chord) => ({
       step: slotStepOn(bar.meter, chord.slot.step),
       numeral: parseNumeral(chordNumeral(chord, key))!,
     })),
-    drums: {},
-    bass: {
-      register: before.parts.bass,
-      notes: bar.written
-        .filter((note) => note.part === 'bass')
-        .map((note) => ({ step: note.step, note: note.note })),
-    },
-    ...(hasComp && before.parts.comp ? { voicing: before.parts.comp } : {}),
-    ...(pad.length ? { pad } : {}),
-    ...(stab.length ? { stab } : {}),
     ...(leads && coming
       ? { next: { key: nextKey, numeral: parseNumeral(chordNumeral(coming, nextKey))! } }
       : {}),
-  };
-}
-
-/** What a score bar states of its harmony. */
-export function harmonyOfScore(score: ScoreBar): Harmony {
-  const comp = score.voicing;
-  const bass = score.bass && score.bass.register !== BASS_INITIAL ? score.bass.register : undefined;
-  return {
-    key: score.key,
-    chords: score.harm,
-    ...(score.next ? { next: score.next } : {}),
-    ...(comp || bass !== undefined
-      ? { frame: { ...(comp ? { comp } : {}), ...(bass !== undefined ? { bass } : {}) } }
+    ...(comp || register !== undefined
+      ? {
+          frame: {
+            ...(comp ? { comp } : {}),
+            ...(register !== undefined ? { bass: register } : {}),
+          },
+        }
       : {}),
   };
 }
-
-/** A bar's harmony, as the band wrote it. */
-export const harmonyOf = (played: Played): Harmony => harmonyOfScore(scoreBarOf(played));
 
 const keyHelix = scoreKeyHelix;
 const toneText = (t: Tone) => degreeText(t.degree, t.accidental);
@@ -241,11 +214,11 @@ const stack = stackText;
 
 /** The pin's lines, shared by every candidate: `&frame` and `&frameBass`, where the score states one. */
 function frameLines(h: Harmony): string[] {
-  const { comp, bass } = h.frame ?? {};
+  const { comp, bass: register } = h.frame ?? {};
   return [
     ...(comp ? [`&frame over=&key ${stack(comp.map((n) => pinTone(h.key, n, 'comp')))}`] : []),
-    ...(bass !== undefined
-      ? [`&frameBass over=&key ${toneText(pinTone(h.key, bass, 'bass'))}`]
+    ...(register !== undefined
+      ? [`&frameBass over=&key ${toneText(pinTone(h.key, register, 'bass'))}`]
       : []),
   ];
 }
@@ -462,19 +435,10 @@ export const CANDIDATES: readonly Candidate[] = [
   { name: 'numerals', parses: false, write: writeNumerals, read: readNumerals },
 ];
 
-/** The score's own spelling of a bar's harmony: its header's `key=`, and its `harm`, `next` and `frame` lines. */
-export function scoreText(score: ScoreBar): string {
-  const [header, ...lines] = encodeBar(score).split('\n');
-  return [
-    / (key=\S+)/u.exec(header!)![1]!,
-    ...lines.filter((line) => /^(harm|next|frame) /u.test(line)),
-  ].join('\n');
-}
-
 /** Two harmonies the same, field by field. */
 export const sameHarmony = (a: Harmony, b: Harmony) => JSON.stringify(a) === JSON.stringify(b);
 
-/** One bar under every spelling: the score's and each candidate's text, and whether each read back the same. */
+/** One bar under every spelling: each candidate's text, and whether each read back the same. */
 export interface Measured {
   readonly preset: string;
   readonly bar: number;
@@ -483,15 +447,12 @@ export interface Measured {
   readonly back: Readonly<Record<string, boolean>>;
 }
 
-/** Every bar, under the score's spelling and the three candidates. */
+/** Every bar, under the three candidates. */
 export function measure(played: readonly Played[] = playedBars()): Measured[] {
   return played.map((p) => {
-    const score = scoreBarOf(p);
-    const harmony = harmonyOfScore(score);
-    const texts: Record<string, string> = { score: scoreText(score) };
-    const back: Record<string, boolean> = {
-      score: sameHarmony(harmonyOfScore(compileBar(encodeBar(score))), harmony),
-    };
+    const harmony = harmonyOf(p);
+    const texts: Record<string, string> = {};
+    const back: Record<string, boolean> = {};
     for (const c of CANDIDATES) {
       texts[c.name] = c.write(harmony);
       back[c.name] = sameHarmony(c.read(texts[c.name]!), harmony);
@@ -502,7 +463,7 @@ export function measure(played: readonly Played[] = playedBars()): Measured[] {
 
 /** The table: per spelling, its characters over every bar and the bars that read back exactly. */
 export function table(measured: readonly Measured[]) {
-  return ['score', ...CANDIDATES.map((c) => c.name)].map((name) => ({
+  return CANDIDATES.map(({ name }) => ({
     name,
     characters: measured.reduce((n, m) => n + m.texts[name]!.length, 0),
     exact: measured.filter((m) => m.back[name]).length,

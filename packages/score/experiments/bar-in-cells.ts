@@ -90,7 +90,7 @@ import {
 } from '@jambot/engine';
 import { METERS, type MeterName, formatNumeral, parseNumeral, stepsOf } from '@jambot/theory';
 import { notesOf, readBack } from '@yggi/cells/midi';
-import { lowerNumeral } from '../src/score.ts';
+import { lowerNumeral } from '../src/section-text.ts';
 import {
   PIN_VOICES,
   type StatedChord,

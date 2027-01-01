@@ -26,16 +26,12 @@ DOM, no Web Audio, no timers and no Node APIs, which lint enforces. They run
 anywhere JavaScript runs: a browser tab, a Worker, or the root node.
 
 The engine is ported from the [prototype](prototype.md) (#2), and all of it but
-the Muse is in place (#37). The score core (the grammar, its parser, the encoder
-and the compiler) goes into its own package, `packages/score`, which builds on
-the theory, and the engine depends on both. The score language is the contract
-between the composer, the compiler, the analyzer (#3) and later the learned
-models, so it lives apart from any one of them. It holds its own type for what a
-bar's text states (`ScoreBar`), which the engine's bar fits without being
-imported: the score depends on the theory alone, and on the engine only in its
-tests, until the text step puts it between the band and `playBar` (#63 step 5).
-So far it writes and reads a bar's header, its style and its harmony, and its
-round trip holds over every bar the band writes (Q1a).
+the Muse is in place (#37). The score is a cells text
+([yggi/cells](https://github.com/yggi/cells)), and `packages/score` writes it and
+reads it: a section of the band's bars as one text (`sectionAsCells`), its notes
+and chords back through cells' compile (`playSection`), and what it states of its
+meter, tempo, key and style (`scoreFrame`). The package builds on the theory, the
+engine and cells, and the round trip holds over every bar the band writes (Q1a).
 
 ## Theory
 

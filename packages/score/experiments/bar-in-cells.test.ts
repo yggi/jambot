@@ -7,7 +7,7 @@ import {
   stepSeconds,
 } from '@jambot/engine';
 import { joinChord, parseNumeral, stepsOf } from '@jambot/theory';
-import { lowerNumeral } from '../src/score.ts';
+import { lowerNumeral } from '../src/section-text.ts';
 import { planOf } from '@yggi/cells';
 import { notesOf } from '@yggi/cells/midi';
 import { describe, expect, it } from 'vitest';

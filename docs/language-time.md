@@ -176,21 +176,13 @@ of the bar: the same environment plays the same bar (T5)"; `random.test.ts`, "is
 a pure function of seed and keys (T5)"; `lead.test.ts`, "plays the same melody
 on an engine whose Math.sin is one ulp off, either way (T5)": the lead's
 contour, sin(π/6) times an odd span, lies one ulp from a half, so it is
-quantised before it is rounded; `seam.test.ts` (`packages/score`), whose test of
-what a bar states cites T5: over 3,200 of the port's bars, the header and `harm`
-state every field of the bar's plan and chords that its parts read, the section,
-the key, the theme's kind, the style and each chord's step, slot and whether it
-is raised, and `barInSection` and `barEnergy` follow from them. The theme's own
-index is not stated, and the lead reads it to keep each theme's melody (S2).
-The bass's and the comp's carried state is a pin in the frame (#263, #264), and a
-stab that leads into the next bar's chord states it in a `next` line, in that
-bar's own key, which `seam.test.ts` shows is another chord in this bar's key
-over a key change; open for the lead's (S2). Source: Strudel's query model,
-spirit. Status: measured (drums); measured (the header and harmony); measured,
-failing (the prototype's score, E1). Decided: #63, ahead of the evidence (the
-bar states the next chord; reading the next header instead changes no note a bar
-writes, so this is the option easiest to reverse). Lands in: #63 step 3, where
-the pitched parts' carried state is S2's key frame.
+quantised before it is rounded; `seam.test.ts` (`packages/score`), "reads back every note and chord of a section as the band wrote them, from its cells text: every named meter, every prototype preset (Q1a, T5)": a section's cells text states all that its bars play, its key, its chords and its notes, with the register in the notes (S2).
+A stab that leads into the next bar's chord is its own notes too, read over the chord in force, so no bar refers to the next.
+Open: what the composer itself reads on from, the lead's phrase and its themes' melodies (S2). Source: Strudel's query model,
+spirit. Status: measured (drums); measured (the score's text); measured,
+failing (the prototype's score, E1).
+Decided: the owner, on #554, in the working track: a section's cells text states every note a bar plays, in place of a bar that stated the next bar's chord for the stab that leads into it.
+Lands in: #63.
 
 **T6. A meter is a helix of pulses over the bar's eighths, and a grouping is a
 mode of it.** Witness: `Meter` (`meter.ts`), which is a `Helix`: its cycle is
@@ -284,8 +276,8 @@ The song reads its clock this way and no other: `events.ts` holds its meter
 which every reader of bar and beat calls: the transport, the Muse's grid
 (`BAR_STEPS`, a motif's cycle), the parts' loops over the bar, `perform`,
 `PRESET_GLIDE`, swing's beat, the session's host and ear, the HUD and the piano
-rolls. A score header that states no meter reads its bar the same way, from the
-theory's 4/4 (`UNSTATED_METER`, `meterOnSteps`, in `packages/score`).
+rolls. A score states its meter, and a client reads it off cells' compile
+(`scoreFrame`, in `packages/score`).
 Counterexample: a reader of bar or beat whose result in 4/4 differs from the
 helix's, or one that no helix reading writes. Test:
 `packages/theory/src/meter.test.ts`, whose tests under "as the song’s clock"
@@ -294,8 +286,7 @@ cite T10: at every step of 128 bars, the 4/4 readings equal the literals
 named meter's readings keep their laws, while the literals give 4/4's alone;
 `events.test.ts`, whose tests under "the song’s clock" cite T10: the song's
 readings are the literals at every quarter-step of 128 bars, and bars and beats
-tile the song; `seam.test.ts` (`packages/score`), whose test of the meter cites
-T10: a header that states no meter is in the song's. The rhythms the parts write
+tile the song; `score-frame.test.ts` (`packages/score`), whose tests read each preset's meter and every named meter back from a section's text. The rhythms the parts write
 are content, not readings (#123): each part writes a bar of its `BarEnv.meter`'s
 steps, which in 4/4 are the 16 (#260). MIDI clock's 6 ticks a step (T3) counts steps, not bars. A
 key change keeps the cycle and a meter change need not, so a song whose meter
@@ -372,14 +363,13 @@ and 3s of up to 16 eighths) (#125)". Source: #7's "one token grammar for pitch
 and rhythm", #105; #125. Status: measured, failing (every simple and compound
 meter, at the eighth level); measured (the chromatic step is never a single grid
 step, on any grouping). Open: nothing in the language: the score writes onsets
-as plain steps of the bar (U6), so the time tower carries no alteration there.
+as plain steps of a line's clock, so the time tower carries no alteration there.
 #125 measured that an alteration of time would be one grid step, and not
 `chromaticStep`, unlike the pitch tower, where `chromaticStep` is confirmed the musician's interval in every
 cycle P5 names (`motifs.test.ts`, "gives the minor third the line of fifths
 spells … (#125)"), so the two towers alter differently by necessity, not by an
 unresolved choice: a pitch alteration means a tuning-dependent interval, a time
-alteration only a position on the grid. Lands in: U6, where pitch and time
-share one shape, a plain integer on each cycle (#126, #263); tension 7; #125.
+alteration only a position on the grid. Lands in: #126, #263; tension 7; #125.
 
 **T13. Over a link that keeps order, a bar reaches a client in time exactly when
 the link holds its conduct less than a beat.** Witness: a bar is composed a beat
