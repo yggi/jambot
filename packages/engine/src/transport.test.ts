@@ -1173,6 +1173,13 @@ describe('the homeostat’s leans in the environment (#495)', () => {
     );
     expect(restless).toEqual([undefined, undefined, undefined, 0.5, 0.5]);
     expect(bandEnvAt(at, 16, null).restless).toBeUndefined();
+    // (and how bored the homeostat is: from its first lean up, #656)
+    expect([0, 8, 16].map((bar) => bandEnvAt({ ...at, leans }, bar, null).bored)).toEqual([
+      undefined,
+      1 - entropy,
+      1,
+    ]);
+    expect(bandEnvAt({ ...at, leans: [{ bar: 0, lean: -0.2 }] }, 0, null).bored).toBeUndefined();
     const plain = foresight({ ...at, leans: leans.slice(0, 1) }, null, 24);
     const restive = foresight({ ...at, leans }, null, 24);
     expect(restive.slice(0, 16)).toEqual(plain.slice(0, 16));

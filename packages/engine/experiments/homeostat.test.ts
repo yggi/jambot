@@ -158,7 +158,9 @@ describe('what the lean can reach: the band’s entropy from 0 to 1, and restles
       // chords, yggi/cells#948; 0.781, 0.718 and 0.622 at the last three before a ghost kept to the 8ths under swung
       // 8ths, #345; 0.829, 0.783, 0.72 and 0.628 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20;
       // 0.722 and 0.63 at the last two before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
-    ).toEqual([0.836, 0.788, 0.723, 0.631]);
+      // (0.836, 0.788, 0.723 and 0.631 before a found drum bar and bass line played whole, #656, each bar of which the
+      // sensor knows; the drums and the bass leave theirs for some sections where the lean is up, `ownParts`)
+    ).toEqual([0.971, 0.952, 0.775, 0.631]);
     for (const preset of new Set(held.open.map((r) => r.preset))) {
       const of = (runs: RegulatedRun[]) =>
         against(
@@ -196,8 +198,10 @@ describe('the controller closed (E45, #237)', () => {
     // ([ 0.169, 0.609, 0.725, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (0.156 open before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145, within the ±0.03)
     // (0.597 closed before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    // (0.153, 0.6 and 0.716 before a found drum bar and bass line played whole, #656: none inside left alone, closed within
+    // the ±0.03, the top 0.063 down, past it)
     expect([held.open, held.closed, held.top].map((r) => fixed(insideOf(r)))).toEqual([
-      0.153, 0.6, 0.716,
+      0, 0.578, 0.653,
     ]);
     // (0.211 and 0.688 walked over 128 bars before #655; 0.212 and 0.688 before the station's rotation, #547 rung 5;
     // 0.216 and 0.672 before cells v0.29.0; 0.2 and 0.669 before cells v0.30.0; 0.2 and 0.678 before cells v0.31.0,
@@ -209,7 +213,8 @@ describe('the controller closed (E45, #237)', () => {
     // ([0.212, 0.672] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // ([0.206, 0.653] before the radio walked its station's cells text, #832, which keeps fewer sections inside: 0.04 and 0.062 down, past the ±0.03)
     // (0.613 closed before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145, within the ±0.03)
-    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0.188, 0.603]);
+    // ([0.188, 0.603] before a found drum bar and bass line played whole, #656)
+    expect([walked.open, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([0, 0.613]);
   });
 
   // (80 % ruled on #536; loosened to 79 % at cells v0.25.0, the owner on #660, 2026-11-12: six of the eight presets play
@@ -221,9 +226,11 @@ describe('the controller closed (E45, #237)', () => {
   // of 320 sections are inside, 72.5 %, held over five songs; the bound restated so, for the owner's ruling. The station's
   // songs keep their themes (#547 rung 5): 226 of 320, 70.6 %, within the ±0.03 of E45's numbers its bounds allow.
   // Cells v0.29.0, the owner's choice of its accented grooves with Jambot's change accepted (yggi/cells#890): 225 of
-  // 320, 70.3 %, within that ±0.03 too. The found parts, #540, #643, #644, #646: 238 of 320, 74.4 %)
-  it('reaches 225 of 320 sections inside at the lean’s top, open, further than at entropy 1 alone (#536, #660, #650, #655, #547, yggi/cells#890)', () => {
-    expect(insideOf(held.top)).toBeGreaterThanOrEqual(225 / 320);
+  // 320, 70.3 %, within that ±0.03 too. The found parts, #540, #643, #644, #646: 238 of 320, 74.4 %.
+  // A found drum bar and bass line play whole since #656: 209 of 320, 65.3 %, the bound restated so, for the owner's
+  // ruling; 229 of 320 on `main` before it)
+  it('reaches 209 of 320 sections inside at the lean’s top, open, further than at entropy 1 alone (#536, #660, #650, #655, #547, #656, yggi/cells#890)', () => {
+    expect(insideOf(held.top)).toBeGreaterThanOrEqual(209 / 320);
     expect(insideOf(held.top)).toBeGreaterThan(insideOf(held.up));
   });
 
@@ -234,7 +241,8 @@ describe('the controller closed (E45, #237)', () => {
     // (0.5 walked before the walk rule retired on top of cells v0.25.1, #650; 0 held before #655's song forms, whose
     // sections swing about the band's edge, at a patience of 1)
     // (and 0.2 held from the bottom, one reversal in five sections, as it comes inside; 0.1 held closed before the found parts, #540, #643, #644, #646)
-    expect(most).toEqual([0.2, 0.2, 0]);
+    // (none walked before a found drum bar and bass line played whole, #656)
+    expect(most).toEqual([0.2, 0.2, 0.2]);
     expect(Math.max(most[0]!, most[1]!)).toBeLessThanOrEqual(0.25);
     expect(most[2]).toBeLessThanOrEqual(0.5);
   });
@@ -249,7 +257,8 @@ describe('the controller closed (E45, #237)', () => {
     // ([3, 1, 2, 3, 1, 4, 4, 6] before cells v0.25.0; [3, 1, 3, 3, 5, 4, 4, 6] before #655, at a patience of 1;
     // Ambient 7 before cells v0.29.0; Synth-pop 4 and Ambient 11 before the found parts, #540, #643, #644, #646; the
     // last 6 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(cameInside(held.fromDown)).toEqual([5, 1, 5, 17, 6, 5, 6, 7]);
+    // ([5, 1, 5, 17, 6, 5, 6, 7] before a found drum bar and bass line played whole, #656)
+    expect(cameInside(held.fromDown)).toEqual([6, 6, 7, 9, 7, 6, 5, 9]);
     for (const runs of [held.closed, walked.closed])
       expect(Number.isFinite(costOf(runs).p95)).toBe(true);
   });
@@ -264,8 +273,9 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     // ([ 0.169, 0.6, 0.609, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (0.156 open before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     // (0.597 closed before cells v0.41.0, where what a layer learns of an area keeps its reach, yggi/cells#1276)
+    // (0.153, 0.575 and 0.6 before a found drum bar and bass line played whole, #656)
     expect([held.open, held.page, held.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.153, 0.575, 0.6,
+      0, 0.563, 0.578,
     ]);
     // (0.211, 0.617 and 0.688 walked over 128 bars before #655; 0.212, 0.669 and 0.688 before the station's rotation, #547 rung 5; 0.216, 0.672 and 0.672 before cells v0.29.0; 0.2, 0.672 and 0.669 before cells v0.30.0; 0.2, 0.669 and 0.678 before cells v0.31.0; 0.209, 0.672 and 0.675 before the found parts, #540, #643, #644, #646; 0.188, 0.666 and 0.691 before the harmony ladder varied a progression, #761; 0.659 at the page before the tables' secondary dominant was a written stack, #761; 0.181 and 0.7 open and closed before a mode's vamps drawn in the order cells' ask gives them, #761; 0.194 and 0.662 open and at the page before cells v0.37.0, where a style's name carries its area, cells decision 132)
     // (0.678 and 0.681 at the page and closed before a ghost kept to the 8ths under swung 8ths, #345)
@@ -273,7 +283,7 @@ describe('the controller on the page’s schedule (#495: read at a section’s l
     // ([0.206, 0.653, 0.653] before the radio walked its station's cells text, #832, which keeps fewer sections inside: 0.04 and 0.062 down, past the ±0.03)
     // (0.613 closed before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect([walked.open, walked.page, walked.closed].map((r) => fixed(insideOf(r)))).toEqual([
-      0.188, 0.591, 0.603,
+      0, 0.591, 0.613,
     ]);
   });
 

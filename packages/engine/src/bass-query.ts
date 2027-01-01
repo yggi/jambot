@@ -26,8 +26,8 @@
  * reads over the bar's chords is `lineTone`, as cells reads `over=&harm`
  * (since v0.5.0): the chord's stack (`joinChord`), its tone `index`, a lap
  * up (an octave) past its last, moved `alter` degrees of the key and
- * `shift` semitones. The octave is the bass's to choose (`nearest`), so a
- * line says pitch classes.
+ * `shift` semitones. The line says its own octaves,
+ * from the bass's register in the key (`lineFloor`, `bass.ts`, #656).
  *
  * This module is pure and knows no cells: the repository is given, built
  * from cells' bass lines by `bass-lines.ts`.
@@ -61,6 +61,8 @@ export interface LineNote {
   readonly alter: number;
   /** Semitones it is moved by (`^$n`). */
   readonly shift: number;
+  /** How long it is written, in steps, where its line doesn't hold each note to the next: the line says its own rests, and sounds each note its whole length (#656). */
+  readonly length?: number;
 }
 
 /** A bass line read under a meter, played straight: its notes over its lap, and the bars the lap holds. */
@@ -118,7 +120,7 @@ export function composedLine(
   );
 }
 
-/** A line's notes in one bar of a section: its bar of its lap, each on the bar's steps; none with no line, or one that can't be read. */
+/** A line's notes in one bar of a section: its bar of its lap, each on the bar's steps (none where the line rests the bar); null with no line, or one that can't be read. */
 export function sectionNotes(
   repository: LineRepository,
   id: string | undefined,
@@ -126,9 +128,9 @@ export function sectionNotes(
   barInSection: number,
   steps: number,
   layer?: LearnedLayer,
-): LineNote[] {
+): LineNote[] | null {
   const read = id === undefined ? null : repository.read(id, meter, layer);
-  if (!read) return [];
+  if (!read) return null;
   const lap = barInSection % read.bars;
   return read.notes
     .filter((n) => Math.floor(n.step / steps) === lap)

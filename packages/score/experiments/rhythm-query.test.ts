@@ -38,8 +38,9 @@ const STRAIGHT = { level: '16n', share: 0.5 } as const;
  * E31's reverse, read against the bar each preset's drum fragment was taken from: its bar 23 at seed 0, the last of its
  * third section (`e31Readback` reads E31's witness, the first bar with the most roles, which was that bar before #655's
  * song forms and is since Ambient's bar 9 and Bossa nova's bar 31). Per preset, the hits, how many match (note, step,
- * length, velocity and role), how many match but for a euclid's velocity (`accented`: since cells v0.29.0 three seeds
- * take their euclid's levels from `metric_accent`, yggi/cells#890), and the mismatches.
+ * length, velocity and role), how many match but for a euclid's or a fill's velocity (`accented`: since cells v0.29.0 three seeds
+ * take their euclid's levels from `metric_accent`, yggi/cells#890, and since #656 a found fill plays at its fragment's
+ * levels driven by the energy), and the mismatches.
  */
 function seedReadback(
   bench: (preset: string, bpm: number) => { text: string; meter: Meter; swing: MeterSwing } = (
@@ -62,7 +63,7 @@ function seedReadback(
       return (
         !!r &&
         r.length === h.length &&
-        (r.velocity === h.velocity || (accent && roleOf(h) === 'euclid')) &&
+        (r.velocity === h.velocity || (accent && ['euclid', 'fill'].includes(roleOf(h)!))) &&
         r.role === roleOf(h)
       );
     };
@@ -88,22 +89,18 @@ function seedReadback(
  */
 const SEED_HELD = ['Deep house', 'Lo-fi hip hop', 'Funk'];
 
-/** The presets whose seed drums take their euclid's levels from `metric_accent` since cells v0.29.0 (yggi/cells#890). */
-const ACCENTED = ['Lo-fi hip hop', 'Funk', 'Bossa nova'];
-
 describe('a fragment read back into the band’s drums, E31’s reverse (E36)', () => {
-  it('reads every drum bar as the band’s bar it was taken from under a straight 4/4 at its bpm, where the band still plays it: note, step, length, velocity and role, 3 presets of 8, 56 of 56, but the euclid’s velocities of the 2 whose seed is accented', () => {
+  it('reads every drum bar as the band’s bar it was taken from under a straight 4/4 at its bpm, where the band still plays it: note, step, length, velocity and role, 3 presets of 8, 56 of 56, but the fills’ velocities and the euclid’s of the 2 whose seed is accented', () => {
     const read = seedReadback();
     // (all 8 presets, 144 of 144, before #655's song forms; since cells v0.29.0 the three accented ones but their euclid's
     // velocities, 70 of 86 exactly; since cells v0.30.0's hotter solos Bossa nova's and Swing jazz's bar 23 is no longer
-    // their seed, 44 of 56 exactly)
+    // their seed, 44 of 56 exactly; since #656
+    // a found fill plays at its fragment's levels driven by the energy, 35 of 56 exactly)
     expect(read.filter((r) => r.exactButAccent).map((r) => r.preset)).toEqual(SEED_HELD);
-    expect(read.filter((r) => r.exact).map((r) => r.preset)).toEqual(
-      SEED_HELD.filter((p) => !ACCENTED.includes(p)),
-    );
+    expect(read.filter((r) => r.exact).map((r) => r.preset)).toEqual([]);
     const held = read.filter((r) => SEED_HELD.includes(r.preset));
     expect(held.reduce((n, r) => n + r.accented, 0)).toBe(56);
-    expect(held.reduce((n, r) => n + r.matched, 0)).toBe(44);
+    expect(held.reduce((n, r) => n + r.matched, 0)).toBe(35);
     expect(held.reduce((n, r) => n + r.hits, 0)).toBe(56);
   });
 

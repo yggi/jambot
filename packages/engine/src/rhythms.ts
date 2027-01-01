@@ -143,20 +143,16 @@ export function benchText({ meter, meterFragment }: RhythmBench): string | null 
 }
 
 /**
- * A hit's role: its line's name, where that is one of the drummer's roles; else the role of the sound it strikes, as the
- * Muse hears a player's (`roleOfSound`: Electro swing drums' `&clap` the backbeat, its `&hats` and `&ticks` the hat, the
- * ghost of its snare a ghost; #508, the owner's ruling). Null for a sound outside the kit.
- *
- * The role a line declares (`role=`, which cells' `hitsOf` gives) is not read yet: at cells v0.29.0 every line of the 33
- * rhythms declares one, and 15 of the 407 hits in 4/4 declare another than this reading gives (`march_drums`' snare on
- * the offbeats and `trip_hop_drums`' on the half a backbeat, not a ghost; `quiet_pulse`'s claves a clave, not a hat), and
- * more in the other meters (the claps and snares of `acid_drums`, `happy_hardcore_drums` and `shanty_drums` on the
- * backbeat its meter doesn't name), so reading it would change what the band plays (#742).
+ * A hit's role: the one its line declares (`role=`, which cells' `hitsOf` gives), as the score that takes the line says
+ * it (#656, #742); else, for a line that declares none of the drummer's, its line's name where that is one, else the
+ * role of the sound it strikes, as the Muse hears a player's (`roleOfSound`, #508). A line that isn't a clave but says it
+ * plays one's role (`quiet_pulse`'s `&tick`, a drum bar whose whole kit is the claves) is read by its sound too: a
+ * clave is what layers on a drum bar (`isOwnLine`). Null for a sound outside the kit.
  */
-const roleOf = ({ line, note, step }: Hit, meter: Meter): DrumRole | null =>
-  (DRUM_ORDER as readonly string[]).includes(line)
-    ? (line as DrumRole)
-    : roleOfSound(note, step % stepsOf(meter), meter);
+const roleOf = ({ line, note, step, role }: Hit, meter: Meter): DrumRole | null =>
+  [role === 'clave' ? line : role, line]
+    .map((name) => DRUM_ORDER.find((r) => r === name))
+    .find((r) => r !== undefined) ?? roleOfSound(note, step % stepsOf(meter), meter);
 
 /**
  * A fragment's hits under a meter played straight, over its lap (the most
@@ -168,6 +164,19 @@ const roleOf = ({ line, note, step }: Hit, meter: Meter): DrumRole | null =>
  */
 export function readRhythm(template: string, meter: Meter): FragmentRead | null {
   return readLines(grooveLines(template), meter);
+}
+
+/** The bars a groove with strokes left to chance is read over: whole sections of 8 bars and of 12. */
+const CHANCE_BARS = 24;
+
+/**
+ * A fragment's hits as a section that takes it plays them from its start (#656): its lap, but where a line leaves
+ * strokes to chance (`&hh:0:.2?`, keyed on its seed and where it falls), no lap is like another, so they are read on.
+ */
+export function readOverSection(template: string, meter: Meter): FragmentRead | null {
+  const lines = grooveLines(template);
+  const chance = lines.split('\n').some((line) => line.replace(/#.*$/, '').includes('?'));
+  return readLines(chance ? `${lines}\n&lap step=1m%${CHANCE_BARS} ~` : lines, meter);
 }
 
 /**

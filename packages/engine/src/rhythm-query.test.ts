@@ -11,10 +11,13 @@ import {
   composedRhythm,
   sectionHits,
 } from './rhythm-query.ts';
+import { RHYTHM_REPOSITORY } from './rhythms.ts';
 import { pullOf } from './novelty.ts';
 import { INITIAL_STYLE } from './style.ts';
 import { type Ask, askOptions } from './facet.ts';
 import { createRepository } from '@yggi/cells/repository';
+
+const range = (n: number) => [...Array(n).keys()];
 
 /**
  * What cells' query returns, asked as the composer asks (`askOptions`), of fragments that lie at these distances: each on
@@ -228,17 +231,26 @@ describe('the composer asks the repository for a rhythm (#397)', () => {
 describe("a section's fragments in its bars (#397)", () => {
   const repository = at({});
   it('plays each fragment’s bar of its lap: a clave of two bars alternates from the section’s start', () => {
-    const hits = (barInSection: number) =>
-      sectionHits(
-        repository,
-        { rhythmFragment: 'd1', claveFragment: 'c1' },
-        METERS['4/4'],
-        barInSection,
-        16,
-      ).map((h) => `${h.role}${h.step}`);
-    expect(hits(0)).toEqual(['kick0', 'clave0']);
-    expect(hits(1)).toEqual(['kick0', 'clave4']);
-    expect(hits(6)).toEqual(['kick0', 'clave0']);
-    expect(sectionHits(repository, {}, METERS['4/4'], 0, 16)).toEqual([]);
+    const hits = (id: string, barInSection: number) =>
+      sectionHits(repository, id, METERS['4/4'], barInSection, 16)?.map(
+        (h) => `${h.role}${h.step}`,
+      );
+    expect(hits('d1', 0)).toEqual(['kick0']);
+    expect(hits('d1', 1)).toEqual(['kick0']);
+    expect(hits('c1', 0)).toEqual(['clave0']);
+    expect(hits('c1', 1)).toEqual(['clave4']);
+    expect(hits('c1', 6)).toEqual(['clave0']);
+    expect(sectionHits(repository, undefined, METERS['4/4'], 0, 16)).toBeNull();
+  });
+
+  it('reads on a groove that leaves strokes to chance: no bar of Electro swing’s is the first again, and a groove of none is (#656)', () => {
+    const bars = (id: string) =>
+      new Set(
+        range(8).map((bar) =>
+          JSON.stringify(sectionHits(RHYTHM_REPOSITORY, id, METERS['4/4'], bar, 16)),
+        ),
+      ).size;
+    expect(bars('electro_swing_drums')).toBeGreaterThan(4);
+    expect(bars('funk_drums')).toBe(1);
   });
 });

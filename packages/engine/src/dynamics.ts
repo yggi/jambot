@@ -20,6 +20,21 @@ import { type DrumRole, type WrittenNote, halfOf, lateOf } from './events.ts';
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x));
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** How hard the drums play at a bar's energy, on the velocity's scale: cells' band's `&drumsDrive` (yggi/cells decision 096). */
+export const drumsDrive = (energy: number): number => 0.65 + 0.35 * energy;
+
+/**
+ * A drum hit a fragment gives a level of its own, as the drummer plays it: its velocity there, driven by the bar's
+ * energy as every hit is, written as the accent that takes it from the role's base to that, a whole number as every accent
+ * is (#656): within one of what cells plays of the fragment taken by its `from` line.
+ */
+export function struck(env: BarEnv, hit: WrittenNote, velocity: number): WrittenNote {
+  return {
+    ...hit,
+    accent: Math.round(velocity * drumsDrive(env.barEnergy) - baseVelocityOf(env, hit)),
+  };
+}
+
 /** A drum hit's base accent by role, before the energy scales it. */
 function roleAccent(env: BarEnv, role: DrumRole, step: number): number {
   const { type } = env.plan.section;
@@ -60,7 +75,7 @@ export function baseVelocityOf(env: BarEnv, written: WrittenNote): number {
   const { step } = written;
   switch (written.part) {
     case 'drums':
-      return roleAccent(env, written.role!, step) * (0.65 + 0.35 * energy);
+      return roleAccent(env, written.role!, step) * drumsDrive(energy);
     case 'bass':
       return plan.section.type === 'breakdown'
         ? 70
@@ -82,7 +97,9 @@ export function baseVelocityOf(env: BarEnv, written: WrittenNote): number {
 /** How long a written note is gated, before its performer's own licence. */
 export function baseLengthOf(env: BarEnv, written: WrittenNote): number {
   const { artic } = env.style;
-  const { part, length } = written;
+  const { part, length, share } = written;
+  // (a fragment's line that writes its own rests says how long each note sounds, #656)
+  if (share !== undefined) return length * share;
   switch (part) {
     case 'drums':
       return length;

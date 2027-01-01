@@ -93,24 +93,44 @@ describe('the bass held at each preset, at entropy 0 (E41, #423)', () => {
     }
   });
 
-  it('moves the bass where it falls and what it plays, as many notes a bar: the share of its notes on a step main’s plays, and of the same note there', () => {
+  it('moves the bass where it falls, what it plays and how many notes a bar, as its line writes them (#656): the share of its notes on a step main’s plays, and of the same note there', () => {
     const moved = movement(HELD);
-    for (const preset of PROTOTYPE_PRESETS)
-      for (const [type, m] of Object.entries(moved[preset.name]!))
-        expect(m.after, `${preset.name} ${type}`).toBe(m.before);
+    // (the notes a bar of each preset's first groove or chorus, without the lines and with them: as many at every preset
+    // and section type before a found line played whole, #656, when the bass kept its own count)
+    expect(
+      Object.fromEntries(
+        PROTOTYPE_PRESETS.map(({ name }) => {
+          const played = Object.entries(moved[name]!);
+          const [, m] = played.find(([type]) => type === 'groove' || type === 'chorus')!;
+          return [name, [m.before, m.after]];
+        }),
+      ),
+    ).toEqual({
+      'Synth-pop': [3.94, 2],
+      Techno: [4.31, 4],
+      'Deep house': [2.94, 2],
+      Ambient: [2.41, 2],
+      'Lo-fi hip hop': [2.59, 8],
+      Funk: [3.47, 8],
+      'Bossa nova': [3.5, 8],
+      'Swing jazz': [4, 4],
+    });
     // (before #655's song forms: Synth-pop 0.794 and 0.775, Techno 0.812 and 0.625, Deep house 0.809 and 0.787, Ambient
     // 0.876 and 0.876, Lo-fi hip hop 0.575 and 0.565, Funk 0.68 and 0.567, Bossa nova 0.595 and 0.507, Swing jazz 1 and
     // 0.293)
     // ({ 'Synth-pop': { onsets: 0.781, notes: 0.781 }, Techno: { onsets: 0.859, notes: 0.676 }, 'Deep house': { onsets: 0.828, notes: 0.828 }, Ambient: { onsets: 0.946, notes: 0.946 }, 'Lo-fi hip hop': { onsets: 0.64, notes: 0.64 }, Funk: { onsets: 0.667, notes: 0.601 }, 'Bossa nova': { onsets: 0.595, notes: 0.51 }, 'Swing jazz': { onsets: 1, notes: 0.258 }, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(kept(HELD)).toEqual({
-      'Synth-pop': { onsets: 0.781, notes: 0.781 },
-      Techno: { onsets: 0.859, notes: 0.676 },
-      'Deep house': { onsets: 0.828, notes: 0.828 },
-      Ambient: { onsets: 0.946, notes: 0.946 },
-      'Lo-fi hip hop': { onsets: 0.64, notes: 0.64 },
-      Funk: { onsets: 0.667, notes: 0.601 },
-      'Bossa nova': { onsets: 0.599, notes: 0.514 },
-      'Swing jazz': { onsets: 1, notes: 0.246 },
+      // (before a found line played whole, #656, as onsets and notes: Synth-pop 0.781 and 0.781, Techno 0.859 and 0.676,
+      // Deep house 0.828 and 0.828, Ambient 0.946 and 0.946, Lo-fi hip hop 0.64 and 0.64, Funk 0.667 and 0.601, Bossa nova
+      // 0.599 and 0.514, Swing jazz 1 and 0.246)
+      'Synth-pop': { onsets: 0.625, notes: 0.445 },
+      Techno: { onsets: 0.805, notes: 0.09 },
+      'Deep house': { onsets: 0.679, notes: 0.518 },
+      Ambient: { onsets: 0.786, notes: 0.571 },
+      'Lo-fi hip hop': { onsets: 0.37, notes: 0.18 },
+      Funk: { onsets: 0.459, notes: 0.277 },
+      'Bossa nova': { onsets: 0.363, notes: 0.154 },
+      'Swing jazz': { onsets: 1, notes: 0.289 },
     });
   });
 });

@@ -7,6 +7,7 @@ import { type BandBar, type BandCarried, band } from './band.ts';
 import { CLAVES_NOTE, DRUM_NOTES, TOM_NOTES } from './drums.ts';
 import { DRUM_ORDER, clockOf } from './events.ts';
 import { heardDrums } from './muse-groove.ts';
+import { sectionStart } from './form.ts';
 import { GROOVE_TAG } from './plan.ts';
 import {
   BENCH,
@@ -19,7 +20,7 @@ import {
 } from './layer.ts';
 import { stylePoint } from './meter-query.ts';
 import { METER_REPOSITORY, presetSwing } from './repository.ts';
-import { type GrooveFiling, composedRhythm, isOwnLine } from './rhythm-query.ts';
+import { type GrooveFiling, composedRhythm, isOwnLine, sectionHits } from './rhythm-query.ts';
 import {
   RHYTHM_BENCHES,
   RHYTHM_REPOSITORY,
@@ -333,22 +334,34 @@ describe('the band with the rhythm against main: 8 presets held × 2 seeds × 32
         ).toEqual(main.dough.filter((d) => d.part !== 'drums'));
   });
 
-  it('keeps the drummer’s hits per role by section type within 0.2 of main’s, and its fills exactly', () => {
-    for (const { preset, bars } of PAIRS) {
-      const types = [...new Set(bars.map((b) => b.main.plan.section.type))];
-      for (const type of types)
-        for (const role of DRUM_ORDER.filter((r) => r !== 'clave')) {
-          const of = bars.filter((b) => b.main.plan.section.type === type);
-          const count = (bar: BandBar) => drums(bar).filter((w) => w.role === role).length;
-          const apart = Math.abs(
-            mean(of.map((b) => count(b.built))) - mean(of.map((b) => count(b.main))),
-          );
-          expect(apart, `${preset} ${type} ${role}`).toBeLessThan(0.2);
-        }
-      const fills = (pick: 'main' | 'built') =>
-        bars.map((b) => drums(b[pick]).some((w) => w.role === 'fill'));
-      expect(fills('built'), preset).toEqual(fills('main'));
-    }
+  it('plays every hit of the drum bar found but its fill, a breakdown its hats alone, and fills where main does (#656)', () => {
+    let checked = 0;
+    for (const { preset, bars } of PAIRS)
+      for (const { main, built } of bars) {
+        const { section, rhythmFragment } = built.plan;
+        const fills = (bar: BandBar) => drums(bar).some((w) => w.role === 'fill');
+        expect(fills(built), `${preset} ${main.bar}`).toBe(fills(main));
+        const at = `${preset} ${main.bar} ${rhythmFragment}`;
+        const hits = sectionHits(
+          RHYTHM_REPOSITORY,
+          rhythmFragment,
+          built.meter,
+          built.bar - sectionStart(section),
+          stepsOf(built.meter),
+        )!;
+        const whole = hits.filter((h) =>
+          section.type === 'breakdown' ? h.role === 'hat' : h.role !== 'fill',
+        );
+        expect(
+          drums(built)
+            .filter((w) => w.role !== 'clave' && w.role !== 'fill')
+            .map((w) => `${w.role} ${w.step} ${w.note}`)
+            .sort(),
+          at,
+        ).toEqual(whole.map((h) => `${h.role} ${h.step} ${h.note}`).sort());
+        checked++;
+      }
+    expect(checked).toBe(8 * 2 * 32);
   });
 
   it('moves this many of the drummer’s hits a bar to the fragment’s steps, and adds the clave’s line at Funk and Bossa nova', () => {
@@ -375,20 +388,16 @@ describe('the band with the rhythm against main: 8 presets held × 2 seeds × 32
     // [preset, overlap with main's bar, main's hits a bar on other steps, main's hits a bar, clave strokes a bar]
     // (every stroke of the clave's lap: on its own sound, none falls to a rim on its step)
     expect(measured).toEqual([
-      // (each preset's song form since #655: Ambient's, a groove and its breakdown, has no drop, so its drummer plays
-      // fewer hits a bar; and since the drummer fills with cells' fills, #643, main's bars that fill hold the found
-      // fill's hits, where they held the drummer's snare run: Techno 18.53, Ambient 0.84 and 1.7, Lo-fi hip hop 8.38,
-      // Bossa nova 14.52 and Swing jazz 0.79 and 12.73 before)
-      ['Synth-pop', 0.76, 1.56, 12.36, 0],
-      ['Techno', 0.83, 1.52, 18.72, 0],
-      ['Deep house', 0.8, 1.52, 10.81, 0],
-      ['Ambient', 0.85, 0.31, 1.84, 0],
-      ['Lo-fi hip hop', 0.67, 2.36, 8.36, 0],
-      ['Funk', 0.65, 5.25, 24.55, 2.5],
-      // (Bossa nova 0.64, 3.31 and 14.08, and Swing jazz 0.78 and 12.66, before cells v0.30.0, whose jazz solos play
-      // 0.05 hotter; Swing jazz 0.78, 1.44 and 12.66 before a ghost kept to the 8ths under swung 8ths, #345)
-      ['Bossa nova', 0.66, 3.16, 14.5, 5],
-      ['Swing jazz', 0.84, 0.92, 11.19, 0],
+      // (the fragment plays whole since #656, where the drummer kept its own count of each role: 0.76 and 1.56, 0.83 and
+      // 1.52, 0.8 and 1.52, 0.85 and 0.31, 0.67 and 2.36, 0.65 and 5.25, 0.66 and 3.16, 0.84 and 0.92 before)
+      ['Synth-pop', 0.46, 5.88, 12.36, 0],
+      ['Techno', 0.73, 1.78, 18.72, 0],
+      ['Deep house', 0.63, 3.97, 10.81, 0],
+      ['Ambient', 0.33, 0.33, 1.84, 0],
+      ['Lo-fi hip hop', 0.5, 3.42, 8.36, 0],
+      ['Funk', 0.49, 9.89, 24.55, 2.5],
+      ['Bossa nova', 0.36, 7.39, 14.5, 5],
+      ['Swing jazz', 0.54, 3.41, 11.19, 0],
     ]);
   });
 });

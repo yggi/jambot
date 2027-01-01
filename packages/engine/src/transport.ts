@@ -114,7 +114,7 @@ import { type HeardHarmonyBar, heardHarmony } from './muse-harmony.ts';
 import type { HarmonyRepository } from './harmony-query.ts';
 import type { LeadRepository } from './lead-query.ts';
 import type { LineRepository } from './bass-query.ts';
-import { type LeanChange, leanAt, leanedEntropy, restlessOf } from './homeostat.ts';
+import { type LeanChange, boredOf, leanAt, leanedEntropy, restlessOf } from './homeostat.ts';
 import { sectionMeter } from './plan.ts';
 import { type Style, type StyleTrack, styleAt, valueAt, valueIn, writtenStyle } from './style.ts';
 import {
@@ -486,10 +486,12 @@ export interface TransportOutput {
 /** A transport's swing track: straight where its environment has none. */
 const STRAIGHT_TRACK = holdingSwing(STRAIGHT);
 
-/** How restless the band plays at a bar (`BandEnv.restless`, #536): where the leans take it past entropy 1, and nothing otherwise, so a bar they don't is as without them. */
+/** How restless the band plays at a bar (`BandEnv.restless`, #536), where the leans take it past entropy 1, and how bored the homeostat is (`BandEnv.bored`, #656), where they lean up: nothing otherwise, so a bar they don't reach is as without them. */
 const restlessAt = (style: Style, leans: readonly LeanChange[] | undefined, bar: number) => {
-  const restless = leans === undefined ? 0 : restlessOf(style.entropy, leanAt(leans, bar));
-  return restless > 0 ? { restless } : {};
+  const lean = leans === undefined ? 0 : leanAt(leans, bar);
+  const restless = restlessOf(style.entropy, lean);
+  const bored = boredOf(lean);
+  return { ...(restless > 0 ? { restless } : {}), ...(bored > 0 ? { bored } : {}) };
 };
 
 /**

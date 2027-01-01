@@ -119,8 +119,10 @@ const range = (n: number) => [...Array(n).keys()];
  * db35b5c8 walked before): the walked styles are the station's, so the walked events are others; held, nothing moves.
  * And at cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145 (14,274 and a8b6c2f6 walked, before): the walk finds others just past an area's edge; held, nothing
  * moves.
+ * And since a found fill plays at its fragment's own levels (#656; 3fa1e520 held and a227138b walked, before): no event
+ * comes or goes, only a fill's velocities move.
  */
-const MAIN = { held: [13257, '3fa1e520'], walked: [14441, 'a227138b'] } as const;
+const MAIN = { held: [13257, '85531e59'], walked: [14441, '7e44a3be'] } as const;
 
 describe('the band given an empty learned layer plays exactly what main plays (#398)', () => {
   it('over the 8 presets held, 2 seeds of 32 bars: 13,257 events, each to 1e-9 s', () => {
@@ -151,14 +153,16 @@ describe('the band given an empty learned layer plays exactly what main plays (#
  * then with a ghost kept to the 8ths under swung 8ths (#345; 13,746 and e11d5505, 13,938 and 2d9331b9, before): only
  * the snares' ghosts on odd 16ths of a meter swung on 8n go;
  * then with a contrast with only A's on offer playing A's, and a head with no verse A (the owner, 2026-12-20; 13,652
- * and 443ea6c9, 13,840 and afcab60e, before): themes the tables wrote are cells' now.
+ * and 443ea6c9, 13,840 and afcab60e, before): themes the tables wrote are cells' now;
+ * then with a found drum bar played whole, at its fragment's levels (#656; 13,718 and a1aaf7e8, 13,906 and 790767a5,
+ * before): only the drums move.
  */
-const MAIN_RHYTHMS = { still: [13718, 'a1aaf7e8'], bored: [13906, '790767a5'] } as const;
+const MAIN_RHYTHMS = { still: [14232, 'd2399473'], bored: [14345, '7297aff1'] } as const;
 
 describe('a seed rhythm climbs the ladder only where the entropy bores the composer (#414)', () => {
   const rhythms = { rhythms: RHYTHM_REPOSITORY, layer: EMPTY_LAYER };
 
-  it('plays what main plays at entropy 0, over the 8 presets held, 2 seeds of 32 bars: 13,718 events, each to 1e-9 s', () => {
+  it('plays what main plays at entropy 0, over the 8 presets held, 2 seeds of 32 bars: 14,232 events, each to 1e-9 s', () => {
     const all = runs(0, false, rhythms, true).flat();
     expect([all.length, hashOf(all)]).toEqual(MAIN_RHYTHMS.still);
   });

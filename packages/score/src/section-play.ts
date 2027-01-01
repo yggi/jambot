@@ -311,7 +311,7 @@ export function playSection(
   }));
   const memberOf = (channel: number) =>
     (Object.keys(MEMBER_CHANNEL) as Member[]).find((m) => MEMBER_CHANNEL[m] === channel);
-  /** The bar a time falls in, where it starts and its step's length, and a time's step in it as written (the swing undone); none past the section. */
+  /** The bar a time falls in, where it starts and its step's length, a time's step in it as written (the swing undone) and where a written step is played; none past the section. */
   const barAt = (at: number) => {
     if (at >= end - 1e-9) return null;
     const i = barOf(at);
@@ -319,7 +319,13 @@ export function playSection(
     const from = laps[i]!;
     const step = (laps[i + 1]! - from) / steps;
     const unswung = leanMap(leansOf(bar.swing), bar.meter);
-    return { i, from, step, stepOf: (seconds: number) => unswung.written((seconds - from) / step) };
+    return {
+      i,
+      from,
+      step,
+      stepOf: (seconds: number) => unswung.written((seconds - from) / step),
+      playedOf: (written: number) => unswung.played(written),
+    };
   };
   const harmony = bars.map(() => new Map<number, number[]>());
   for (const chord of reading.chords) {
@@ -332,7 +338,7 @@ export function playSection(
   for (const n of out) {
     const placed = barAt(n.at);
     if (!placed) continue;
-    const { i, from, step, stepOf } = placed;
+    const { i, from, step, stepOf, playedOf } = placed;
     if (n.guide) {
       const onset = stepOf(n.at);
       read[i]!.guides.push({
@@ -361,11 +367,14 @@ export function playSection(
     const onset = stepOf(n.at);
     const share = shareOf(plan, n.output, n.at);
     const line = noteLine(n.reading);
+    // (a drum is struck: its length is its fragment's grid, a quarter's as a 32nd's, which says nothing, so it is held
+    // the one step the band holds every hit, and two roles' hits on one drum never overlap on an output)
+    const length = part === 'drums' ? HIT_LENGTH : stepOf(n.end) - onset;
     read[i]!.timed.push({
       at: n.at,
       share,
       onset: (n.at - from) / step,
-      end: (n.end - from) / step,
+      end: part === 'drums' ? playedOf(onset + HIT_LENGTH) : (n.end - from) / step,
       line: line?.line,
       role: line?.role,
       note: {
@@ -373,8 +382,8 @@ export function playSection(
         step: onset,
         note: n.note,
         velocity: n.velocity,
-        written: (stepOf(n.end) - onset) / share,
-        length: stepOf(n.end) - onset,
+        written: part === 'drums' ? HIT_LENGTH : length / share,
+        length,
       },
     });
   }
@@ -418,6 +427,12 @@ export function playSection(
 /** Within a millionth of a step. */
 const same = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
+/** How far a drum hit's velocity may lie from cells': a found one is read as MIDI's whole number before the bar's drive. */
+const HIT_ROUNDING = 1;
+
+/** How long a drum hit is held, in steps: one, as the band writes every hit. */
+const HIT_LENGTH = 1;
+
 /** Where two lists of a part's notes part on the written layer (step, pitch, velocity, written length), one line each; with `sounding`, on the sounding length too. */
 export function mismatches(
   band: readonly SectionNote[],
@@ -435,8 +450,8 @@ export function mismatches(
       a.part !== b.part ||
       a.note !== b.note ||
       !same(a.step, b.step) ||
+      Math.abs(a.velocity - b.velocity) > (a.part === 'drums' ? HIT_ROUNDING : 0) ||
       !same(a.written, b.written) ||
-      a.velocity !== b.velocity ||
       (sounding && !same(a.length, b.length))
     )
       out.push(`band ${JSON.stringify(a)}, cells ${JSON.stringify(b)}`);

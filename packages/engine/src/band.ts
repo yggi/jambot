@@ -105,6 +105,8 @@ export interface BandEnv {
   readonly offer: Offer | null;
   /** How restless the held parts play (`BarEnv.restless`, #536): the homeostat's lean past entropy 1; none where absent. */
   readonly restless?: number | undefined;
+  /** How bored the homeostat is, 0 to 1 (`boredOf`, #656): how often the drums and the bass leave the part they found; not at all where absent. */
+  readonly bored?: number | undefined;
   /**
    * What players played on drums in bars the Muse heard since the bar before
    * (#401, `heardDrums`): each bar of the section playing joins what she
@@ -277,6 +279,7 @@ function decide(
   {
     seed,
     style,
+    bored,
     wish,
     meter,
     swing = STRAIGHT,
@@ -306,6 +309,7 @@ function decide(
           index,
           start: bar,
           style,
+          bored,
           wish,
           history,
           meter,
@@ -375,6 +379,13 @@ function barEnvOf(env: BandEnv, here: DecidedBar, next: readonly BarChord[]): Ba
     offer: env.offer,
     ...(env.restless === undefined ? {} : { restless: env.restless }),
   };
+}
+
+/** A plan as the bar plays it where the drummer leaves the rhythm it found (#656, `Plan.ownParts`): none, and no clave beside it. */
+function withoutRhythm({ rhythmFragment, claveFragment, ...plan }: Plan): Plan {
+  void rhythmFragment;
+  void claveFragment;
+  return plan;
 }
 
 /** The lead's own bars as the Muse hears them: each a line over its key, those it rested in left out, each a phrase of its own (no origin). */
@@ -614,18 +625,24 @@ export const band: Machine<BandEnv, BandCarried, null, BandBar> = {
         : playBar(barEnvOf(env, here, here.chords), []);
       return { carried: after, output: again };
     }
-    const bar = barEnvOf(env, here, after.next!.chords);
+    const own = here.plan.ownParts ?? [];
+    const bar = barEnvOf(
+      env,
+      own.includes('drums') ? { ...here, plan: withoutRhythm(here.plan) } : here,
+      after.next!.chords,
+    );
     const { barInSection } = bar;
+    const bassFragment = own.includes('bass') ? null : at.bassFragment;
     const line = env.bassLines
       ? sectionNotes(
           env.bassLines,
-          at.bassFragment ?? undefined,
+          bassFragment ?? undefined,
           bar.meter,
           barInSection,
           stepsOf(bar.meter),
           after.plans.layer ?? undefined,
         )
-      : [];
+      : null;
     const bassline = playBass(bar, carried.parts.bass, line);
     const comping = comp.advance(bar, carried.parts.comp, null);
     const figure = env.leads
@@ -644,25 +661,28 @@ export const band: Machine<BandEnv, BandCarried, null, BandBar> = {
       (env.leads?.keyed?.(at.leadFragment, after.plans.layer ?? undefined) ?? false);
     const melody = playLead(bar, carried.parts.lead, figure, at.leadFragment ?? undefined, keyed);
     const parts = { bass: bassline.carried, comp: comping.carried, lead: melody.carried };
-    const rhythm = env.rhythms
-      ? sectionHits(
-          env.rhythms,
-          here.plan,
-          bar.meter,
-          barInSection,
-          stepsOf(bar.meter),
-          after.plans.layer ?? undefined,
-        )
-      : [];
+    const hitsOf = (id: string | undefined) =>
+      env.rhythms
+        ? sectionHits(
+            env.rhythms,
+            id,
+            bar.meter,
+            barInSection,
+            stepsOf(bar.meter),
+            after.plans.layer ?? undefined,
+          )
+        : null;
+    const rhythm = hitsOf(bar.plan.rhythmFragment);
+    const clave = hitsOf(bar.plan.claveFragment) ?? [];
     const written = [
-      ...grooveBar(bar, drums(bar), rhythm),
+      ...grooveBar(bar, drums(bar), rhythm, clave),
       ...bassline.output,
       ...comping.output,
       ...melody.output,
     ];
     const derivedFrom: DerivedFrom = {
       harmony: at.progressionFragment,
-      bass: at.bassFragment,
+      bass: bassFragment,
       lead: at.leadFragment,
     };
     const output = { ...playBar(bar, written), derivedFrom };

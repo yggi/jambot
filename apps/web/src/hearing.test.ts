@@ -8,6 +8,7 @@ import {
   LEAD_REPOSITORY,
   LEAN_AHEAD,
   LEAN_STEP,
+  RESTLESS_REACH,
   METER_REPOSITORY,
   NO_LEAN,
   PRESETS,
@@ -18,6 +19,7 @@ import {
   leanAt,
   leanedEntropy,
   presetSwing,
+  boredOf,
   restlessOf,
   shareOf,
   SHARE_BARS,
@@ -30,7 +32,7 @@ const ENTROPY = 0.3;
 
 /**
  * A preset played for `bars` bars as the page's band plays it, each bar at the players' entropy leaned as the
- * hearing leans it, restless where the lean passes entropy 1, and each told to the hearing as composed, then `after` it.
+ * hearing leans it, restless where the lean passes entropy 1 and leaving found parts where it leans up, and each told to the hearing as composed, then `after` it.
  */
 function play(hearing: Hearing, name: string, bars: number, after = () => {}): BandBar[] {
   const preset = PRESETS.find((p) => p.name === name)!;
@@ -41,6 +43,7 @@ function play(hearing: Hearing, name: string, bars: number, after = () => {}): B
     const made = band.advance(
       {
         ...(restless > 0 ? { restless } : {}),
+        bored: boredOf(leanAt(hearing.leans, bar)),
         seed: 1,
         bar,
         style: { ...preset.style, entropy: leanedEntropy(ENTROPY, leanAt(hearing.leans, bar)) },
@@ -91,15 +94,17 @@ describe('the homeostat on the page (#495)', () => {
       sections.map((s) => (s.section + LEAN_AHEAD) * SECTION_BARS),
     );
     expect(sections.map((s) => s.entropy)).toEqual(Array(6).fill(ENTROPY));
-    // (bored, above the band at sections 0, 2, 3, 4 and 5; at a patience of 2 a step up two sections on from the second
-    // reading in a row, section 3's, and each section after, past entropy 1 into restlessness from 6; before #655's song
+    // (bored, above the band at every section, since the drums and the bass play what they found whole, #656; at a
+    // patience of 2 a step up two sections on from the second reading in a row, section 1's, and each section after, past
+    // entropy 1 into restlessness from 4, to the top; bored at 0, 2, 3, 4 and 5 before #656, a step up from 5; before #655's song
     // forms and its patience of 2, bored at 0, 3, 4 and 5, a step up at 2, 5 and 6, and the top from 7)
     const { high } = bandOf(ENTROPY);
-    expect(sections.map((s) => s.share! > high)).toEqual([true, false, true, true, true, true]);
+    expect(sections.map((s) => s.share! > high)).toEqual([true, true, true, true, true, true]);
     expect(leans).toEqual([
-      { bar: 5 * SECTION_BARS, lean: LEAN_STEP },
-      { bar: 6 * SECTION_BARS, lean: 2 * LEAN_STEP },
-      { bar: 7 * SECTION_BARS, lean: 3 * LEAN_STEP },
+      { bar: 3 * SECTION_BARS, lean: LEAN_STEP },
+      { bar: 4 * SECTION_BARS, lean: 2 * LEAN_STEP },
+      { bar: 5 * SECTION_BARS, lean: 3 * LEAN_STEP },
+      { bar: 6 * SECTION_BARS, lean: 1 + RESTLESS_REACH - ENTROPY },
     ]);
     expect(leaned.length).toBe(leans.length);
     expect(homeostat.reversals).toBe(0);

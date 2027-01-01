@@ -87,6 +87,9 @@ const whole = (x: number) => (Math.abs(x - Math.round(x)) < 1e-6 ? Math.round(x)
 
 const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
 
+/** The library's own lines, by their texts: the ones whose rests are written to be heard. */
+const LINE_TEXTS = new Set(BASS_FRAGMENTS.map((f) => f.text));
+
 /**
  * A line's notes under a meter played straight, over its lap: the bars after which its notes fall on the bar's steps
  * as they did (its steps against the ticks its grid gives a bar, cells' grid starting again each bar), each note's step
@@ -134,14 +137,28 @@ export function readLine(text: string, meter: Meter): LineRead | null {
   const steps = stepsOf(meter);
   const step = stepSeconds(READ_AT, meter);
   const plan = planOf(source, undefined, { resolve: taken.resolve });
-  const onsets: number[] = [];
+  const sounded: { at: number; length: number }[] = [];
   for (const note of notesOf(plan, { to: bars * steps * step })) {
     const at = whole(note.at / step);
     if (!Number.isInteger(at) || at >= bars * steps) return null;
-    onsets.push(at);
+    sounded.push({ at, length: whole((note.end - note.at) / step) });
   }
-  onsets.sort((a, b) => a - b);
-  return { bars, notes: onsets.map((at, j) => ({ step: at, ...reads[j % reads.length]! })) };
+  sounded.sort((a, b) => a.at - b.at);
+  const next = (j: number) => sounded[j + 1]?.at ?? bars * steps;
+  const barEnd = (at: number) => (Math.floor(at / steps) + 1) * steps;
+  // (a library's line that holds each note to the next, within its bar, says no lengths, and the band articulates it,
+  // #656; nor does a line stated from what a player played, whose rests are the grid its onsets fall on, `lineText`)
+  const held =
+    !LINE_TEXTS.has(text) ||
+    sounded.every((s, j) => s.length === Math.min(next(j), barEnd(s.at)) - s.at);
+  return {
+    bars,
+    notes: sounded.map(({ at, length }, j) => ({
+      step: at,
+      ...reads[j % reads.length]!,
+      ...(held ? {} : { length }),
+    })),
+  };
 }
 
 /**

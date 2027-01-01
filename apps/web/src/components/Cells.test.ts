@@ -113,7 +113,7 @@ describe('the cells card', () => {
     await fireEvent.click(screen.getByRole('button', { name: 'drums' }));
     const detail = screen.getByRole('region', { name: 'drums' });
     expect(detail).toHaveTextContent(/Derived from\s*funk_drums/);
-    expect(detail).toHaveTextContent('the drummer thins the fragment to its own count');
+    expect(detail).toHaveTextContent('the score can’t name it whole, so its hits are written out');
     expect(detail).toHaveTextContent('&kick role=kick');
     // (the Library's detail of funk_drums: its own text, the seed's)
     expect(within(detail).getByRole('heading', { level: 4 })).toHaveTextContent('funk_drums');

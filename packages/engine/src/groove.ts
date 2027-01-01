@@ -1,89 +1,60 @@
 /**
- * The drummer playing from the composer's rhythm (#397, the owner's ruling
- * on E36: `groove`).
+ * The drummer playing the composer's rhythm (#397, #656).
  *
- * The fragment says the pattern; the drummer keeps its dynamics, its fills
- * and its licence. For each role the drummer plays in a bar (`drums.ts`, all
- * it decides as before: whether a role plays, by energy, section and
- * syncopation, and how many hits), as many hits as it plays: the fragment's
- * first, its loudest first (then the earliest), and where the drummer plays
- * more of a role than the fragment holds, its own hits of that role on other
- * steps, its loudest first by its own accents (`baseVelocityOf`). A role the
- * fragment has no line for is the drummer's own, and a line of the fragment
- * for a role the drummer doesn't play in the bar plays nothing there. The
- * fill is the drummer's, a fragment's fill line left out. A role the drummer
- * has no part of its own for (`OWN_ROLES`: the ostinato and the clave) has
- * nothing to count the fragment's hits by, so its line plays every hit as
- * written (#651, a first piece of #656), the clave the weakest role, so the
- * rim wins a step they share. Each hit is written as the drummer writes its
- * own, a step long, and the performer gives it its velocity, so the
- * fragment's levels only order its hits.
+ * A found drum bar is the whole part: the drummer plays every hit of it, at
+ * the fragment's own levels driven by the bar's energy (`struck`), so how
+ * intense a section is says how hard it is played and not how many of its
+ * hits are, and the score takes it by its `from` line. The drummer's own bar
+ * (`drums.ts`) is the generator on a miss.
+ *
+ * What the section's form says stays the drummer's: a breakdown rests every
+ * line but the hats, and a section that fills ends on its fill, the one it found whole
+ * (`foundFill`), else the drummer's own run, over the groove as it plays. A
+ * fragment's own fill line is left out: a groove writes it in every bar, and
+ * the fill is the section's (#643).
+ *
+ * The clave the composer chose with the rhythm is a line of its own, every
+ * hit at the drummer's level, since a clave fragment writes none.
  *
  * The fragment is read with the meter straight (`rhythms.ts`), and the band
- * swings its hits as it swings its own (yggi/cells#121 keeps a Euclid on `1m`
- * straight under a swung meter, E36).
+ * swings its hits as it swings its own.
  */
 
 import { stepsOf } from '@jambot/theory';
 import type { BarEnv } from './bar.ts';
-import { OWN_ROLES } from './drums.ts';
-import { baseVelocityOf } from './dynamics.ts';
-import { DRUM_ORDER, DRUM_PRIORITY, type DrumRole, type WrittenNote } from './events.ts';
+import { foundFill } from './drums.ts';
+import { struck } from './dynamics.ts';
+import { DRUM_ORDER, type DrumRole, type WrittenNote } from './events.ts';
 import type { FragmentHit } from './rhythm-query.ts';
 
-const keyOf = (n: { step: number; note: number }) => n.step * 128 + n.note;
-
-/** One hit on a sound and step, the stronger role's (`DRUM_PRIORITY`). */
-function merged(hits: readonly WrittenNote[]): WrittenNote[] {
-  const kept = new Map<number, WrittenNote>();
-  for (const h of hits) {
-    const there = kept.get(keyOf(h));
-    if (!there || DRUM_PRIORITY[h.role!] < DRUM_PRIORITY[there.role!]) kept.set(keyOf(h), h);
-  }
-  return [...kept.values()].sort((a, b) => a.step - b.step || a.note - b.note);
-}
-
-const written = (role: DrumRole, h: FragmentHit): WrittenNote => ({
-  part: 'drums',
-  role,
-  step: h.step,
-  note: h.note,
-  length: 1,
-});
+/** A fragment's hits that fall in the bar, each written a step long on its role, beside its own velocity. */
+const written = (env: BarEnv, hits: readonly FragmentHit[]) =>
+  hits
+    .filter((h) => h.step >= 0 && h.step < stepsOf(env.meter))
+    .flatMap(({ role, step, note, velocity }) => {
+      const known = DRUM_ORDER.find((r) => r === role);
+      const hit = { part: 'drums', role: known as DrumRole, step, note, length: 1 } as const;
+      return known ? [{ hit, velocity }] : [];
+    });
 
 /**
- * A bar's drums played from the fragments' hits in that bar (`sectionHits`):
- * the drummer's own (`drums`) given the fragment's pattern as above. With no
- * hits, the drummer's own as they are.
+ * A bar's drums played from the section's rhythm, its hits in that bar (`sectionHits`; none where the fragment rests
+ * the bar), and the clave's beside it, as above. With no rhythm (null), the drummer's own bar as it is.
  */
 export function grooveBar(
   env: BarEnv,
   own: readonly WrittenNote[],
-  hits: readonly FragmentHit[],
+  rhythm: readonly FragmentHit[] | null,
+  clave: readonly FragmentHit[] = [],
 ): WrittenNote[] {
-  if (!hits.length) return [...own];
-  const steps = stepsOf(env.meter);
-  const inBar = hits.filter((h) => h.step >= 0 && h.step < steps);
-  const loud = (a: FragmentHit, b: FragmentHit) => b.velocity - a.velocity || a.step - b.step;
-  const ownLoud = (a: WrittenNote, b: WrittenNote) =>
-    baseVelocityOf(env, b) - baseVelocityOf(env, a) || a.step - b.step;
-  const roles = new Set(own.map((n) => n.role!));
-  const grooved = OWN_ROLES.filter((role) => role !== 'fill' && roles.has(role)).flatMap((role) => {
-    const theirs = own.filter((n) => n.role === role);
-    const kept = inBar
-      .filter((h) => h.role === role)
-      .sort(loud)
-      .slice(0, theirs.length)
-      .map((h) => written(role, h));
-    const taken = new Set(kept.map(keyOf));
-    const more = theirs.filter((n) => !taken.has(keyOf(n))).sort(ownLoud);
-    return [...kept, ...more.slice(0, theirs.length - kept.length)];
-  });
-  const fill = own.filter((n) => n.role === 'fill');
-  // (the ostinato and the clave, every hit: the drummer plays none of its own)
-  const found = inBar.flatMap((h) => {
-    const role = DRUM_ORDER.find((r) => r === h.role && !OWN_ROLES.includes(r));
-    return role ? [written(role, h)] : [];
-  });
-  return merged([...grooved, ...fill, ...found]);
+  if (rhythm === null) return [...own];
+  const breakdown = env.plan.section.type === 'breakdown';
+  const plays = new Set(own.map((n) => n.role));
+  const groove = written(env, rhythm)
+    .filter(({ hit }) => hit.role !== 'fill')
+    .filter(({ hit }) => !breakdown || hit.role === 'hat')
+    .map(({ hit, velocity }) => struck(env, hit, velocity));
+  const fill = plays.has('fill') ? (foundFill(env) ?? own.filter((n) => n.role === 'fill')) : [];
+  const beside = breakdown ? [] : written(env, clave).map(({ hit }) => hit);
+  return [...groove, ...fill, ...beside].sort((a, b) => a.step - b.step || a.note - b.note);
 }

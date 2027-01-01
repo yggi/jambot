@@ -9,6 +9,7 @@ import {
   BASS_REPOSITORY,
   HARMONY_REPOSITORY,
   LEAD_REPOSITORY,
+  HELD_BASS,
   METER_REPOSITORY,
   RHYTHM_REPOSITORY,
   presetMode,
@@ -402,9 +403,18 @@ describe('a section as one cells text, for the app (#399)', () => {
     expect(nones(funk.replace(/ role=\w+/g, '')).none.length).toBeGreaterThan(0);
   });
 
-  it('writes a found ostinato as a drum line of its role, which cells reads as the ostinato of the feel: its 8 hits a bar play on the drums line, role ostinato (#651, #676, yggi/cells#717)', () => {
-    const [bars] = sections('Salsa', 1, SECTION_BARS, true);
-    expect(bars![0]!.plan.rhythmFragment).toBe('salsa_drums');
+  it('writes an ostinato it doesn’t take whole as a drum line of its role, which cells reads as the ostinato of the feel: its 8 hits a bar play on the drums line, role ostinato (#651, #676, yggi/cells#717)', () => {
+    const [found] = sections('Salsa', 1, SECTION_BARS, true);
+    expect(found![0]!.plan.rhythmFragment).toBe('salsa_drums');
+    // (taken whole by its name since #656; written out here as where its bars name no fragment)
+    expect(sectionTextOf(sectionAsCells(found!))).toMatch(
+      /^&clave, &tumbao, .* from salsa_drums$/m,
+    );
+    const bars = found!.map((bar) => {
+      const { rhythmFragment, ...plan } = bar.plan;
+      void rhythmFragment;
+      return { ...bar, plan };
+    });
     const text = sectionTextOf(sectionAsCells(bars!));
     expect(text).toMatch(/^&ostinato role=ostinato step=16n /m);
     // (its bar a cell of its own, played every bar: the tumbao on the mid, high and low toms)
@@ -725,8 +735,9 @@ describe('a part the composer took, written as its `from` line with the band’s
   const untaken = (bars: readonly BandBar[]) =>
     bars.map(({ derivedFrom, ...bar }) => {
       void derivedFrom;
-      const { rhythmFragment, ...plan } = bar.plan;
+      const { rhythmFragment, fillFragment, ...plan } = bar.plan;
       void rhythmFragment;
+      void fillFragment;
       return { ...bar, plan };
     });
   /** A text's size in UTF-8, its bytes on the wire. */
@@ -736,15 +747,17 @@ describe('a part the composer took, written as its `from` line with the band’s
       return n + (code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4);
     }, 0);
 
-  it('takes Funk’s section from bar 9 (seed 1): the progression whole, the drums, the bass and the lead with the band’s own lines over them, which cells’ outline reads as taken', () => {
+  it('takes Funk’s section from bar 9 (seed 1): the progression, the drums and the bass whole, the lead with the band’s own line over it, which cells’ outline reads as taken, under #531’s 1,500 bytes', () => {
     const bars = sections('Funk', 1, 16, true)[1]!;
     const text = sectionTextOf(sectionAsCells(bars, { tempo: 'first' }));
     const lines = text.split('\n');
     expect(lines).toContain('&harm from vamp_to_the_seventh &key');
     expect(text).not.toMatch(/^&harm over=/m);
-    expect(lines).toContain('* from funk_drums');
-    const after = (line: string) => lines[lines.indexOf(line) + 1];
-    expect(after('* from funk_bass &harm')).toMatch(/^&bassline(A |B |C | part=bass )/);
+    // (the drum bar and its fill, both the groove's own, and the bass line, each whole since #656)
+    expect(text).toMatch(/^&kick, &backbeat, &ghost, &hat, .*&fill from funk_drums$/m);
+    expect(lines).toContain('&fillAt map=amp step=1m 0 0 0 0 0 0 0 1');
+    expect(lines).toContain('&bassline from funk_bass &bassharm');
+    expect(text).not.toMatch(/^&(kick|backbeat|ghost|hat|fill|bassline) (role|part|step|over)=/m);
     // (the lead's own line takes the motif's head, so it wins over the take's, and is passed to the band so)
     expect(lines).toContain('* from riff &key');
     expect(text).toMatch(/^&riff part=lead over=&key step=16n /m);
@@ -759,21 +772,23 @@ describe('a part the composer took, written as its `from` line with the band’s
       ['diatonic', ['&key'], []],
       ['styles', ['&funk'], []],
       ['vamp_to_the_seventh', ['&harm'], []],
-      // (the groove's sum, which no line of the band's reads, the take gives unread; its rim's levels, `metric_accent`'s
-      // since cells v0.29.0, a head its nested `from` line gives, listed there, yggi/cells#890)
-      ['funk_drums', ['&groove'], ['&kick', '&backbeat', '&fill', '&ghost', '&hat', '&euclid']],
+      [
+        'funk_drums',
+        ['&kick', '&backbeat', '&ghost', '&hat', '&euclid', '&euclidLevel', '&fill'],
+        [],
+      ],
       ['rumba_clave_3_2', ['&clave'], []],
-      ['funk_bass', [], ['&bassline']],
+      ['funk_bass', ['&bassline'], []],
       ['riff', [], ['&riff']],
       // (and since cells v0.32.0 the click's gate, `&clickOut`, a head of the band's that `&midi` reads, yggi/cells#992)
       ['band', ['&band', '&keysV', '&clickOut', '&sound', '&midi'], []],
     ]);
-    // #531's bound of 1,500 bytes waits on the drums and the bass played whole (#656) (2,585 and 2,579 before cells
+    // (#531's bound of 1,500 bytes, met since the drums and the bass play whole, #656: 2,582 and 2,576 before; 2,585 and 2,579 before cells
     // v0.30.0, whose meter line is `&bar swing=16n:.6 from bar 104bpm`, 3 bytes fewer)
     expect([
       utf8(sectionTextOf(sectionAsCells(untaken(bars), { tempo: 'first' }))),
       utf8(text),
-    ]).toEqual([2582, 2576]);
+    ]).toEqual([2050, 1476]);
   });
 
   it('takes every part whose fragment the composer kept by that fragment’s `from` line, and plays as the band writes it: every preset, seeds 1 and 2, 32 bars', () => {
@@ -793,15 +808,32 @@ describe('a part the composer took, written as its `from` line with the band’s
               const [id] = kept;
               if (kept.size !== 1 || id === undefined) continue;
               const t = stated.taken.find((x) => x.part === part)!;
-              expect(t.id, `${preset.name} ${seed} ${bars[0]!.bar} ${part}`).toBe(id);
+              // (a breakdown holds the chords' roots, whatever line was found: cells' own held root)
+              const held = part === 'bass' && bars[0]!.plan.section.type === 'breakdown';
+              const at = `${preset.name} ${seed} ${bars[0]!.bar} ${part}`;
+              expect(t.id, at).toBe(held ? HELD_BASS : id);
               // (an id that isn't a word is quoted: a document's part, `"kinderlied/twinkle"`)
-              expect(text.split('\n')).toContain(
-                fromLine({
-                  names: t.as === 'whole' ? [TAKEN_PARTS[part].head!] : null,
-                  id,
-                  ...(TAKEN_PARTS[part].main ? { main: TAKEN_PARTS[part].main } : {}),
-                }),
-              );
+              const { head, main } = TAKEN_PARTS[part];
+              const named = t.as === 'whole' ? (head ?? '&x') : null;
+              const [names, from] = fromLine({
+                names: named ? [named] : null,
+                id: t.id,
+                main,
+              }).split(/ (?=from )/);
+              const whole = part === 'drums' || part === 'bass' ? t.as === 'whole' : false;
+              // (a groove taken whole names its lines, and the bass says its articulation, over the harmony moved)
+              expect(
+                text
+                  .split('\n')
+                  .some((line) =>
+                    whole
+                      ? line.startsWith(part === 'bass' ? '&bassline' : '&') &&
+                        (line.endsWith(` ${from}`) ||
+                          line.endsWith(` ${from!.replace('&harm', '&bassharm')}`))
+                      : line === `${names} ${from}`,
+                  ),
+                at,
+              ).toBe(true);
               out[`${part} ${t.as}`] = (out[`${part} ${t.as}`] ?? 0) + 1;
             }
           }
@@ -824,11 +856,12 @@ describe('a part the composer took, written as its `from` line with the band’s
     // before, where a section started at the lap's 9th bar took it over)
     // ({ 'harmony whole': 50, 'harmony over': 32, 'bass over': 95, 'lead over': 95, 'drums over': 95, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     // (56 whole and 38 over before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145: Happy hardcore finds Pop's authentic cadence on offer)
+    // (the drums and the bass over in every section before #656, which plays what the composer found whole)
     expect(count([1])).toEqual({
       'harmony whole': 57,
-      'bass over': 94,
+      'bass whole': 94,
       'lead over': 94,
-      'drums over': 94,
+      'drums whole': 94,
       'harmony over': 37,
     });
     // (85, 65 and 184 before cells v0.31.0, whose Pop adds 8 sections and whose Waltz takes Pop's progressions at seed
@@ -839,9 +872,9 @@ describe('a part the composer took, written as its `from` line with the band’s
     // (99 and 89 before cells v0.40.0, where an area's edge is blended over a reach, yggi/cells decision 145)
     expect(count([1, 2])).toEqual({
       'harmony whole': 100,
-      'bass over': 188,
+      'bass whole': 188,
       'lead over': 188,
-      'drums over': 188,
+      'drums whole': 188,
       'harmony over': 88,
     });
   });

@@ -115,6 +115,7 @@ import {
   composedRhythm,
 } from './rhythm-query.ts';
 import { chance, draw, pick } from './random.ts';
+import { ownParts } from './homeostat.ts';
 import type { Style } from './style.ts';
 import type { SwingLevel } from './swing.ts';
 import { type Theme, type ThemeKind, themeKind } from './themes.ts';
@@ -147,6 +148,8 @@ export interface PlanEnv {
   readonly start?: number;
   /** The style where the section starts. */
   readonly style: Style;
+  /** How bored the homeostat is where the section starts (`BandEnv.bored`, #656); not at all where absent. */
+  readonly bored?: number | undefined;
   /** The key the players wish for: a mode, and a tonic or none; and a melodic scale or none. */
   readonly wish: KeyWish;
   /** What the band's harmony has sounded lately, which its own moves lean toward. */
@@ -259,6 +262,8 @@ export interface Plan {
   readonly fillFragment?: string;
   /** The ending the song closes on where it ends at this section (#646, `endings.ts`); none on a miss, where the band plays its own finale. */
   readonly endingFragment?: string;
+  /** The members that leave the part they found for this section and play their own (#656, `ownParts`), where the homeostat leans up; absent where none does. */
+  readonly ownParts?: readonly ('drums' | 'bass')[];
   readonly melodic: MelodicScale;
   /**
    * The melodic fragment the lead's scale was found as (#644, `melodic.ts`), where the scale is the style's and cells
@@ -1224,6 +1229,7 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
     const lap = theme.bars.length;
     const length = SECTION_BARS % lap === 0 ? SECTION_BARS : Math.ceil(SECTION_BARS / lap) * lap;
     const mixed = current !== null && (tempo !== 1 || Object.keys(shift).length > 0);
+    const leaving = ownParts(env.bored ?? 0, index, draw(env.seed, 'restless', 0));
     const plan = {
       section: bounded(section, given.start ?? index * SECTION_BARS, length),
       key,
@@ -1231,6 +1237,7 @@ export const planner: Machine<PlanEnv, PlanCarried, null, Plan> = {
       ...rhythm,
       ...(fillFragment === undefined ? {} : { fillFragment }),
       ...(endingFragment === undefined ? {} : { endingFragment }),
+      ...(leaving.length ? { ownParts: leaving } : {}),
       melodic,
       ...(melodicFragment === undefined ? {} : { melodicFragment }),
       theme,

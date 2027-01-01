@@ -58,16 +58,14 @@ export interface Derived {
   readonly why: string | null;
 }
 
-/** Why the drums are written out from their rhythm fragment (#656). */
-export const DRUMS_THINNED = 'the drummer thins the fragment to its own count';
-
 /**
  * Why the band writes its own lines over a part it took from a fragment (#731), by the Playing tree's label of the part:
- * what the band changes in each (#656, #624 rung 6).
+ * what the band changes in each (#624 rung 6), and for the drums and the bass, which play a library's fragment whole by
+ * its name (#656), what keeps the score from naming it.
  */
 export const WHY_WRITTEN: Readonly<Record<string, string>> = {
-  drums: DRUMS_THINNED,
-  bass: 'the bass sets its own count and register',
+  drums: 'the score can’t name it whole, so its hits are written out',
+  bass: 'the score can’t name it whole, so its notes are written out',
   lead: 'the lead plays it as its phrase’s shape',
   harm: 'the band colours its chords',
 };
@@ -193,17 +191,21 @@ export function playingRows(
       add({ key: owner.key, label, id: owner.id, args: owner.args, parts: [owner], band: false });
       continue;
     }
-    const same = rows.find((r) => r.label === label && !r.band && r.id === null);
+    // (a part's other line, its level, is the part's row, a fragment's too: `&bassLevel` beside `&bassline from funk_bass`)
+    const same = rows.find((r) => r.label === label && !r.band);
     if (same) {
       same.parts.push(owner);
       rowOf.set(owner.key, same);
     } else add({ key: `part ${label}`, label, id: null, args: null, parts: [owner], band: false });
   }
+  // (the lines of a drum bar taken by their names, `&kick, &snare, &hat from funk_drums`, are the drums' groove, #656)
+  const drumsAre = (p: OutlinePart) =>
+    readers.get(p.key)!.some((r) => rowOf.get(r)?.label === 'drums');
   for (const p of parts)
     if (p.id !== null && p.within === null && !inBand(p) && !rowOf.has(p.key) && !overridden(p))
       add({
         key: p.key,
-        label: bare(p.heads[0] ?? p.id),
+        label: p.heads.length > 1 && drumsAre(p) ? 'groove' : bare(p.heads[0] ?? p.id),
         id: p.id,
         args: p.args,
         parts: [p],
@@ -360,7 +362,9 @@ export function playingRows(
     if (take) return { id: take.id, came: cameOfId(take.id), why: WHY_WRITTEN[row.label] ?? null };
     if (row.label !== 'drums' || known.rhythm === undefined) return null;
     const id = known.rhythm;
-    return { id, came: cameOfId(id), why: id === null ? null : DRUMS_THINNED };
+    // (where the score takes it by its name, its row is the fragment's own, under the drums: #656)
+    if (id !== null && rows.some((r) => r.id === id)) return null;
+    return { id, came: cameOfId(id), why: id === null ? null : WHY_WRITTEN.drums! };
   };
   const out: PlayingRow[] = [];
   const visit = (row: Row, d: number) => {

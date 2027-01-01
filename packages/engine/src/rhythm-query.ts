@@ -59,6 +59,7 @@
  */
 
 import type { Meter } from '@jambot/theory';
+import { resolveSeed } from '@yggi/cells/library';
 import { DRUM_ORDER, type DrumRole } from './events.ts';
 import {
   type Bench,
@@ -69,6 +70,7 @@ import {
   type Ask,
   offeredFigure,
 } from './facet.ts';
+import { readOverSection } from './rhythms.ts';
 import type { LearnedLayer } from './layer.ts';
 import { type ClaveOwners, NO_CLAVE_OWNERS } from './novelty.ts';
 import { METER_HOLD, MISS_DISTANCE, type QueriedStyle, stylePoint } from './meter-query.ts';
@@ -76,7 +78,7 @@ import type { StylePoint } from './meter-query.ts';
 
 /** A hit of a fragment as the band reads it: its line's name, its General MIDI note, its step in its lap, and its velocity. */
 export interface FragmentHit {
-  /** One of the drummer's roles, or `clave`: the line's name where it names one, else read from the sound it strikes (#508). */
+  /** One of the drummer's roles, or `clave`: the one its line declares or is named by, else read from the sound it strikes (#508, #656). */
   readonly role: string;
   /** The line's name, where it isn't the role (Electro swing drums' `&clap`, `&hats`, `&ticks`). */
   readonly line?: string;
@@ -240,21 +242,36 @@ export function composedRhythm(
     : { rhythmFragment: rhythm, claveFragment: clave };
 }
 
-/** A section's fragments' hits in one of its bars: each fragment's bar of its lap, the clave's line too; a filed one's read from the layer given. */
+/** Cells' own grooves that leave strokes to chance, each read on over a section (`readOverSection`), by meter. */
+const readsOn = new Map<string, FragmentRead | null>();
+
+/** A fragment's hits as a section plays them: the repository's read of its lap, read on where a seed leaves strokes to chance. */
+function readOn(
+  repository: RhythmRepository,
+  id: string,
+  meter: Meter,
+  layer?: LearnedLayer,
+): FragmentRead | null {
+  const text = resolveSeed(id);
+  if (!text?.includes('?')) return repository.read(id, meter, layer);
+  const key = `${id} ${meter.cycle}:${meter.heights.join(' ')}`;
+  if (!readsOn.has(key)) readsOn.set(key, readOverSection(text, meter));
+  return readsOn.get(key)!;
+}
+
+/** A fragment's hits in one of a section's bars, its bar of its lap; a filed one's read from the layer given. Null with no fragment, or one that can't be read. */
 export function sectionHits(
   repository: RhythmRepository,
-  rhythm: SectionRhythm,
+  id: string | undefined,
   meter: Meter,
   barInSection: number,
   steps: number,
   layer?: LearnedLayer,
-): FragmentHit[] {
-  return [rhythm.rhythmFragment, rhythm.claveFragment].flatMap((id) => {
-    const read = id === undefined ? null : repository.read(id, meter, layer);
-    if (!read) return [];
-    const lap = barInSection % read.bars;
-    return read.hits
-      .filter((h) => Math.floor(h.step / steps) === lap)
-      .map((h) => ({ ...h, step: h.step - lap * steps }));
-  });
+): FragmentHit[] | null {
+  const read = id === undefined ? null : readOn(repository, id, meter, layer);
+  if (!read) return null;
+  const lap = barInSection % read.bars;
+  return read.hits
+    .filter((h) => Math.floor(h.step / steps) === lap)
+    .map((h) => ({ ...h, step: h.step - lap * steps }));
 }

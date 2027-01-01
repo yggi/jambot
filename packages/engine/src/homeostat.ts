@@ -27,6 +27,12 @@
  * bored at entropy 1, its share 0.66 against the band's 0.4 to 0.7; varying
  * every bar brings it to 0.59. Below entropy 1 it changes nothing.
  *
+ * A drum bar or a bass line the composer found plays whole (#656), so every
+ * bar of it is recognised and no entropy moves it. What the lean moves there,
+ * from its first step up, is how often the drums and the bass leave theirs
+ * for a section and play their own (`boredOf`, `ownParts`); left alone, or
+ * leaned down, they never do.
+ *
  * Integral, with the band as its dead zone: a reading out of the band, as
  * many in a row as `PATIENCE` asks, moves the lean
  * `LEAN_STEP` its way, and a reading inside holds it, so the band left
@@ -104,6 +110,31 @@ export const RESTLESS_REACH = 1;
 /** How restless the held parts play (`heldDraw`): the players' entropy leaned past 1, inside 0 to 1; 0 at entropy 1 and under. */
 export const restlessOf = (entropy: number, lean: number): number =>
   Math.min(RESTLESS_REACH, Math.max(0, entropy + lean - 1));
+
+/** How bored the homeostat is, 0 to 1: how far it leans up (#656); not at all where it leans down or not. */
+export const boredOf = (lean: number): number => Math.min(1, Math.max(0, lean));
+
+/**
+ * How many of its sections a member that found a part plays its own instead, where the homeostat is as bored as it gets:
+ * 65 in a hundred (#656). Three in four (E45) bring 2 % more sections inside at the lean's top, but swing the share past
+ * the ruled reversals, 0.3 to 0.4 per four sections, where this keeps to 0.2.
+ */
+export const OWN_SHARE = 0.65;
+
+/** The golden ratio's fraction, whose multiples fill [0, 1) evenly: what spreads the sections left over a song. */
+const EVENLY = 0.6180339887498949;
+
+/**
+ * The members that leave the part they found for a section and play their own (#656). A found drum bar or bass line plays
+ * whole, so every bar of it is one a listener knows, and how much a held part varies can't move the share: what the
+ * homeostat moves, from its first lean up, is how often they play one. `at` is the run's own draw in [0, 1): the
+ * sections are spread evenly from it, and the drums' and the bass's lie half apart, so that where one leaves its part
+ * the other mostly keeps its own.
+ */
+export function ownParts(bored: number, section: number, at: number): ('drums' | 'bass')[] {
+  const turn = at + section * EVENLY;
+  return (['drums', 'bass'] as const).filter((_, i) => (turn + i / 2) % 1 < bored * OWN_SHARE);
+}
 
 /** The controller after a reading of the share at the players' entropy: a step its way, where `patience` readings in a row agree (`PATIENCE`) and the lean has room. */
 export function regulated(

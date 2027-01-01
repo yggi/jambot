@@ -257,7 +257,7 @@ describe('what cells could not say (E31: the gaps)', () => {
 });
 
 describe('E31’s translation as the engine states a groove the Muse files (#401)', () => {
-  it('states bar 23 as cells’ seed drum bar for its preset, character for character, less the bar line and its card, each with the kit it strikes, where it ends a groove: 3 presets of 8', () => {
+  it('states bar 23 as cells’ seed drum bar for its preset, character for character but its fill’s levels, less the bar line and its card, each with the kit it strikes, where it ends a groove: 3 presets of 8', () => {
     const seedOf = (preset: string) =>
       // (the seed's lines: a groove is a template since cells v0.24.0, its drums `gm_kit`'s by default, #634)
       withInstruments(
@@ -267,10 +267,15 @@ describe('E31’s translation as the engine states a groove the Muse files (#401
     // (since cells v0.29.0 the Lo-fi hip hop, Funk and Bossa nova drums take their euclid's levels from `metric_accent`,
     // the owner's choice, yggi/cells#890: their bars hold word for word but that line, E31's velocities in the band's)
     const accent = /^&euclidLevel .*$/m;
-    const unaccented = (text: string) => text.replace(accent, '&euclidLevel');
+    // (and since #656 a found fill plays at its fragment's levels driven by the bar's energy, where the seeds hold the
+    // drummer's own run as it played: the fill's steps hold, not its levels)
+    const unaccented = (text: string) =>
+      text
+        .replace(accent, '&euclidLevel')
+        .replace(/^&fill .*$/m, (fill) => fill.replace(/:0:[.\d]+/g, ''));
     for (const w of SEEDED.filter((w) => SEED_HELD.includes(w.preset))) {
       expect(unaccented(stated(w)), w.preset).toBe(unaccented(seedOf(w.preset)));
-      expect(stated(w) === seedOf(w.preset), w.preset).toBe(!ACCENTED.includes(w.preset));
+      expect(stated(w), w.preset).not.toBe(seedOf(w.preset));
     }
     // (all 8 before #655's song forms)
     expect(
@@ -280,28 +285,29 @@ describe('E31’s translation as the engine states a groove the Muse files (#401
     ).toEqual(SEED_HELD);
   });
 
-  it('files bar 23 as the seed fragment it is where it is one, word for word: identity adds to it, a use at the point, and files nothing new; the others file a groove of their own', () => {
-    for (const w of SEEDED) {
+  it('files bar 23 as a groove of its own, and its seed as the seed it is, word for word: identity adds to it, a use at the point, and files nothing new', () => {
+    const fileOf = (
+      hits: readonly { role: string; note: number; step: number; velocity: number }[],
+    ) => {
       const filed = RHYTHM_REPOSITORY.file!(EMPTY_LAYER, {
-        hits: bandDrums(w.bar).map((n) => ({
-          role: n.role!,
-          note: n.note,
-          step: n.step,
-          velocity: n.velocity,
-        })),
+        hits: hits.map(({ role, note, step, velocity }) => ({ role, note, step, velocity })),
         bench: { meter: SONG_METER },
         point: { sync: 0.5, harm: 0.5, artic: 0.5, energy: 0.5 },
         source: DRUMMER,
         created: 'song 0',
         tags: ['groove'],
       });
-      // (every preset's held as its seed before #655's song forms; since cells v0.29.0 the three whose seed takes its
-      // euclid's levels from `metric_accent` file the band's bar, E31's velocities, as a groove of its own, yggi/cells#890)
-      expect([filed.held, filed.id, filed.layer.filed.length], w.preset).toEqual(
-        SEED_HELD.includes(w.preset) && !ACCENTED.includes(w.preset)
-          ? [true, wordOf(`${w.preset} drums`), 0]
-          : [false, 'drummer song 0', 1],
-      );
+      return [filed.held, filed.id, filed.layer.filed.length];
+    };
+    // (the bars were their seeds' before #656, whose found fill plays at its fragment's levels driven by the energy; three
+    // take their euclid's levels from `metric_accent` since cells v0.29.0, so they file as a groove of their own,
+    // yggi/cells#890)
+    for (const w of SEEDED) {
+      const own = bandDrums(w.bar).map((n) => ({ ...n, role: n.role! }));
+      expect(fileOf(own), w.preset).toEqual([false, 'drummer song 0', 1]);
+      const id = wordOf(`${w.preset} drums`);
+      if (SEED_HELD.includes(w.preset) && !ACCENTED.includes(w.preset))
+        expect(fileOf(RHYTHM_REPOSITORY.read(id, SONG_METER)!.hits), id).toEqual([true, id, 0]);
     }
   });
 });
