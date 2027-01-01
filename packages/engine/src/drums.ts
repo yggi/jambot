@@ -53,9 +53,10 @@ import {
   halfOf,
   lateOf,
 } from './events.ts';
+import { struck } from './dynamics.ts';
 import { fillHits } from './fills.ts';
 import { nameOf } from './line-repository.ts';
-import { type SectionType, sectionBars } from './form.ts';
+import { sectionBars } from './form.ts';
 import { type Stream, chance, draw, heldDraw } from './random.ts';
 import { type Regroup, readOnMeter } from './regroup.ts';
 import { eighthSwing } from './swing.ts';
@@ -194,34 +195,19 @@ export function rimAccentOf(meter: Meter, step: number, energy: number): number 
   return Math.round(RIM_BASE * ((heard(step) * steps) / sum - 1) * (0.65 + 0.35 * energy));
 }
 
-/** A fill's base crescendo to the bar's end from a step, before the energy: `dynamics.ts`'s, which the feel contract states. */
-const fillCrescendo = (breakdown: boolean, steps: number, from: number, step: number): number =>
-  breakdown
-    ? 45 + (step - from) * (63 / (steps - 1 - from))
-    : 50 + (step - from) * (60 / (steps - from));
-
 /**
- * The accent the drummer writes on a found fill's hit (#643): its crescendo runs from the fill's own first hit where
- * that is earlier than where the base's runs from, where the drummer's own run starts (the half bar in a build or a
- * breakdown, else `lateOf`), so a fill that starts earlier doesn't play its first hits almost silent; the difference, scaled by the energy as the base
- * is, and a whole number, as a written accent is. Written, not the performer's: the base stays the feel contract's, as
- * the rim's does (`rimAccentOf`).
+ * The fill the section found (#643, `fills.ts`), whole: every hit at its fragment's own level, driven by the bar's
+ * energy (`struck`, #656), so a fill that starts early rises as it was written; null where none was found, or it can't
+ * be read under the meter.
  */
-export function fillAccentOf(
-  type: SectionType,
-  meter: Meter,
-  from: number,
-  step: number,
-  energy: number,
-): number {
-  const steps = stepsOf(meter);
-  const breakdown = type === 'breakdown';
-  const own = breakdown || type === 'build' ? halfOf(steps) : lateOf(steps);
-  // (from the earlier of the two: a fill that starts later keeps the ramp its fragment's levels were written on)
-  const start = Math.min(from, own);
-  const lift =
-    fillCrescendo(breakdown, steps, start, step) - fillCrescendo(breakdown, steps, own, step);
-  return Math.round(lift * (0.65 + 0.35 * energy));
+export function foundFill(env: BarEnv): WrittenNote[] | null {
+  const id = env.plan.fillFragment;
+  const hits = id === undefined ? null : fillHits(id, env.meter);
+  return (
+    hits?.map(({ step, note, velocity }) =>
+      struck(env, { part: 'drums', role: 'fill', step, note, length: 1 }, velocity),
+    ) ?? null
+  );
 }
 
 /** The drum hits a bar writes, in order of step and note. `regroup` is how a table written on 4/4's steps is read in another meter. */
@@ -269,16 +255,8 @@ export function drums(env: BarEnv, regroup: Regroup = 'cycle'): WrittenNote[] {
   const played = () => [...hits.entries()].sort(([a], [b]) => a - b).map(([, e]) => e);
   /** The section's fill: the one the plan found (#643, `fills.ts`), its hits as they fall; else the drummer's own snare run `from` a step. */
   const fill = (from: number) => {
-    const found =
-      env.plan.fillFragment === undefined ? null : fillHits(env.plan.fillFragment, meter);
-    if (found)
-      for (const hit of found)
-        add(
-          hit.step,
-          hit.note,
-          'fill',
-          fillAccentOf(section.type, meter, found[0]!.step, hit.step, energy),
-        );
+    const found = foundFill(env);
+    if (found) for (const hit of found) add(hit.step, hit.note, 'fill', hit.accent);
     else for (let s = from; s < steps; s++) add(s, DRUM_NOTES.snare, 'fill');
   };
 

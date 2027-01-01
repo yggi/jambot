@@ -111,16 +111,18 @@ describe('a seed rhythm climbs the novelty ladder while a preset is held (E40, #
   // Bossa nova 0.02 and Swing jazz 0.05 before #655's song forms; Bossa nova 0.02 before cells v0.29.0; Lo-fi hip hop
   // 0.01 before the station's mixes, #547 step 2; Bossa nova 0.01 and Swing jazz 0.01 before the found parts, #540, #643,
   // #644, #646)
-  it('moves the drummer’s hits a role by section type at most 0.05 from main’s: the variations move hits, the drummer still decides how many', () => {
+  // (0 at every preset before a found drum bar played whole, #656, when the drummer counted its hits alike whichever it
+  // found)
+  it('moves the drummer’s hits a role by section type by 0.16 to 6.32 from main’s: a drum bar says how many it plays (#656), and the run climbs past the preset’s own', () => {
     expect(drumDistance(CLIMBING, MAIN)).toEqual({
-      'Synth-pop': 0,
-      Techno: 0,
-      'Deep house': 0,
-      Ambient: 0,
-      'Lo-fi hip hop': 0,
-      Funk: 0,
-      'Bossa nova': 0,
-      'Swing jazz': 0,
+      'Synth-pop': 1.4,
+      Techno: 6.32,
+      'Deep house': 0.16,
+      Ambient: 1.46,
+      'Lo-fi hip hop': 2.39,
+      Funk: 3.81,
+      'Bossa nova': 2.93,
+      'Swing jazz': 1.87,
     });
   });
 
@@ -134,22 +136,23 @@ describe('a seed rhythm climbs the novelty ladder while a preset is held (E40, #
   // Funk 0.72, Bossa nova 0.63, Swing jazz 0.78; before a worn song rested, step 3: Techno 0.82, Ambient 0.9, Swing
   // jazz 0.77; before the found parts, #540, #643, #644, #646: Synth-pop 0.88, Techno 0.82, Deep house 0.92, Lo-fi hip
   // hop 0.66, Funk 0.71, Bossa nova 0.62, Swing jazz 0.78)
-  it('keeps 72 % to 92 % of the drummer’s hits where main plays them, bar beside bar, against all of them on main', () => {
+  it('keeps 57 % to 95 % of the drummer’s hits where main plays them, bar beside bar, against all of them on main', () => {
     expect(drumOverlap(MAIN, MAIN)).toEqual(
       Object.fromEntries(PROTOTYPE_PRESETS.map((p) => [p.name, 1])),
     );
     // (Techno 0.81 before cells v0.30.0; Deep house 0.86 before cells v0.37.0, where a style's name carries its area,
     // cells decision 132, and the 89 % at the top Ambient's; Swing jazz 0.75 before a ghost kept to the 8ths under swung
     // 8ths, #345)
+    // (0.83, 0.76, 0.92, 0.89, 0.74, 0.72, 0.76 and 0.75 before a found drum bar played whole, #656)
     expect(drumOverlap(CLIMBING, MAIN)).toEqual({
-      'Synth-pop': 0.83,
-      Techno: 0.76,
-      'Deep house': 0.92,
-      Ambient: 0.89,
-      'Lo-fi hip hop': 0.74,
-      Funk: 0.72,
-      'Bossa nova': 0.76,
-      'Swing jazz': 0.75,
+      'Synth-pop': 0.73,
+      Techno: 0.57,
+      'Deep house': 0.84,
+      Ambient: 0.74,
+      'Lo-fi hip hop': 0.6,
+      Funk: 0.95,
+      'Bossa nova': 0.77,
+      'Swing jazz': 0.62,
     });
   });
 

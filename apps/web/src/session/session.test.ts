@@ -302,7 +302,7 @@ describe('a host and a client session', () => {
   it('play what cells plays of each score on a client: a score it compiles otherwise is heard there, and the session’s bound says where (#446, #462)', async () => {
     const lobby = memoryLobby();
     const host = device(105);
-    // The client's cells plays each score with a rest before the bass's first note, a step later.
+    // The client's cells plays each score with another bass line in the place of the one it takes.
     const inline = inlineTexts();
     const client = device(100, () => ({
       ...inline,
@@ -312,10 +312,7 @@ describe('a host and a client session', () => {
             ...given,
             score: {
               ...given.score,
-              text: given.score.text.replace(
-                /(&bassline part=bass over=\S+ step=16n(?: legato=\S+)? )(\S+)/,
-                '$1~ $2',
-              ),
+              text: given.score.text.replace(/(&bassline.* from )\w+/, '$1walking_bass'),
             },
           }),
         ),

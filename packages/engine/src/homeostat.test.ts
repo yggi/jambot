@@ -11,6 +11,9 @@ import {
   leanAt,
   leanedEntropy,
   regulated,
+  OWN_SHARE,
+  boredOf,
+  ownParts,
   restlessOf,
   wayOf,
   withLean,
@@ -82,6 +85,38 @@ describe('restlessness past entropy 1 (restlessOf, #536)', () => {
       [1, 1],
     ]);
     expect(state.reversals).toBe(0);
+  });
+});
+
+describe('the parts the drums and the bass leave where the homeostat is bored (boredOf, ownParts, #656)', () => {
+  const SECTIONS = 1000;
+  const left = (bored: number, at: number) =>
+    Array.from({ length: SECTIONS }, (_, section) => ownParts(bored, section, at));
+
+  it('is the lean up, inside 0 to 1, and none leaned down', () => {
+    expect([-0.3, 0, 0.5, 1, 1.7].map(boredOf)).toEqual([0, 0, 0.5, 1, 1]);
+  });
+
+  it('leaves none where it isn’t bored, and its share of the sections where it is, each member alike, wherever the run starts', () => {
+    for (const at of [0, 0.25, 0.9]) {
+      expect(left(0, at).flat()).toEqual([]);
+      for (const bored of [0.5, 1])
+        for (const part of ['drums', 'bass'] as const) {
+          const share = left(bored, at).filter((l) => l.includes(part)).length / SECTIONS;
+          expect(Math.abs(share - bored * OWN_SHARE), `${part} ${bored} ${at}`).toBeLessThan(0.01);
+        }
+    }
+  });
+
+  it('keeps one of the two on its found part in every section while each leaves under half, and in two of three at its most', () => {
+    const both = (bored: number) => left(bored, 0).filter((l) => l.length === 2).length / SECTIONS;
+    expect(both(0.5)).toBe(0);
+    expect(both(1)).toBeCloseTo(2 * OWN_SHARE - 1, 1);
+  });
+
+  it('comes back to a part it left within four sections, at its most bored', () => {
+    const drums = left(1, 0).map((l) => (l.includes('drums') ? 'x' : '.'));
+    expect(drums.join('')).not.toMatch(/xxxxx|\.\./);
   });
 });
 

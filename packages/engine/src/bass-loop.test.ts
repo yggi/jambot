@@ -71,7 +71,7 @@ const held = (extra: Partial<TransportEnv> = {}) =>
   ).flat();
 
 /** Main's events as `layer.test.ts` records them (its `MAIN_RHYTHMS.still`): every part, the presets held at entropy 0. */
-const MAIN_STILL = [13718, 'a1aaf7e8'] as const;
+const MAIN_STILL = [14232, 'd2399473'] as const;
 
 describe('the drums, the comp and the lead, unchanged by the bass in the loop (#423)', () => {
   const main = held();
@@ -79,7 +79,7 @@ describe('the drums, the comp and the lead, unchanged by the bass in the loop (#
   const part = (all: readonly TimedEvent[], p: string, not = false) =>
     all.filter((e) => (e.event.part === p) !== not);
 
-  it('plays main without the bass lines: 13,718 events', () => {
+  it('plays main without the bass lines: 14,232 events', () => {
     expect([main.length, hashOf(main)]).toEqual(MAIN_STILL);
   });
 
@@ -87,8 +87,8 @@ describe('the drums, the comp and the lead, unchanged by the bass in the loop (#
     expect(part(loop, 'drums').length).toBe(part(main, 'drums').length);
     expect(hashOf(part(loop, 'drums'))).toBe(hashOf(part(main, 'drums')));
     expect(hashOf(part(loop, 'bass', true))).toBe(hashOf(part(main, 'bass', true)));
-    // and as many bass notes, which move (E41)
-    expect(part(loop, 'bass').length).toBe(part(main, 'bass').length);
+    // and the line's own notes in the bass's place, as many as it writes (#656)
+    expect([part(main, 'bass').length, part(loop, 'bass').length]).toEqual([1688, 2288]);
     expect(hashOf(part(loop, 'bass'))).not.toBe(hashOf(part(main, 'bass')));
   });
 });

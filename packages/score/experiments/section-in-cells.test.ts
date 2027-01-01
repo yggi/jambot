@@ -245,7 +245,7 @@ describe('the band writes a whole section as one cells text, every part, the lea
   // its part, `part=bass`, yggi/cells#708; since #531 the section is a score: no performer, voice or card, the parts
   // passed to the band, `* from band(…)`, and each level the shortest decimal cells strikes at its velocity, `scoreLevel`)
   // (2,490, 2,223 and 7,792, 71 %, before #655's song forms)
-  it('states the host’s lines and the harmony once a section: 2,076 characters a section, 1,881 without the lead, against E33’s 6,758 for the same 8 bars, 72 % fewer', () => {
+  it('states the host’s lines and the harmony once a section: 2,077 characters a section, 1,884 without the lead, against E33’s 6,759 for the same 8 bars, 72 % fewer', () => {
     const e35 = characters(SECTIONS.map((s) => s.text));
     // (159,356 in all before #655's song forms: the meter 9,136, the harmony 8,285, the drums 60,238, the bass 23,974,
     // the comp 24,556, the lead 17,097 and the band 13,866; 132,593 in all and the lead 12,469 before the station's rotation, #547 rung 5;
@@ -256,12 +256,13 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // 104bpm`, decision 103; 133,754 in all and the drums 48,501 before the found parts, #540, #643, #644, #646; 133,886
     // in all and the drums 48,633 before a ghost kept to the 8ths under swung 8ths, #345)
     // ({ total: 132834, meter: 8072, key: 2204, harmony: 8297, drums: 47581, bass: 20356, comp: 20468, lead: 12468, band: 13388, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (132,780 in all and the drums 47,581 before a found groove and fill played whole, #656)
     expect(e35).toEqual({
-      total: 132780,
+      total: 132922,
       harmony: 8345,
       meter: 8072,
       key: 2204,
-      drums: 47581,
+      drums: 47723,
       bass: 20361,
       comp: 20487,
       lead: 12342,
@@ -278,12 +279,13 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // Ambient 4/4 is straight; 436,576 in all and the drums 222,162 before the found parts, #540, #643, #644, #646;
     // 436,718 in all and the drums 222,304 before a ghost kept to the 8ths under swung 8ths, #345)
     // ({ total: 432502, meter: 18624, key: 11488, harmony: 17803, drums: 218088, bass: 82102, comp: 60983, card: 23414, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (432,586 in all and the drums 218,088 before a found groove and fill played whole, #656)
     expect(e33).toEqual({
-      total: 432586,
+      total: 432592,
       meter: 18624,
       key: 11488,
       harmony: 17863,
-      drums: 218088,
+      drums: 218094,
       bass: 82141,
       comp: 60970,
       card: 23412,
@@ -292,9 +294,10 @@ describe('the band writes a whole section as one cells text, every part, the lea
     // (2,073, 1,877 and 6,752 before the drummer wrote the rim's metric accent, #749; 2,072 before the station's rotation,
     // #547 rung 5; 2,112, 1,916 and 6,881 before cells v0.30.0; 2,090, 1,895 and 6,822 before the found parts, #540, #643, #644, #646; 2,092, 1,897 and 6,824 before a ghost kept to the 8ths under swung 8ths, #345)
     // (2076 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(Math.round(e35.total / 64)).toBe(2075);
+    // (2,075 before a found groove and fill played whole, #656)
+    expect(Math.round(e35.total / 64)).toBe(2077);
     // (1881 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(Math.round((e35.total - e35.lead) / 64)).toBe(1882);
+    expect(Math.round((e35.total - e35.lead) / 64)).toBe(1884); // (1,882 before #656)
     // (6758 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(Math.round(e33.total / 64)).toBe(6759);
     expect(Math.round((100 * (e33.total - (e35.total - e35.lead))) / e33.total)).toBe(72);
@@ -304,14 +307,14 @@ describe('the band writes a whole section as one cells text, every part, the lea
       // (before cells v0.30.0, whose meter line names `bar` with its swing on the head, 2 or 3 characters fewer a section,
       // and whose jazz song form plays its solos hotter and without the pad, and Ambient straight: each row's first pair
       // named by no change; the found parts are #540, #643, #644 and #646)
-      'Synth-pop': [18264, 16309], // (18,274 and 16,319 before the found parts; 18,290 and 16,335; 17,523 and 15,568 before #749; 20,367 and 18,220 before #655's song forms)
-      Techno: [19675, 17890], // (19,504 and 17,719 before the found parts; 19,520 and 17,735; 19,248 and 17,463 before #749; 19,902 and 17,419; 19,197 before the station's rotation, #547 rung 5)
-      'Deep house': [17351, 15685], // (17,375 and 15,709; 17,245 and 15,579 before #749; 22,508 and 19,981)
-      Ambient: [9742, 8888], // (9,677 and 8,823 before the found parts; 9,658 and 8,804; 13,397 and 12,222)
-      'Lo-fi hip hop': [15531, 14071], // (15,553 and 14,093 before the found parts; 15,577 and 14,117; 15,471 and 14,011 before #749; 20,902 and 18,570)
-      Funk: [18804, 17423], // (18,828 and 17,447; 18,601 and 17,220 before #749; 22,320 and 20,494)
-      'Bossa nova': [18679, 17429], // (18,833 and 17,337 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 18,853 and 17,357 before the found parts; 19,497 and 17,949; 18,669 and 17,121 before #749; 22,308 and 20,196)
-      'Swing jazz': [14734, 12743], // (14,634 and 12,763 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 15,686 and 13,815 before a ghost kept to the 8ths, #345; 15,738 and 13,867 before the found parts; 16,413 and 14,542; 16,229 and 14,358 before #749; 17,652 and 15,157)
+      'Synth-pop': [18349, 16394], // (18,264 and 16,309 before #656; 18,274 and 16,319 before the found parts; 18,290 and 16,335; 17,523 and 15,568 before #749; 20,367 and 18,220 before #655's song forms)
+      Techno: [19520, 17735], // (19,675 and 17,890 before #656; 19,504 and 17,719 before the found parts; 19,520 and 17,735; 19,248 and 17,463 before #749; 19,902 and 17,419; 19,197 before the station's rotation, #547 rung 5)
+      'Deep house': [17384, 15718], // (17,351 and 15,685 before #656; 17,375 and 15,709; 17,245 and 15,579 before #749; 22,508 and 19,981)
+      Ambient: [9647, 8793], // (9,742 and 8,888 before #656; 9,677 and 8,823 before the found parts; 9,658 and 8,804; 13,397 and 12,222)
+      'Lo-fi hip hop': [15577, 14117], // (15,531 and 14,071 before #656; 15,553 and 14,093 before the found parts; 15,577 and 14,117; 15,471 and 14,011 before #749; 20,902 and 18,570)
+      Funk: [18836, 17455], // (18,804 and 17,423 before #656; 18,828 and 17,447; 18,601 and 17,220 before #749; 22,320 and 20,494)
+      'Bossa nova': [18787, 17537], // (18,679 and 17,429 before #656; 18,833 and 17,337 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 18,853 and 17,357 before the found parts; 19,497 and 17,949; 18,669 and 17,121 before #749; 22,308 and 20,196)
+      'Swing jazz': [14822, 12831], // (14,734 and 12,743 before #656; 14,634 and 12,763 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20; 15,686 and 13,815 before a ghost kept to the 8ths, #345; 15,738 and 13,867 before the found parts; 16,413 and 14,542; 16,229 and 14,358 before #749; 17,652 and 15,157)
     });
   });
 

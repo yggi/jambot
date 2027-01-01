@@ -81,6 +81,8 @@ export interface WrittenNote {
    * where something beyond the bar's own energy and beat needs to be said.
    */
   readonly accent?: number;
+  /** The share of its length it sounds, where the line it comes from says so (#656); else its part's own, by the style's `artic`. */
+  readonly share?: number;
 }
 
 /** The song's meter: 4/4, in every bar. */

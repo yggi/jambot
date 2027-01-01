@@ -24,9 +24,9 @@
  * (`regroup.ts`). The chords' slots, 0 and the half, are read on the meter
  * (`chordsOn`). In 4/4 every bar is what it was.
  *
- * Where the composer found it a line in the repository (#423), it plays from
- * it as the drummer plays from a rhythm (`playBass`): how many notes as
- * before, the line's steps and tones first.
+ * Where the composer found it a line in the repository (#423), that line is
+ * the whole part (`playBass`, #656): its notes, its octaves and its rests,
+ * and the bass's own patterns are the generator on a miss.
  */
 
 import { type Chord, type Meter, accentsOf, meterOnSteps, stepsOf, wrap } from '@jambot/theory';
@@ -34,6 +34,7 @@ import type { BarEnv } from './bar.ts';
 import { type LineNote, lineTone } from './bass-query.ts';
 import { type BarChord, chordAt, chordsOn } from './chords.ts';
 import type { WrittenNote } from './events.ts';
+import type { Key } from './key.ts';
 import type { Machine } from './machine.ts';
 import { readOnMeter } from './regroup.ts';
 import { type Stream, chance, draw, heldDraw } from './random.ts';
@@ -115,34 +116,51 @@ export function nearest(pitchClass: number, last: number): number {
   return best;
 }
 
-/** An onset the bass plays: its step, and the line's note there, where the line gives it one. */
-interface Onset {
-  readonly step: number;
-  readonly from: LineNote | null;
+/**
+ * The lowest note a found line counts from: E1, the bottom of a bass, cells' `range=E1..G3` for its bass instrument, which
+ * says where a part sounds good for whoever chooses its octave (yggi/cells decision 123).
+ */
+const LINE_LOW = 28;
+
+/** Cells' line that holds the root of each bar's chord, which is what the bass plays in a breakdown (`playBass`). */
+export const HELD_BASS = 'drone_bass';
+
+/** The C a found line's pitches count from in a key: the lower of C1 and C2 that puts the key's tonic at or above E1. */
+export const lineFloor = (key: Key): number => (24 + wrap(key.tonic, 12) >= LINE_LOW ? 24 : 36);
+
+/**
+ * A bar of a found line (#656): every note of it, where it falls, as long as it is held, at its own octave over the
+ * bar's chords (`lineTone`), from the bass's register in the key. A line that holds each note to the next is gated by the
+ * band's articulation, as the bass's own is; one that writes its rests sounds each note as long as it is written.
+ */
+function lineBar(env: BarEnv, line: readonly LineNote[]): WrittenNote[] {
+  const { plan, next, meter } = env;
+  const chords = chordsOn(env.chords, meter);
+  const sorted = [...line].sort((a, b) => a.step - b.step);
+  return sorted.map((n, i) => ({
+    part: 'bass',
+    step: n.step,
+    note: lineFloor(plan.key) + lineTone(n, chords, next, plan.key),
+    length: n.length ?? (sorted[i + 1]?.step ?? stepsOf(meter)) - n.step,
+    ...(n.length !== undefined && { share: 1 }),
+  }));
 }
 
 /**
  * The bass's bar, from the last note it played, and, where the composer found
- * it a line (#423, `bass-query.ts`), that line's notes in the bar (on its
- * steps).
+ * it a line (#423, `bass-query.ts`), that line's notes in the bar, on its
+ * steps: none where the line rests the bar, null where there is no line.
  *
- * With no line it plays its own, as above. With one, as the drummer plays
- * from a rhythm (`groove.ts`, the owner's ruling on E36): it decides as
- * before how many notes it plays, and the line says where they fall and
- * what they read, its notes first (the loudest first, then the earliest; a
- * line's notes are all one level, so the earliest), and where the bass
- * plays more notes than the line holds, its own on other steps, first those
- * it is forced to (a chord change, a walk's beat), then by its own weight
- * there, then the earliest. A note of the line reads its pitch class over
- * the bar's chords (`lineTone`), and its octave is the bass's as any note's
- * (`nearest`, and the octave up its own draw gives off a chord change); an
- * own note plays as it would alone. A breakdown holds each chord's root, as
- * always: the section's form is the bass's.
+ * With no line it plays its own, as above. With one it plays the line whole
+ * (`lineBar`), at the bass's own dynamics, since a line writes no levels. A
+ * breakdown holds each chord's root, line or none: the section's form is the
+ * bass's. With a line it holds them at the line's register, as cells' own held
+ * root does (`HELD_BASS`), which the score takes by name.
  */
 export function playBass(
   env: BarEnv,
   last: number,
-  line: readonly LineNote[] = [],
+  line: readonly LineNote[] | null = null,
 ): { carried: number; output: WrittenNote[] } {
   const { seed, bar, plan, style, barEnergy: energy, next, meter } = env;
   const section = plan.section.index;
@@ -158,10 +176,15 @@ export function playBass(
   if (plan.section.type === 'breakdown') {
     chords.forEach((c, i) => {
       const end = chords[i + 1]?.slot.step ?? steps;
-      last = nearest(rootOf(c.chord), last);
+      last = line ? lineFloor(plan.key) + rootOf(c.chord) : nearest(rootOf(c.chord), last);
       notes.push({ part: 'bass', step: c.slot.step, note: last, length: end - c.slot.step });
     });
     return { carried: last, output: notes };
+  }
+
+  if (line) {
+    const output = lineBar(env, line);
+    return { carried: output.at(-1)?.note ?? last, output };
   }
 
   const blend = bassBlend(style, env.swing, energy);
@@ -171,33 +194,22 @@ export function playBass(
     heldDraw(seed, HELD, role, section, bar, step, style.entropy, env.restless);
   const tables = patternsOn(meter, bar);
   const own: number[] = [];
-  const weight: number[] = [];
-  const forcedAt = new Set<number>();
   for (let s = 0; s < steps; s++) {
     let p = 0;
     for (const pattern of PATTERNS) p += blend[pattern] * tables[pattern][s]!;
     p /= total;
-    weight.push(p);
     const forced = (startsAt(s) && blend.pump < 0.45) || (blend.walk > 0.5 && onBeat(s));
-    if (forced) forcedAt.add(s);
     if (forced || chance(held(ROLE.hit, s), p * density)) own.push(s);
   }
   if (own.length === 0) own.push(0);
-  const onsets = fromLine(own, line, forcedAt, weight);
 
-  onsets.forEach(({ step: s, from }, i) => {
+  own.forEach((s, i) => {
     const chord = chordAt(chords, s).chord;
-    const end = onsets[i + 1]?.step ?? steps;
+    const end = own[i + 1] ?? steps;
     const walking = blend.walk > 0.5 && onBeat(s);
     let pitchClass = rootOf(chord);
     let up = false;
-    if (from) {
-      pitchClass = lineTone(from, chords, next, plan.key);
-      if (!walking && !startsAt(s)) {
-        const x = draw(seed, 'bassNote', NOTE.ornament, section, s);
-        up = x >= 0.55 && x < 0.8;
-      }
-    } else if (walking) {
+    if (walking) {
       const nextBeat = starts.find((start) => start > s) ?? steps;
       const lastBeat = nextBeat >= steps;
       const change = lastBeat || startsAt(nextBeat);
@@ -235,35 +247,6 @@ export function playBass(
     });
   });
   return { carried: last, output: notes };
-}
-
-/**
- * Where the bass's notes fall given a line (`playBass`): as many as it plays
- * of its own (`own`), the line's first, the earliest first, then its own on
- * other steps, those it is forced to first, then by its weight there, then
- * the earliest; in order of step. Its own where the line has none.
- */
-function fromLine(
-  own: readonly number[],
-  line: readonly LineNote[],
-  forced: ReadonlySet<number>,
-  weight: readonly number[],
-): Onset[] {
-  if (!line.length) return own.map((step) => ({ step, from: null }));
-  const theirs = [...line].sort((a, b) => a.step - b.step);
-  const kept = theirs
-    .filter((n, i) => theirs.findIndex((m) => m.step === n.step) === i)
-    .slice(0, own.length)
-    .map((n) => ({ step: n.step, from: n }));
-  const taken = new Set(kept.map((o) => o.step));
-  const more = own
-    .filter((s) => !taken.has(s))
-    .sort(
-      (a, b) => Number(forced.has(b)) - Number(forced.has(a)) || weight[b]! - weight[a]! || a - b,
-    )
-    .slice(0, own.length - kept.length)
-    .map((step) => ({ step, from: null }));
-  return [...kept, ...more].sort((a, b) => a.step - b.step);
 }
 
 /** The bass as a machine: its own bar, with no line (`playBass`). */

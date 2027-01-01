@@ -3,11 +3,14 @@ import type { BarEnv } from './bar.ts';
 import { CLAVES_NOTE, DRUM_NOTES, TOM_NOTES } from './drums.ts';
 import { type DrumRole, SONG_METER, type WrittenNote } from './events.ts';
 import { grooveBar } from './groove.ts';
+import { composedLevel } from './performer.ts';
 import { INITIAL_KEY } from './key.ts';
 import type { FragmentHit } from './rhythm-query.ts';
 import { INITIAL_STYLE } from './style.ts';
 import { STRAIGHT } from './swing.ts';
 import { buildTheme } from './progressions.ts';
+
+const range = (n: number) => [...Array(n).keys()];
 
 const ENV: BarEnv = {
   seed: 1,
@@ -58,123 +61,76 @@ const frag = (
 });
 const read = (notes: readonly WrittenNote[]) => notes.map((n) => `${n.role}${n.step}:${n.note}`);
 
-describe('the drummer plays from the composer’s rhythm, `groove` as the owner ruled on E36 (#397)', () => {
-  it('plays its own bar as it is where no fragment gives it hits', () => {
+describe('the drummer plays the composer’s rhythm whole (#397, #656)', () => {
+  it('plays its own bar as it is where there is no rhythm, and rests with one that rests', () => {
     const bar = [own('kick', 0), own('hat', 2, DRUM_NOTES.closedHat)];
-    expect(grooveBar(ENV, bar, [])).toEqual(bar);
+    expect(grooveBar(ENV, bar, null)).toEqual(bar);
+    expect(grooveBar(ENV, bar, [])).toEqual([]);
   });
 
-  it('keeps its count of each role: the fragment’s hits first, the loudest first, its own on other steps making up the rest', () => {
-    const bar = [own('kick', 0), own('kick', 6), own('kick', 12)];
-    // The fragment holds two kicks for the drummer's three: both, then the drummer's loudest other, the downbeat's.
-    expect(read(grooveBar(ENV, bar, [frag('kick', 4, 100), frag('kick', 10, 80)]))).toEqual([
-      'kick0:36',
-      'kick4:36',
-      'kick10:36',
-    ]);
-    // It holds four for the drummer's three: its three loudest.
-    expect(
-      read(
-        grooveBar(ENV, bar, [
-          frag('kick', 2, 50),
-          frag('kick', 4, 100),
-          frag('kick', 10, 80),
-          frag('kick', 14, 90),
-        ]),
-      ),
-    ).toEqual(['kick4:36', 'kick10:36', 'kick14:36']);
-  });
-
-  it('plays a role the fragment lacks as its own, and nothing of a line for a role it doesn’t play in the bar', () => {
-    const bar = [own('kick', 0), own('hat', 2, DRUM_NOTES.closedHat)];
-    expect(
-      read(grooveBar(ENV, bar, [frag('kick', 8), frag('ghost', 7, 40, DRUM_NOTES.snare)])),
-    ).toEqual(['hat2:42', 'kick8:36']);
-  });
-
-  it('keeps its own fill, and leaves the fragment’s out', () => {
-    const bar = [
-      own('backbeat', 4, DRUM_NOTES.snare),
-      own('fill', 14, DRUM_NOTES.snare),
-      own('fill', 15, DRUM_NOTES.snare),
+  it('plays every hit of the fragment’s, however many its own bar has of the role, and none of its own', () => {
+    const rhythm = [
+      frag('kick', 2, 50),
+      frag('kick', 4, 100),
+      frag('ghost', 7, 40, DRUM_NOTES.snare),
+      frag('ostinato', 8, 38, TOM_NOTES.midTom),
+      frag('kick', 10, 80),
     ];
-    expect(
-      read(
-        grooveBar(ENV, bar, [
-          frag('backbeat', 12, 100, DRUM_NOTES.snare),
-          frag('fill', 13, 60, DRUM_NOTES.snare),
-        ]),
-      ),
-    ).toEqual(['backbeat12:38', 'fill14:38', 'fill15:38']);
+    const all = ['kick2:36', 'kick4:36', 'ghost7:38', 'ostinato8:45', 'kick10:36'];
+    for (const bar of [[], [own('kick', 0)], range(16).map((s) => own('kick', s))])
+      expect(read(grooveBar(ENV, bar, rhythm))).toEqual(all);
   });
 
-  it('plays a clave as a line of its own, the weakest: the rim wins a step they share', () => {
-    const bar = [own('kick', 0), own('euclid', 3, DRUM_NOTES.rim)];
-    const played = grooveBar(ENV, bar, [
-      frag('kick', 0),
-      frag('euclid', 3, 70, DRUM_NOTES.rim),
-      frag('clave', 3, 90, DRUM_NOTES.rim),
-      frag('clave', 6, 90, DRUM_NOTES.rim),
-    ]);
-    expect(read(played)).toEqual(['kick0:36', 'euclid3:37', 'clave6:37']);
-    // With no rim in the bar, the clave plays on every step it strikes.
-    expect(read(grooveBar(ENV, [own('kick', 0)], [frag('clave', 3, 90, DRUM_NOTES.rim)]))).toEqual([
-      'kick0:36',
-      'clave3:37',
-    ]);
+  it('plays as many hits at any energy, each at the fragment’s level driven by it: a section’s intensity is how hard, not how many', () => {
+    const rhythm = [frag('kick', 0, 100), frag('hat', 2, 40, DRUM_NOTES.closedHat)];
+    for (const barEnergy of [0, 0.25, 0.5, 1]) {
+      const env = { ...ENV, barEnergy };
+      const played = grooveBar(env, [], rhythm);
+      // (within one: an accent is a whole number)
+      [100, 40].forEach((v, i) =>
+        expect(
+          Math.abs(composedLevel(env, played[i]!) - v * (0.65 + 0.35 * barEnergy)),
+        ).toBeLessThanOrEqual(0.5),
+      );
+      expect(played.length).toBe(2);
+    }
   });
 
-  it('plays a clave on its own sound, the claves (cells#179), beside the rim on a step they share', () => {
-    const bar = [own('kick', 0), own('euclid', 3, DRUM_NOTES.rim)];
-    const played = grooveBar(ENV, bar, [
-      frag('clave', 3, 90, CLAVES_NOTE),
-      frag('clave', 6, 90, CLAVES_NOTE),
-    ]);
-    expect(read(played)).toEqual(['kick0:36', 'euclid3:37', 'clave3:75', 'clave6:75']);
+  it('plays the hats alone in a breakdown, and no clave', () => {
+    const env: BarEnv = {
+      ...ENV,
+      plan: { ...ENV.plan, section: { type: 'breakdown', index: 1 } },
+    };
+    const rhythm = [frag('kick', 0), frag('hat', 2, 40, DRUM_NOTES.closedHat)];
+    expect(read(grooveBar(env, [own('kick', 0)], rhythm, [frag('clave', 3)]))).toEqual(['hat2:42']);
   });
 
-  it('writes each hit as the drummer writes its own, a step long, the velocity left to the performer', () => {
-    const [hit] = grooveBar(ENV, [own('kick', 0)], [frag('kick', 4, 17)]);
-    expect(hit).toEqual(own('kick', 4));
+  it('leaves the fragment’s own fill out, and ends on the section’s where its own bar fills: the found one, else its own run', () => {
+    const bar = [own('kick', 0), own('fill', 14, DRUM_NOTES.snare)];
+    const rhythm = [frag('backbeat', 12, 100, 38), frag('fill', 13, 60, 38)];
+    expect(read(grooveBar(ENV, bar, rhythm))).toEqual(['backbeat12:38', 'fill14:38']);
+    const found = { ...ENV, plan: { ...ENV.plan, fillFragment: 'snare_run' } };
+    expect(read(grooveBar(found, bar, rhythm))).toEqual([
+      'backbeat12:38',
+      'fill12:38',
+      'fill13:38',
+      'fill14:38',
+      'fill15:38',
+    ]);
+    // (a bar that doesn't fill plays neither)
+    expect(read(grooveBar(found, [], rhythm))).toEqual(['backbeat12:38']);
   });
 
-  it('plays a fragment’s ostinato as written, every hit, since the drummer has no ostinato of its own to count it by (#651, a first piece of #656)', () => {
-    const { lowTom, midTom, highTom } = TOM_NOTES;
-    // (Salsa's tumbao: the mid tom's muted strokes, the high tom's slap on two, the low tom's open tones)
-    const tumbao = [
-      frag('ostinato', 0, 38, midTom),
-      frag('ostinato', 2, 25, midTom),
-      frag('ostinato', 4, 64, highTom),
-      frag('ostinato', 6, 25, midTom),
-      frag('ostinato', 8, 38, midTom),
-      frag('ostinato', 10, 25, midTom),
-      frag('ostinato', 12, 76, lowTom),
-      frag('ostinato', 14, 64, lowTom),
-    ];
-    const bar = [own('kick', 0), own('hat', 2, DRUM_NOTES.closedHat)];
-    expect(read(grooveBar(ENV, bar, [frag('kick', 0), ...tumbao]))).toEqual([
-      'kick0:36',
-      'ostinato0:45',
-      'hat2:42',
-      'ostinato2:45',
-      'ostinato4:48',
-      'ostinato6:45',
-      'ostinato8:45',
-      'ostinato10:45',
-      'ostinato12:41',
-      'ostinato14:41',
-    ]);
-    // A bar of the drummer's that plays nothing of its own still plays it, as it plays a clave.
-    expect(read(grooveBar(ENV, [], tumbao))).toEqual(
-      tumbao.map((h) => `ostinato${h.step}:${h.note}`),
-    );
-    // Each a step long, the velocity left to the performer, as the drummer's own.
-    expect(grooveBar(ENV, [], [tumbao[2]!])).toEqual([own('ostinato', 4, highTom)]);
+  it('plays the clave whole beside the groove, at the drummer’s own level, since a clave writes none', () => {
+    const clave = [frag('clave', 3, 90, CLAVES_NOTE), frag('clave', 6, 20, CLAVES_NOTE)];
+    const played = grooveBar(ENV, [], [frag('euclid', 3, 70, DRUM_NOTES.rim)], clave);
+    expect(read(played)).toEqual(['euclid3:37', 'clave3:75', 'clave6:75']);
+    expect(played[2]).toEqual(own('clave', 6, CLAVES_NOTE));
   });
 
   it('plays no hit off the bar’s steps', () => {
     expect(
-      read(grooveBar(ENV, [own('kick', 0)], [frag('kick', 16), frag('clave', 20, 90, 37)])),
+      read(grooveBar(ENV, [], [frag('kick', 0), frag('kick', 16)], [frag('clave', 20, 90, 37)])),
     ).toEqual(['kick0:36']);
   });
 });

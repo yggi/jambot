@@ -427,7 +427,7 @@ export function rhythmRun(
       const learnt = layers[Math.floor(d.bar / SECTION_BARS)] ?? layer;
       const hits = sectionHits(
         rhythms,
-        d.plan,
+        d.plan.rhythmFragment,
         d.plan.meter,
         barInSection,
         stepsOf(d.plan.meter),
@@ -435,7 +435,7 @@ export function rhythmRun(
       );
       const counts = (drumCounts[d.plan.section.type] ??= { bars: 0, hits: {} });
       counts.bars++;
-      const played = grooveBar(bar, drums(bar), hits).filter((w) => w.role !== 'clave');
+      const played = grooveBar(bar, drums(bar), hits);
       for (const w of played) counts.hits[w.role!] = (counts.hits[w.role!] ?? 0) + 1;
       drumBars.push(played.map((w) => w.step * 128 + w.note));
     }

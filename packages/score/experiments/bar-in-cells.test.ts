@@ -132,7 +132,8 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     const notes = MEASURED.reduce((n, m) => n + m.played.notes.length, 0);
     expect(notes).toBe(MEASURED.reduce((n, m) => n + composedNotes(m.bar).length, 0));
     // (7,478 before #655's song forms; 7,047 before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, 0.05 hotter and without the pad, and whose Ambient 4/4 is straight; 6,970 before the found parts, #540, #643, #644, #646; 6,964 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(notes).toBe(6930);
+    // (6,930 before a found groove and fill played whole, #656)
+    expect(notes).toBe(6938);
   });
 
   it('places every onset within 1 ms of the transport, the 4 swung presets with their swing on &bar among them', () => {
@@ -147,7 +148,7 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
       expect(row.within1ms, `${row.preset} ${row.meter}`).toBe(notes);
     }
     // (7,478 and 3,411 before #655's song forms; 7,047 and 2,999 before cells v0.30.0, whose jazz song form plays its solos as the kind `solo`, 0.05 hotter and without the pad, and whose Ambient 4/4 is straight; 6,970 and 2,752 before the found parts, #540, #643, #644, #646; 6,964 and 2,751 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(TABLE.reduce((n, row) => n + row.timed, 0)).toBe(6930);
+    expect(TABLE.reduce((n, row) => n + row.timed, 0)).toBe(6938);
     expect(TABLE.filter((row) => swung(row)).reduce((n, row) => n + row.timed, 0)).toBe(2717);
     // Both count the meter's beats (#367), and cells' swing places Jambot's (yggi/cells#18), so only rounding is left.
     for (const row of TABLE) expect(row.largest, `${row.preset} ${row.meter}`).toBeLessThan(1e-12);
@@ -223,12 +224,13 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     // the pad, and whose Ambient bar states no swing; 295,075 and the drums 153,473 before the found parts, #540, #643,
     // #644, #646; 295,003 and the drums 153,401 before a ghost kept to the 8ths under swung 8ths, #345)
     // ({ total: 293883, meter: 13152, key: 8640, harmony: 12962, drums: 152281, bass: 53065, comp: 36798, card: 16985, } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (293,885 in all and the drums 152,281 before a found groove and fill played whole, #656)
     expect(characters(MEASURED)).toEqual({
-      total: 293885,
+      total: 293978,
       meter: 13152,
       key: 8640,
       harmony: 12975,
-      drums: 152281,
+      drums: 152374,
       bass: 53050,
       card: 16985,
       comp: 36802,
@@ -243,8 +245,9 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
     // (291,131 before the drummer wrote the rim's metric accent, #749; 297,165 before cells v0.30.0; 294,432 before the
     // found parts, #540, #643, #644, #646; 294,360 before a ghost kept to the 8ths under swung 8ths, #345; 293,240, and
     // 12,962, 53,003 and 36,217, before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // (293,230 before a found groove and fill played whole, #656)
     expect(characters(overKey)).toMatchObject({
-      total: 293230,
+      total: 293323,
       harmony: 12975,
       bass: 52987,
       comp: 36210,
@@ -254,7 +257,8 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
       0,
     );
     // (41,982 before #655's song forms; 38,816 before cells v0.30.0's solos; 39,561 before the found parts; 39,501 before a ghost kept to the 8ths under swung 8ths, #345)
-    expect(levels).toBe(39161);
+    // (39,161 before a found groove and fill played whole, #656)
+    expect(levels).toBe(39238);
     expect(
       Object.fromEntries(TABLE.map((row) => [`${row.preset} ${row.meter}`, row.characters.total])),
     ).toEqual({
@@ -265,18 +269,18 @@ describe('the band writes a whole bar as one cells text (E33)', () => {
       // Ambient's 13,573, Swing jazz's 26,348, Synth-pop's 22,559 in 7/8 and Bossa nova's 24,626 in 7/8 before the found
       // parts, #540, #643, #644, #646; Swing jazz's 26,336 before a ghost kept to the 8ths under swung 8ths, #345; Bossa
       // nova's 27,393, 24,837 and 24,578 and Swing jazz's 25,216 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-      'Synth-pop 4/4': 24703,
-      'Techno 4/4': 28000,
+      'Synth-pop 4/4': 24700, // (24,703 before #656)
+      'Techno 4/4': 28003, // (28,000 before #656)
       'Deep house 4/4': 22806,
-      'Ambient 4/4': 13609,
+      'Ambient 4/4': 13608, // (13,609 before #656)
       'Lo-fi hip hop 4/4': 22014,
       'Funk 4/4': 35811,
-      'Bossa nova 4/4': 27376,
+      'Bossa nova 4/4': 27374, // (27,376 before #656)
       'Swing jazz 4/4': 25264,
       'Synth-pop 3/4': 22405,
-      'Synth-pop 7/8': 22511,
+      'Synth-pop 7/8': 22559, // (22,511 before #656)
       'Bossa nova 3/4': 24818,
-      'Bossa nova 7/8': 24568,
+      'Bossa nova 7/8': 24616, // (24,568 before #656)
     });
   });
 

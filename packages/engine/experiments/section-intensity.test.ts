@@ -58,12 +58,13 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
   // 0.214 0.694, sync 0.143 0.147 0.37; before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20: density 0.602 0.033 0.895, layers 0.277 0.482, velocity
   // 0.734 0.206 0.721, register 0.386 0.192 0.349, sync 0.13 0.132 0.358, bite 0.716)
   it('moves every component with the energy, and the kind moves layers, velocity, register and bite past it: more than one scalar', () => {
+    // (before a found drum bar and bass line played whole, #656: velocity 0.725 0.205 0.719)
     expect(
       READ.map((c) => [c.component, c.n, fixed(c.eta2), fixed(c.eta2PastEnergy), fixed(c.r)]),
     ).toEqual([
       ['density', 1536, 0.606, 0.034, 0.9],
       ['layers', 1536, 0.583, 0.278, 0.48],
-      ['velocity', 1536, 0.725, 0.205, 0.719],
+      ['velocity', 1536, 0.718, 0.2, 0.72],
       ['register', 1536, 0.412, 0.198, 0.366],
       ['sync', 1536, 0.132, 0.131, 0.356],
       ['bite', 1536, 0.384, 0.247, 0.715],
@@ -80,8 +81,8 @@ describe('what tells a section’s kind apart, over the 8 presets × 3 seeds × 
     ).toEqual([2.425, 53.16, 0.041]);
     expect(
       [of('layers').groove, of('velocity').groove, of('bite').groove].map((x) => fixed(x!)),
-      // (72.603 before the drummer wrote the rim's metric accent, #749; 74.016 before the found parts)
-    ).toEqual([4.159, 73.995, 0.348]);
+      // (72.603 before the drummer wrote the rim's metric accent, #749; 74.016 before the found parts; 73.995 before they played whole, #656)
+    ).toEqual([4.159, 73.929, 0.348]);
   });
 
   // (0.305 before #655's song forms, most into a breakdown, 0.638, and out of one into a groove, 0.462; bridge 0.107,

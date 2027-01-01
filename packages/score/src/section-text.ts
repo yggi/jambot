@@ -25,15 +25,19 @@
  *   `from` line with the argument it is taken on: alone where it plays what the
  *   band plays (`&harm from vamp_to_the_seventh &key`, a progression the band
  *   doesn't colour), else with every head the band's own lines write over it,
- *   which win (`* from funk_bass &harm`, then `&bassline …`: the band thins a
- *   found drum bar and bass line to its own count and register, #656, and plays
- *   a lead line as its phrase's shape); the lead's own line then takes its
+ *   which win (`* from funk_lead &key`, then `&riff …`: the band plays a lead
+ *   line as its phrase's shape); the lead's own line then takes its
  *   motif's head (`&riff part=lead …`, passed as `leadline=&riff`); a part
  *   whose bars took a fragment the seed library lacks is written out;
+ * - a found drum bar, its fill and a found bass line play whole (#656), so
+ *   each is its `from` line and its level (`takenGroove`, `takenFill`,
+ *   `takenBass`): `&kick, &snare, &hat from funk_drums`, the fill placed on
+ *   the bars that fill (`&fill * &fillAt`), the intensity below thinning them
+ *   as it drives their levels;
  * - the harmony once, `&harm over=&key step=1m [0,2,4] [3,5,7] …`, every
  *   chord the band writes in the section at its slot (E32's stacks), unless
  *   the progression's `from` line plays it;
- * - the drums, a line a role on `16n` over the section's steps (E31), the
+ * - the drums no fragment gives, a line a role on `16n` over the section's steps (E31), the
  *   rim a Euclid token a bar on `1m` where the meter is straight (E33's gap 4),
  *   stacked as the drummer's part (`&drumlines`), each line its role as a
  *   value (`&kick role=kick step=16n …`), which the feel reads, never its
@@ -103,11 +107,18 @@ import {
   baseLengthOf,
   composedLevel,
   energyOffset,
+  HELD_BASS,
+  chordsOn,
+  fillHits,
+  lineFloor,
+  lineTone,
+  readLine,
   SECTION_BARS,
   chordNumeral,
   keyHelix,
   planScale,
-  readRhythm,
+  readOverSection,
+  type FragmentHit,
   readProgression,
   SLOT_BAR,
   sameMeter,
@@ -506,13 +517,14 @@ export interface ComposedNote extends SectionNote {
 }
 
 /**
- * The order the comparison reads notes in: by part, step, then pitch.
+ * The order the comparison reads notes in: by part, step, pitch, then velocity (two lines of a groove may strike one drum at once).
  * Steps within a millionth are one step, as the comparison reads them: a step read back off cells' clock lies a hair either side of the band's (7/8's unequal beats).
  */
 export const noteOrder = (a: SectionNote, b: SectionNote): number =>
   a.part.localeCompare(b.part) ||
   (Math.abs(a.step - b.step) < 1e-6 ? 0 : a.step - b.step) ||
-  a.note - b.note;
+  a.note - b.note ||
+  a.velocity - b.velocity;
 
 /** Notes in the order the comparison reads them (`noteOrder`). */
 export const sortNotes = <N extends SectionNote>(notes: readonly N[]): N[] =>
@@ -1074,7 +1086,7 @@ function takenClave(
   const id = bars[0]!.plan.claveFragment;
   if (id === undefined || bars.some((bar) => bar.plan.claveFragment !== id)) return null;
   const text = resolveSeed(id);
-  const read = text === null ? null : readRhythm(text, bars[0]!.meter);
+  const read = text === null ? null : readOverSection(text, bars[0]!.meter);
   if (!read || read.hits.some((h) => h.role !== 'clave')) return null;
   const hits = notes.filter((n) => n.part === 'drums' && n.role === 'clave');
   const levels = new Set(hits.map((h) => h.level));
@@ -1093,6 +1105,196 @@ function takenClave(
     line: fromLine({ names: ['&clave'], id }),
     term: l === '1' ? '&clave' : `&clave * ${l}`,
   };
+}
+
+/** Whether two lists hold the same words, in any order. */
+const sameWords = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+/** A hit or a note by where it falls in the section and what it strikes, as a word, to compare. */
+const hitKey = (at: number, note: number) => `${at}:${note}`;
+
+/** A groove's lines as its text mixes them (`&groove [&kick, &euclid * &euclidLevel]`): each term, the names it reads, and the role the drummer reads its line's hits as. */
+function grooveTerms(
+  text: string,
+  hits: readonly FragmentHit[],
+): { term: string; names: string[]; role: string | undefined }[] {
+  const mix = /^&groove \[(.*)\]$/m.exec(text)?.[1];
+  return (mix?.split(/,\s*/) ?? []).map((term) => {
+    const names = term.match(/&[A-Za-z_]\w*/g) ?? [];
+    return { term, names, role: hits.find((h) => `&${h.line ?? h.role}` === names[0])?.role };
+  });
+}
+
+/** What a score takes of its drums by a `from` line: the lines it names of a fragment, what it passes them, the lines beside it, their terms in the drummer's stack, and the roles they play. */
+interface TakenDrums {
+  readonly id: string;
+  readonly names: readonly string[];
+  readonly args: readonly { readonly name: string; readonly value: string }[];
+  readonly beside: readonly string[];
+  readonly terms: readonly string[];
+  readonly roles: ReadonlySet<string>;
+}
+
+/**
+ * The drum bar the composer found, taken by its `from` line (#656): the groove's own lines by their names, stacked as it
+ * mixes them, its fill left out (the fill is the section's), and in a breakdown its hats alone. Only where the section
+ * plays it whole (`grooveBar`), its lap counted from the section's start; null leaves the drums written out.
+ */
+function takenGroove(
+  bars: readonly BandBar[],
+  notes: readonly AtStep[],
+  steps: number,
+): TakenDrums | null {
+  const id = bars[0]!.plan.rhythmFragment;
+  if (id === undefined || bars.some((bar) => bar.plan.rhythmFragment !== id)) return null;
+  const text = resolveSeed(id);
+  const read = text === null ? null : readOverSection(text, bars[0]!.meter);
+  if (text === null || !read) return null;
+  const breakdown = bars[0]!.plan.section.type === 'breakdown';
+  const terms = grooveTerms(text, read.hits).filter((t) =>
+    breakdown ? t.role === 'hat' : t.role !== undefined && t.role !== 'fill',
+  );
+  if (terms.length === 0) return null;
+  const roles = new Set(terms.map((t) => t.role!));
+  const expected = bars.flatMap((_, b) =>
+    read.hits
+      .filter((h) => roles.has(h.role) && Math.floor(h.step / steps) === b % read.bars)
+      .map((h) => hitKey(b * steps + (h.step % steps), h.note)),
+  );
+  const own = notes.filter((n) => n.part === 'drums' && roles.has(n.role!));
+  const played = own.map((n) => hitKey(n.at, n.note));
+  if (!sameWords(expected, played)) return null;
+  const names = [...new Set(terms.flatMap((t) => t.names))];
+  return { id, names, args: [], beside: [], terms: terms.map((t) => t.term), roles };
+}
+
+/**
+ * The fill the section ends on, taken by its `from` line (#643, #656): `&fill from snare_run`, placed on the bars that
+ * fill by a level a bar (`&fillAt map=amp step=1m 0 0 0 1`), as cells' fills say to. A drum the fill names its own way
+ * (`&high=ht from gm_kit`) is passed as the kit names it, `tom_run(high=&ht)`, since the band's kit holds its voices by
+ * those names. Null where the drummer ran its own.
+ */
+function takenFill(
+  bars: readonly BandBar[],
+  notes: readonly AtStep[],
+  steps: number,
+): TakenDrums | null {
+  const id = bars[0]!.plan.fillFragment;
+  const hits = id === undefined ? null : fillHits(id, bars[0]!.meter);
+  if (id === undefined || !hits || resolveSeed(id) === null) return null;
+  const own = notes.filter((n) => n.part === 'drums' && n.role === 'fill');
+  const filled = bars.map((_, b) => own.some((n) => Math.floor(n.at / steps) === b));
+  const expected = filled.flatMap((fills, b) =>
+    fills ? hits.map((h) => hitKey(b * steps + h.step, h.note)) : [],
+  );
+  const played = own.map((n) => hitKey(n.at, n.note));
+  if (own.length === 0 || !sameWords(expected, played)) return null;
+  const kit = resolveSeed(id)!
+    .split('\n')
+    .find((l) => l.startsWith('&') && l.endsWith(' from gm_kit'));
+  const args = [...(kit ?? '').matchAll(/&(\w+)=(\w+)/g)].map(([, name, drum]) => ({
+    name: name!,
+    value: `&${drum}`,
+  }));
+  return {
+    id,
+    names: ['&fill'],
+    args,
+    beside: [`&fillAt map=amp step=1m ${filled.map((fills) => (fills ? '1' : '0')).join(' ')}`],
+    terms: ['&fill * &fillAt'],
+    roles: new Set(['fill']),
+  };
+}
+
+/** The `from` lines that take these, one for each fragment: a groove that ends on its own fill names both on one. */
+const takenLines = (takes: readonly TakenDrums[]): string[] => [
+  ...[...new Set(takes.map((d) => d.id))].map((id) => {
+    const of = takes.filter((d) => d.id === id);
+    const args = of.flatMap((d) => d.args);
+    return fromLine({ names: of.flatMap((d) => d.names), id, args: args.length ? args : null });
+  }),
+  ...takes.flatMap((d) => d.beside),
+];
+
+/** The harmony a taken bass line reads, as the score states it: its line's clock, and how many laps of it the section plays. */
+interface StatedHarmony {
+  readonly step: string;
+  readonly laps: number;
+}
+
+/** A line's levels over a section, each note's from its step to the next note's. */
+const levelSpans = (notes: readonly AtStep[], total: number): Span[] => [
+  ...(notes[0]!.at > 0 ? [{ at: 0, length: notes[0]!.at, text: '~' }] : []),
+  ...notes.map((n, i) => ({
+    at: n.at,
+    length: (notes[i + 1]?.at ?? total) - n.at,
+    text: n.level,
+  })),
+];
+
+/**
+ * The bass line the composer found, taken by its `from` line (#656): over the section's harmony, or, where the key's
+ * register is an octave up (`lineFloor`) or the line reads the chord ahead, over that harmony moved and led on into the
+ * chord that comes (`&bassharm over=&key step=1m &harm^$12 [3,5,7]`). It
+ * sounds the band's articulation where the line holds each note to the next, else as long as it writes each. Its levels
+ * are the band's, since a line writes none. Only where the section plays the line whole (`playBass`), its lap counted
+ * from the section's start; null leaves the bass written out.
+ */
+function takenBass(
+  bars: readonly BandBar[],
+  notes: readonly AtStep[],
+  steps: number,
+  harmony: StatedHarmony | null,
+  id: string,
+): readonly string[] | null {
+  const text = resolveSeed(id);
+  const { meter, plan } = bars[0]!;
+  const read = text === null ? null : readLine(text, meter);
+  const own = notes.filter((n) => n.line === 'bass');
+  if (!read || own.length === 0) return null;
+  const inBar = (b: number) =>
+    read.notes
+      .filter((n) => Math.floor(n.step / steps) === b % read.bars)
+      .map((n) => ({ ...n, step: n.step % steps }));
+  const floor = lineFloor(plan.key);
+  const expected = bars.flatMap((bar, b) =>
+    inBar(b).map((n) =>
+      hitKey(
+        b * steps + n.step,
+        floor + lineTone(n, chordsOn(bar.chords, meter), bar.next, plan.key),
+      ),
+    ),
+  );
+  const played = own.map((n) => hitKey(n.at, n.note));
+  const shares = [...new Set(own.map((n) => numberText(n.length / n.written)))];
+  if (!sameWords(expected, played) || shares.length !== 1) return null;
+  const last = bars.at(-1)!;
+  // (cells reads the chord ahead, `&harm[>>]`, as the next one written, past a chord held over bars, and past the last
+  // as the first an octave up: a line that reads it gets each of its steps stated and the chord that comes after them)
+  const leads = read.notes.some((n) => n.chord > 0);
+  const coming = last.next[0];
+  if (leads && !coming) return null;
+  const onward = leads && coming ? joinChord(coming.chord) : null;
+  const up = floor - PIN_FROM.bass;
+  const moves = up !== 0 || onward !== null;
+  if (moves && !harmony) return null;
+  const lap = up === 0 ? '&harm' : `&harm^$${up}`;
+  const ahead = onward && stackText(onward.map((h) => pinTone(plan.key, h + floor, 'bass')));
+  const levels = barred('bassLevel', levelSpans(own, bars.length * steps), steps);
+  const oneLevel = new Set(own.map((n) => n.level)).size === 1;
+  const legato = shares[0] === '1' ? '' : ` legato=${shares[0]}`;
+  const take = fromLine({ names: ['&bassline'], id, main: moves ? '&bassharm' : '&harm' });
+  return [
+    ...(moves && harmony
+      ? [
+          `&bassharm over=&key step=${harmony.step} ${[...Array.from({ length: harmony.laps }, () => lap), ...(ahead ? [ahead] : [])].join(' ')}`,
+        ]
+      : []),
+    take.replace('&bassline', `&bassline${legato}`),
+    ...(oneLevel ? [] : levels.cells),
+    `&bassLevel map=amp ${oneLevel ? own[0]!.level : `step=16n ${levels.words}`}`,
+  ];
 }
 
 /**
@@ -1196,8 +1398,8 @@ function playsProgression(
 
 /**
  * What a section's bars took for each part, and how the score writes it (`TakenFragment`): a part every bar took from
- * one seed fragment is taken by its `from` line, whole where it plays so (the harmony alone: the band thins a found
- * drum bar and bass line to its own count and register, #656, and plays a lead line as its phrase's shape), else with
+ * one seed fragment is taken by its `from` line, whole where it plays so (the harmony where the band doesn't colour it,
+ * the drums and the bass, #656; the band plays a lead line as its phrase's shape), else with
  * the band's own lines over it.
  */
 function takenFragments(
@@ -1328,15 +1530,28 @@ export function sectionAsCells(
     return c ? chordStack(c.numeral) : null;
   };
   const clave = takenClave(bars, notes, steps);
+  // (the drum bar the composer found and the fill the section ends on, each by its `from` line where the drummer plays it
+  // whole, #656; what neither plays, the drummer's own, is written out)
+  const wholeGroove = takenOf('drums') ? takenGroove(bars, notes, steps) : null;
+  const wholeFill = takenFill(bars, notes, steps);
+  const wholes = [wholeGroove, wholeFill].filter((d) => d !== null);
   const drums = drumLines(
-    notes.filter((n) => n.part === 'drums' && !(clave && n.role === 'clave')),
+    notes.filter(
+      (n) =>
+        n.part === 'drums' &&
+        !(clave && n.role === 'clave') &&
+        !wholes.some((d) => d.roles.has(n.role!)),
+    ),
     bars.length,
     steps,
     euclid,
   );
-  // (the drum bar the composer took, every head the band's own drum lines write theirs: #656 thins it, #731)
+  if (wholeGroove) taken = taken.map((t) => (t.part === 'drums' ? { ...t, as: 'whole' } : t));
+  // (a drum bar the section doesn't play whole, every head the band's own drum lines write theirs, #731)
   const groove = takenOf('drums');
-  if (groove) lines.push({ part: 'drums', text: takenLine(groove) });
+  if (groove?.as === 'over') lines.push({ part: 'drums', text: takenLine(groove) });
+  lines.push(...takenLines(wholes).map((text) => ({ part: 'drums' as const, text })));
+  drums.terms.push(...wholes.flatMap((whole) => whole.terms));
   if (clave) {
     lines.push({ part: 'drums', text: clave.line });
     drums.terms.push(clave.term);
@@ -1349,6 +1564,20 @@ export function sectionAsCells(
       ? [{ part: 'drums' as const, text: `&drumlines [${drums.terms.join(', ')}]` }]
       : []),
   );
+  /** The harmony as the score states it: the band's own line, one lap, or the progression taken whole, its laps. */
+  const statedHarmony = (): StatedHarmony | null => {
+    const own = lines.find((l) => l.text.startsWith('&harm over='))?.text;
+    const line =
+      own ??
+      (harm &&
+        resolveSeed(harm.id)
+          ?.split('\n')
+          .find((l) => l.startsWith('&harm over=')));
+    // (a progression writes its lap with its clock, `step=1m%8` its 8 bars and `step=2n%2m` its 2)
+    const [, step, lapWritten] = / step=([^\s%]+)(?:%(\d+)m?)?/.exec(line ?? '') ?? [];
+    const lap = own || lapWritten === undefined ? bars.length : Number(lapWritten);
+    return step === undefined || bars.length % lap !== 0 ? null : { step, laps: bars.length / lap };
+  };
   const outs: Partial<Record<PitchedName, true>> = {};
   const state = (
     name: PitchedName,
@@ -1364,10 +1593,20 @@ export function sectionAsCells(
     outs[name] = true;
     lines.push(...line.lines.map((text) => ({ part, text })));
   };
-  // (the bass line and the lead line the composer took, each with the band's own line over it: #656, #731)
+  // (the bass line the composer found, by its `from` line where the bass plays it whole, #656, else with the band's own
+  // line over it; a breakdown's held roots are cells' own such line; the lead's line always so, #731)
   const bassTake = takenOf('bass');
-  if (bassTake) lines.push({ part: 'bass', text: takenLine(bassTake) });
-  state('bass', 'bass', 'bass', inForce, table);
+  const breakdown = bars[0]!.plan.section.type === 'breakdown';
+  const bassId = breakdown ? HELD_BASS : bassTake?.id;
+  const wholeBass = bassTake ? takenBass(bars, notes, steps, statedHarmony(), bassId!) : null;
+  if (wholeBass) {
+    taken = taken.map((t) => (t.part === 'bass' ? { ...t, id: bassId!, as: 'whole' } : t));
+    pitched.push({ part: 'bass', table: 'harm', accidentals: 0, unreached: [], shares: 1 });
+    lines.push(...wholeBass.map((text) => ({ part: 'bass' as const, text })));
+  } else {
+    if (bassTake) lines.push({ part: 'bass', text: takenLine(bassTake) });
+    state('bass', 'bass', 'bass', inForce, table);
+  }
   state('pad', 'comp', 'comp', inForce, table);
   state('stab', 'comp', 'comp', inForce, table);
   const melodic = host.melodic;

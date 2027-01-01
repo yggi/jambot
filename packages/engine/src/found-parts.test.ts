@@ -5,7 +5,7 @@ import { METERS, type MeterName } from '@jambot/theory';
 import { describe, expect, it } from 'vitest';
 import { BASSIST } from './muse-line.ts';
 import { COUNT_FRAGMENTS, DEFAULT_COUNT, countAt, countHits, countSound } from './counts.ts';
-import { DRUMMER } from './band.ts';
+import { type BandCarried, DRUMMER, band } from './band.ts';
 import { ENDING_FRAGMENTS, endingRead, sectionEnding } from './endings.ts';
 import { BAND_SOURCES, COMPOSER, OFFER, OFFER_FLOOR, drawnOnOffer, onOffer } from './facet.ts';
 import { FILL_FRAGMENTS, KIND_FILLS, fillHits, sectionFill } from './fills.ts';
@@ -139,21 +139,24 @@ describe('the lead’s melodic scale from cells (#644)', () => {
 });
 
 describe('the drummer’s fills from cells (#643)', () => {
-  it('reads the fill of every groove and every fill of its own, in 4/4, a bar of hits', () => {
-    for (const f of FILL_FRAGMENTS.filter((f) => !['tom_run', 'landing'].includes(f.id))) {
+  it('reads the fill of every groove and every fill of its own, in 4/4, a bar of hits, and none whose lap isn’t the bar’s', () => {
+    // (the tom run laps 5/4, the waltz’s fill 3/4: under 4/4 each would fall elsewhere in every bar, #656)
+    const other = ['tom_run', 'waltz_fill'];
+    for (const id of other) expect(fillHits(id, METERS['4/4']), id).toBeNull();
+    for (const f of FILL_FRAGMENTS.filter((f) => ![...other, 'landing'].includes(f.id))) {
       const hits = fillHits(f.id, METERS['4/4']);
       expect(hits?.length, f.id).toBeGreaterThan(0);
     }
   });
 
-  it('ends a build and a breakdown on the fill their kind asks for, cells’ build_run, in every meter it reads in', () => {
+  it('ends a build and a breakdown on the fill their kind asks for, cells’ build_run, where its lap is the bar’s, and on the drummer’s own run elsewhere', () => {
     expect(KIND_FILLS).toEqual({ build: 'build_run', breakdown: 'build_run' });
     for (const name of ['4/4', '3/4', '6/8'] as MeterName[])
       for (const type of ['build', 'breakdown'] as const)
         expect(
           sectionFill(stylePoint(named('Funk').style), type, METERS[name], 0.5),
           `${type} ${name}`,
-        ).toBe('build_run');
+        ).toBe(name === '4/4' ? 'build_run' : undefined);
   });
 
   it('finds at every preset a fill that reads in its own meter: each style its own, the timbales at Salsa, the timpani at Baroque, the waltz’s and the march’s', () => {
@@ -297,5 +300,53 @@ describe('the offer held (#540)', () => {
         for (const [member, ids] of Object.entries(played))
           expect(ids.size, `${preset.name} ${seed} ${member}: ${[...ids]}`).toBeLessThanOrEqual(1);
       }
+  });
+});
+
+describe('a part left where the homeostat is bored (#656)', () => {
+  const played = (bored: number | undefined) => {
+    const preset = PRESETS.find((p) => p.name === 'Funk')!;
+    let carried: BandCarried = band.initial;
+    return Array.from({ length: 64 }, (_, bar) => {
+      const made = band.advance(
+        {
+          seed: 1,
+          bar,
+          style: { ...preset.style, entropy: 0.3 },
+          bored,
+          wish: { tonic: null, mode: presetMode(preset)!, melodic: null },
+          offer: null,
+          repository: METER_REPOSITORY,
+          rhythms: RHYTHM_REPOSITORY,
+          bassLines: BASS_REPOSITORY,
+          leads: LEAD_REPOSITORY,
+          harmonies: HARMONY_REPOSITORY,
+        },
+        carried,
+        null,
+      );
+      carried = made.carried;
+      return made.output;
+    });
+  };
+  const LEFT = ['drums', 'bass'] as const;
+
+  it('plays its own drums and bass through the sections its plan leaves them in, naming no fragment, and the found ones in the rest', () => {
+    const bars = played(1);
+    for (const part of LEFT)
+      expect(new Set(bars.map((b) => b.plan.ownParts?.includes(part) ?? false)).size, part).toBe(2);
+    for (const bar of bars) {
+      const own = bar.plan.ownParts ?? [];
+      expect(bar.plan.rhythmFragment === undefined, `drums ${bar.bar}`).toBe(own.includes('drums'));
+      expect(bar.derivedFrom!.bass === null, `bass ${bar.bar}`).toBe(own.includes('bass'));
+    }
+  });
+
+  it('leaves none where it isn’t bored', () => {
+    for (const bar of [...played(undefined), ...played(0)]) {
+      expect(bar.plan.ownParts).toBeUndefined();
+      expect(bar.plan.rhythmFragment).toBeDefined();
+      expect(bar.derivedFrom!.bass).not.toBeNull();
+    }
   });
 });

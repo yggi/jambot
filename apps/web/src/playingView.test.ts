@@ -72,6 +72,8 @@ describe('the Playing tree (#642)', () => {
       // (the meter from cells' `bar` since cells v0.30.0, `meter` before: decision 103)
       'bar bar',
       '  drums -',
+      // (the drum bar and the bass line the composer found, each by its name: #656)
+      '    groove funk_drums',
       '    clave rumba_clave_3_2',
       // (the lead's row starts at the motif it takes, `* from riff &key`, before the pad's line)
       '  lead -',
@@ -79,7 +81,7 @@ describe('the Playing tree (#642)', () => {
       'key diatonic',
       // (the progression the band plays whole, taken by its `from` line: #731)
       '  harm vamp_to_the_seventh',
-      '    bass -',
+      '    bass funk_bass',
       '    stab -',
       'funk styles',
       // (a style reads its styles: a wire since cells v0.27.0, yggi/cells#827)
@@ -105,17 +107,18 @@ describe('the Playing tree (#642)', () => {
   it('reads it from the outputs: the band, each instrument and performer, the line it plays and what that reads', () => {
     // (the band reads the section's intensity, a sum of values, and the key under harm: wires since cells v0.27.0,
     // yggi/cells#823 and #827)
-    expect(drawn(playingRows(funk.text, funk.outline, 'outputs')).slice(0, 13)).toEqual([
+    expect(drawn(playingRows(funk.text, funk.outline, 'outputs')).slice(0, 14)).toEqual([
       'band band',
       '  intensity -',
       '  drums_performer drums_performer',
       '    drums -',
+      '      groove funk_drums',
       '      clave rumba_clave_3_2',
       '  stab_performer stab_performer',
       '    stab -',
       '  bass bass',
       '    bass_performer bass_performer',
-      '      bass -',
+      '      bass funk_bass',
       '        harm vamp_to_the_seventh',
       '          bar bar',
       '          key diatonic',
@@ -133,8 +136,8 @@ describe('the Playing tree (#642)', () => {
 
   it('sums up, folded, how many parts play and how many of them are fragments', () => {
     expect(playingSummary(playingRows(funk.text, funk.outline, 'ground'))).toEqual({
-      main: '12 parts playing',
-      sub: '5 from fragments · 7 written',
+      main: '13 parts playing',
+      sub: '7 from fragments · 6 written',
     });
     expect(playingSummary(playingRows(funk.text, funk.outline, 'ground').slice(0, 1)).main).toBe(
       '1 part playing',
@@ -287,14 +290,9 @@ describe('the Playing tree joined to the Library (#730)', () => {
     const [first] = solo('Funk', 1);
     const rows = playingRows(first!.text, first!.outline, 'ground');
     const row = (label: string) => rows.find((r) => r.label === label)!;
-    expect(row('drums').derived).toMatchObject({
-      id: first!.fragments.rhythm,
-      why: WHY_WRITTEN.drums,
-    });
-    expect(row('bass').derived).toMatchObject({
-      id: first!.derivedFrom.bass,
-      why: WHY_WRITTEN.bass,
-    });
+    // (the drum bar and the bass line play whole, each row the fragment's, derived from nothing: #656)
+    expect(row('groove')).toMatchObject({ id: first!.fragments.rhythm, derived: null });
+    expect(row('bass')).toMatchObject({ id: first!.derivedFrom.bass, derived: null });
     expect(row('lead').derived).toMatchObject({
       id: first!.derivedFrom.lead,
       why: WHY_WRITTEN.lead,
@@ -303,8 +301,8 @@ describe('the Playing tree joined to the Library (#730)', () => {
     expect(row('harm')).toMatchObject({ id: first!.derivedFrom.harmony, derived: null });
     // (each take is in the row of the lines that override it, its line among the row's)
     const lines = first!.text.split('\n');
-    expect(row('bass').lines.map((n) => lines[n - 1])).toContain(
-      `* from ${first!.derivedFrom.bass} &harm`,
+    expect(row('lead').lines.map((n) => lines[n - 1])).toContain(
+      `* from ${first!.derivedFrom.lead} &key`,
     );
   });
 
@@ -364,12 +362,11 @@ describe('the Playing tree joined to the Library (#730)', () => {
         const s = sections[i]!;
         const rows = rowsOf(i);
         const row = (label: string) => rows.find((r) => r.label === label)!;
-        const drums = row('drums');
-        expect(drums.id).toBeNull();
-        expect(drums.derived!.id).toBe(s.fragments.rhythm);
-        expect(drums.derived!.why).toMatch(/thins/);
+        // (the drums are their groove, taken whole by its name, and the clave beside it: derived from nothing, #656)
+        expect(row('drums')).toMatchObject({ id: null, derived: null });
         // (every one of these sections finds a rhythm, which the Library logs as retrieved)
-        expect(drums.derived!.came?.row.retrieved).toBe(true);
+        const groove = rows.find((r) => r.id === s.fragments.rhythm)!;
+        expect(groove.came?.row.retrieved).toBe(true);
         for (const [label, part] of [
           ['bass', 'bass'],
           ['lead', 'lead'],
@@ -406,15 +403,20 @@ describe('the Playing tree joined to the Library (#730)', () => {
     const derivations = (rows: readonly PlayingRow[]) =>
       rows.map((r) => [r.label, r.id, r.derived?.id, r.derived?.why]);
     expect(derivations(client)).toEqual(derivations(host));
-    for (const label of ['bass', 'lead', 'drums'])
-      expect(client.find((r) => r.label === label)!.derived?.id, label).toBeTruthy();
+    expect(client.find((r) => r.label === 'lead')!.derived?.id).toBeTruthy();
+    for (const label of ['bass', 'groove'])
+      expect(client.find((r) => r.label === label)!.id, label).toBeTruthy();
     expect(client.find((r) => r.label === 'clave')!.came?.how).toBe('a seed');
   });
 
   it('derives the drums the score writes out from the rhythm their bar names, or as the band’s own', () => {
     const [s] = solo('Funk', 1);
-    const text = s!.text.replace(/^\* from \S+\n/m, '');
-    expect(text).not.toBe(s!.text);
+    // (the groove written out, as where the composer varied it: a line of its own in the place of the take)
+    const names = /^(.*) from funk_drums$/m.exec(s!.text)![1]!.split(', ');
+    const text = s!.text.replace(
+      /^.* from funk_drums$/m,
+      names.map((n) => `${n} step=16n &bd ~ ~ ~`).join('\n'),
+    );
     const outline = sectionOutline(compileSection(text));
     const drums = (rhythm?: string | null) =>
       playingRows(text, outline, 'ground', null, rhythm === undefined ? {} : { rhythm }).find(
@@ -464,6 +466,6 @@ describe('the Playing tree joined to the Library (#730)', () => {
       expect(row.came).toBeNull();
       expect(row.derived?.came ?? null).toBeNull();
     }
-    expect(rows.find((r) => r.label === 'bass')!.derived?.id).toBe(s!.derivedFrom.bass);
+    expect(rows.find((r) => r.label === 'lead')!.derived?.id).toBe(s!.derivedFrom.lead);
   });
 });

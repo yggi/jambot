@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { resolveSeed } from '@yggi/cells';
 import {
   type ComposerMode,
   presetMode,
@@ -386,8 +387,10 @@ function playsAsTheBand(
     const own = b[i]!;
     if (otherwise.has(e.bar)) continue;
     expect(Math.abs(e.seconds - own.seconds)).toBeLessThan(ONSET_BOUND);
-    expect(e.event.velocity).toBe(own.event.velocity);
-    expect(e.event.gain).toBe(own.event.gain);
+    // (a found drum hit's level is the band's read as a whole velocity before the bar's energy drives it: a step at most)
+    const rounding = e.event.part === 'drums' ? 1 : 0;
+    expect(Math.abs(e.event.velocity - own.event.velocity)).toBeLessThanOrEqual(rounding);
+    expect(Math.abs(e.event.gain - own.event.gain)).toBeLessThan(rounding / 127 + 1e-9);
     expect(e.event.length).toBeCloseTo(own.event.length, 9);
     expect(Math.abs(e.duration - own.duration)).toBeLessThan(1e-6);
   }
@@ -683,10 +686,26 @@ describe('the band through cells (#399, #469)', () => {
   });
 });
 
+/** A score whose drum lines declare no role: the lines it takes from a fragment written out, each line without its `role=`. */
+const unroledDrums = (text: string) =>
+  text
+    .replace(/^(.*) from (\w+)(?:\(.*\))?$/gm, (line, taken: string, id: string) => {
+      const seed = resolveSeed(id) ?? '';
+      if (!/ role=/.test(seed)) return line;
+      return seed
+        .split('\n')
+        .filter(
+          (l) =>
+            / from gm_kit$/.test(l) || taken.split(', ').some((n) => l.startsWith(`${n} role=`)),
+        )
+        .join('\n');
+    })
+    .replace(/ role=\w+/g, '');
+
 describe('a note its text declares none of the feel’s parts or roles for (feel v3, #506)', () => {
   it('plays it as cells gives it: a section whose drum lines declare no role= strikes every drum hit on its step, with no role and its velocity and length unfelt, and the pitched parts as the band does', () => {
     const own = run({ bars: 16 });
-    const unroled = run({ bars: 16, edit: (t) => t.replace(/ role=\w+/g, '') });
+    const unroled = run({ bars: 16, edit: unroledDrums });
     expect(unroled.readout.errors).toEqual([]);
     expect(unroled.readout.gaps).toEqual({});
     const drums = (r: Run, drum: boolean) =>

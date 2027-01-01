@@ -12,7 +12,9 @@
 
 import { METERS, type Meter, type MeterName, stepsOf } from '@jambot/theory';
 import { LIBRARY, resolveSeed } from '@yggi/cells/library';
-import { answered, createRepository, hitsOf } from '@yggi/cells/repository';
+import { compileSource } from '@yggi/cells';
+import { tapWhole } from '@yggi/cells/edit';
+import { answered, createRepository, hitsOf, unionOf } from '@yggi/cells/repository';
 import { drawnOnOffer } from './facet.ts';
 import type { SectionType } from './form.ts';
 import { facetFragments } from './library.ts';
@@ -41,12 +43,24 @@ export interface FillHit {
 const texts = new Map(LIBRARY.map((f) => [f.id, f.text]));
 const reads = new Map<string, readonly FillHit[] | null>();
 
+/** Whether a text's `&fill` laps a whole number of times in a bar of its meter, so that it falls alike in every bar. */
+function lapsTheBar(text: string): boolean {
+  const { cells } = compileSource(text, undefined, { resolve: resolveSeed });
+  const cell = cells.get('fill');
+  const meter = cell?.step && cells.get(cell.step.driver)?.meter;
+  const whole = meter && tapWhole(cell.step.tap, meter);
+  if (!meter || whole === null || whole === undefined) return false;
+  const laps = meter.pulses / meter.unit / (cell.steps * whole);
+  return laps > 0.5 && Math.abs(laps - Math.round(laps)) < 1e-9;
+}
+
 /**
  * A fragment's fill line alone under a meter played straight, a bar of it: a groove's `&fill`, or a fill fragment's one
  * line, its signature aside (`&fill from (&sd)`), so the lines that name its drums by the kit's aliases stay
  * (`&high=hightimbale from gm_kit`). A fill of its own is a line a piece mixes in (`[&groove, &fill * &fillAt]`), so it
  * is read in a mix of its own, as cells' `hitsOf` reads a drum track through its mix. Null where a hit falls off the
- * bar's steps.
+ * bar's steps, or the line laps no whole number of times in a bar: a fill of sixteen sixteenths under 5/4 would fall
+ * elsewhere in every bar (#656).
  */
 function readFill(template: string, meter: Meter): FillHit[] | null {
   const name = (Object.keys(METERS) as MeterName[]).find((n) => sameMeter(METERS[n], meter));
@@ -55,10 +69,9 @@ function readFill(template: string, meter: Meter): FillHit[] | null {
     .split('\n')
     .filter((line) => !/ from \(/.test(line));
   if (!lines.some((line) => line.startsWith('&groove '))) lines.push('&groove [&fill]');
-  const read = hitsOf(lines.join('\n'), `&bar meter("${name}") step=120bpm`, {
-    resolve: resolveSeed,
-  });
-  if (!read) return null;
+  const bench = `&bar meter("${name}") step=120bpm`;
+  const read = hitsOf(lines.join('\n'), bench, { resolve: resolveSeed });
+  if (!read || !lapsTheBar(unionOf(lines.join('\n'), bench).text)) return null;
   const hits = read.hits.filter((h) => h.line === 'fill' && h.step < stepsOf(meter));
   return hits.every((h) => Number.isInteger(h.step))
     ? hits.map(({ step, note, velocity }) => ({ step, note, velocity }))

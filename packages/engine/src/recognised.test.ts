@@ -259,7 +259,8 @@ describe('what each member played, as cells text (barTexts)', () => {
         } else expect(texts.rhythm).toBeUndefined();
         const bass = bar.written.filter((n) => n.part === 'bass' && n.step < steps);
         const line = lineOf(bass, chordsOn(bar.chords, bar.meter), chordsOn(bar.next, bar.meter));
-        expect(readLine(texts.bass!, bar.meter)!.notes).toEqual(line);
+        // (a line stated from what played says where its notes fall; a library line it is stated as may say how long)
+        expect(readLine(texts.bass!, bar.meter)!.notes).toMatchObject(line);
       }
     expect(drums).toBeGreaterThan(40);
   });
