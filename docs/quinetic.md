@@ -40,23 +40,20 @@ is either one link of that chain or a law about the machines that run it.
 events, and `encode ∘ compile` is idempotent on every text that parses,
 takeovers included.** Witness: the prototype's encoder and compiler, exact over
 about 6,000 events when both share the compiler's carried state (`prototype/README.md`, "Tested", which no test in this repository reruns; E1 adds that it holds only warm); in the
-port, `encodeBar` and `compileBar` (`packages/score`), over the written layer
-(`BarEnv` and `WrittenNote`, T4), so far the header, the style, the harmony and
-the drums (L8). Counterexample: an event lost, added or changed on the way back,
+port, `sectionAsCells` and `playSection` (`packages/score`), which state a
+section of the band's bars as one cells text and read its notes and chords back
+through cells' compile, over the written layer (`BarEnv` and `WrittenNote`, T4):
+every part, the snare's roles and the lead included.
+Counterexample: an event lost, added or changed on the way back,
 or a text that a second pass rewrites. Compiled cold, the prototype gives the
 first kind in 1,949 of 2,880 bars (E1). Test:
 `prototype/experiments/cold-warm.mjs` for the prototype. For the port, in
-`packages/score`: `seam.test.ts`, whose test of the round trip cites Q1a: 3,200
-of the band's bars (five seeds, every preset held, the tour and the app's
-glides, every mode the composer knows) are read back as written, and a second
-pass writes the same text, now including every drum hit but the snare's;
-`score.test.ts`, whose tests cite Q1a: every key of every diatonic mode, every
-value of the style's grid, texts written another way, and a drum line, each
-written in one form; `mini.test.ts`, whose tests cite Q1a: every placing of
-chords on the 16 steps of a bar, 32,768, read back as written. Source: F3, the prototype (A1).
-Status: measured, failing (prototype, cold); measured (port: the header, the
-harmony, and every drum sound but the snare); open (port: the snare, and the
-pitch lines). Lands in: #13, #63.
+`packages/score`: `section.test.ts`, "plays every preset’s 32 bars, seeds 1 and 2, as the band writes them where it finds its parts in the repository, the clave taken wherever it plays whole (Q1a)", each note's step, pitch, velocity, length and part;
+`seam.test.ts`, "reads back every note and chord of a section as the band wrote them, from its cells text: every named meter, every prototype preset (Q1a, T5)", a section each.
+Not measured: the second pass, a section's text read back into the band's bars and written again, since nothing reads a text into the composer yet.
+Source: F3, the prototype (A1).
+Status: measured, failing (prototype, cold); measured (port: every part, a
+section at a time); open (port: the second pass). Lands in: #13, #63.
 
 **Q1b. Written and played time round-trip through swing: every written position
 comes back from where it is played, at every swing.** Witness: `swingMap` and

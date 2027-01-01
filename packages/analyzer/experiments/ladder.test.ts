@@ -1,8 +1,8 @@
-import { DRUM_NOTES } from '@jambot/engine';
-import { type ScoreBar, compileBar, encodeBar } from '@jambot/score';
+import { DRUM_NOTES, grooveText, readDrums, roleOfSound } from '@jambot/engine';
 import {
   DIATONIC_MODE_NAMES,
   type Helix,
+  METERS,
   type Motif,
   NOOP,
   alteredDegree,
@@ -11,25 +11,14 @@ import {
   diatonicMode,
   even,
   heightOf,
-  parseNumeral,
   shift,
+  stepsOf,
 } from '@jambot/theory';
 import { describe, expect, it } from 'vitest';
 import { loadMidi } from '../src/load.ts';
-import { toDrumNotation, toScoreDrums } from '../src/notation.ts';
+import { toDrumNotation } from '../src/notation.ts';
 import type { QuantisedNote } from '../src/swing.ts';
 import { metronomeRung, scaleRung } from './ladder.ts';
-
-/** A bar around a drum line: fixed placeholders for what this rung doesn't test. */
-const around = (drums: ScoreBar['drums']): ScoreBar => ({
-  bar: 0,
-  section: 'groove',
-  key: { tonic: 0, mode: 'ionian' },
-  theme: 'A',
-  style: { sync: 0, harm: 0, artic: 0, energy: 0, entropy: 0, bpm: 96 },
-  harm: [{ step: 0, numeral: parseNumeral('I')! }],
-  drums,
-});
 
 describe('metronomeRung (rung 0)', () => {
   it('the parser recovers the engine’s own metronome exactly: role, grid, tempo and swing (Q10)', () => {
@@ -77,7 +66,7 @@ describe('metronomeRung (rung 0)', () => {
     }
   });
 
-  it('reaches the score’s own written notation (#63 step 2b)', () => {
+  it('reaches the engine’s own written notation (#63 step 2b)', () => {
     // Every rung 0 hit is a kick, the one sound `toDrumNotation` never
     // leaves open, so this rung meets no part of E16's one remaining
     // question (the snare's own role).
@@ -91,15 +80,20 @@ describe('metronomeRung (rung 0)', () => {
     ]);
   });
 
-  it('round-trips through real score text: MIDI → parser → encodeBar → compileBar → parser (Q10)', () => {
-    const result = loadMidi(metronomeRung(96, 1));
-    const written = toDrumNotation(result.sections[0]!.notes);
-    const bar = around(toScoreDrums(written));
-
-    const text = encodeBar(bar);
-    expect(text).toContain('bd "bd ~@3 bd ~@3 bd ~@3 bd ~@3"');
-    expect(compileBar(text)).toEqual(bar);
-    expect(encodeBar(compileBar(text))).toBe(text);
+  it('round-trips through cells text: MIDI → parser → a groove’s text → cells → the same hits (Q10)', () => {
+    const meter = METERS['4/4'];
+    const { notes } = loadMidi(metronomeRung(96, 1)).sections[0]!;
+    const hits = notes.map(({ midi, step, velocity }) => ({
+      role: roleOfSound(midi, step, meter)!,
+      note: midi,
+      step,
+      velocity,
+    }));
+    const text = grooveText(hits, stepsOf(meter));
+    expect(text).toMatch(/^&kick role=kick step=16n &bd\S* ~/u);
+    expect(readDrums(text, meter)).toEqual({ bars: 1, hits });
+    // (shown firing: a hit taken out of the text is missing from what it plays)
+    expect(readDrums(text.replace(/&bd\S*/u, '~'), meter)!.hits).toEqual(hits.slice(1));
   });
 });
 

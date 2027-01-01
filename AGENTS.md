@@ -30,7 +30,7 @@ These principles come from the prototype
 
 - `packages/theory/`: music theory on one primitive, `even(k, n, shift)`: pure TypeScript
 - `packages/engine/`: the musical engine: pure TypeScript, no I/O
-- `packages/score/`: the score: a bar as text and back, pure TypeScript, no I/O
+- `packages/score/`: the score: a section as cells text and back, pure TypeScript, no I/O
 - `packages/session/`: host and client mode: pure TypeScript, no I/O
 - `packages/spectrum/`: audio frames into spectrum, peaks and pitch: pure TypeScript, no I/O; its FFT, bands, level, peaks and pitch are cell-ui's (`@yggi/cell-ui/dsp`)
 - `packages/analyzer/`: the parser: MIDI into the step grid, pure TypeScript, no I/O
@@ -108,7 +108,7 @@ Nothing checks these; you and the reviewer hold them.
   prototype is fine when it is noted.
 - **The score language changes deliberately**: with tests, and after asking.
   It is the contract between composer, compiler, analyzer and later models.
-  `packages/score`'s own spelling is frozen: fixes only, no new forms, until the seam (#309) replaces it with cells, since a form grown here would be one more spelling to migrate (D5, cells decision 037).
+  It is cells: a new form is said there, and none is spelled here (D5, cells decision 037).
 - **Docs are written one sentence to a line.**
   Prettier keeps the line breaks (`proseWrap: "preserve"`), so a changed word
   touches one line, and two people editing one paragraph seldom conflict.

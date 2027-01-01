@@ -51,12 +51,12 @@ Read the grid for what is missing as much as for what is there:
 #116 §1 lists four places where the analogy breaks.
 Here is where each stands in the entries.
 
-| Difference                                                     | Entries      | State                                                                                                  |
-| -------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------ |
-| The pitch cycle is fixed, the time cycle is not                | T10, T14, T6 | (l): option (A) has a witness, (B) and (C) unmeasured; the owner has not chosen                        |
-| An alteration means different things on each tower             | T12, P5, U6  | dissolved for time: an onset is a plain step and carries none (U6)                                     |
-| Onsets were absolute, pitches relative                         | U6, T12      | the bass's onsets are steps of the bar in the score (#263); the engine's rhythms are still on 16 steps |
-| A motif's cycle was the bar, a phrase is the turn one level up | T15, U4      | measured on the family, the band writes nothing across a bar line                                      |
+| Difference                                                     | Entries      | State                                                                                      |
+| -------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| The pitch cycle is fixed, the time cycle is not                | T10, T14, T6 | (l): option (A) has a witness, (B) and (C) unmeasured; the owner has not chosen            |
+| An alteration means different things on each tower             | T12, P5, U6  | dissolved for time: an onset is a plain step and carries none                              |
+| Onsets were absolute, pitches relative                         | U6, T12      | the score's onsets are steps of a line's clock; the engine's rhythms are still on 16 steps |
+| A motif's cycle was the bar, a phrase is the turn one level up | T15, U4      | measured on the family, the band writes nothing across a bar line                          |
 
 ## Decided, and not yet in the code
 
@@ -65,7 +65,7 @@ Each row is a rule the owner took, and the code that would witness it.
 
 | Rule                                                             | Entries          | What is missing in the code                                                                                                                                                             |
 | ---------------------------------------------------------------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (k) an onset is relative to the meter                            | U6, T12          | #260: the parts write their onsets on the meter; the score writes a bass's as steps of the bar (#263)                                                                                   |
+| (k) an onset is relative to the meter                            | U6, T12          | #260: the parts write their onsets on the meter; the score writes them as steps of a line's clock                                                                                       |
 | A meter in the bar's header                                      | T6, T10          | #63 step 5: the header states a meter (#261), and nothing reads a text into the band yet                                                                                                |
 | The signature is the composer's, the metrum the players' licence | T6, T10, T18, C8 | a section carries its meter (#261); the plan card asks for the next section's, the metrum card shows it read-only, and tempo, swing and the accents' spread are nudged within it (#262) |
 | Swing on the pulse                                               | T11, T16         | the transport swings by each bar's pulses (T14), and the click and the web's readers read them off the clock (#262)                                                                     |

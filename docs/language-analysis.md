@@ -117,8 +117,8 @@ so down ∘ up is idempotent and its fixed points are the canonical forms.**
 Witness: per boundary, a section and a retraction:
 
 - written and played time: `swingMap` and `tempoMap` with their inverses (T4);
-- events and text: `encodeBar` and `compileBar` (A1), with the canonical texts
-  as the fixed points of `encodeBar ∘ compileBar`;
+- events and text: `playSection` and `sectionAsCells` (A1, Q1a), a section of the
+  band's bars as one cells text and its notes back;
 - sound and score: the analyzer run on Jambot's own output;
 - a motif and what an operator makes of it: `canonicalOp` writes each result
   with one operator, a fixed point (U5);
@@ -130,12 +130,10 @@ Chained, a score, played and heard, writes itself: a quine. Counterexample: a
 value that doesn't come back through a boundary. The prototype's swing gives one
 (T4). Test: `packages/engine/src/swing.test.ts` and
 `packages/engine/src/tempo.test.ts`, as for T4 (time); `motifs.test.ts`, whose
-test of the canonical operator cites F3 (motifs); `mini.test.ts` and
-`score.test.ts` (`packages/score`), whose tests of the written form cite F3: a
-text written another way (fields in another order, a key spelled another way,
-`.6` for `0.6`, weights not in lowest terms) is written in one form, which a
-second pass leaves as it is (text); open for the parts' lines (#63) and sound
-(#3); `key-loop.test.ts` (`packages/engine/experiments`), E19, whose test of a
+test of the canonical operator cites F3 (motifs); `seam.test.ts`
+and `section.test.ts` (`packages/score`), whose round trips cite Q1a (text); open
+for the text's canonical form, since nothing reads a text into the composer yet,
+and for sound (#3); `key-loop.test.ts` (`packages/engine/experiments`), E19, whose test of a
 key held cites F3 (the key).
 The key's counterexample is the fill's, not the read's: the read gives every
 key back from its whole scale (`packages/engine/src/history.test.ts`), and the

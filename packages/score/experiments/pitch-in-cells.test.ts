@@ -11,7 +11,7 @@ import {
 } from '@jambot/theory';
 import { planOf, windowAt } from '@yggi/cells';
 import { describe, expect, it } from 'vitest';
-import { type ScoreKey, lowerNumeral } from '../src/score.ts';
+import { type ScoreKey, lowerNumeral } from '../src/section-text.ts';
 import {
   CANDIDATES,
   type Harmony,
@@ -39,9 +39,7 @@ if (process.env.E32_REPORT)
   console.log(
     [
       JSON.stringify(table(MEASURED)),
-      ...['score', ...CANDIDATES.map((c) => c.name)].map(
-        (name) => `${name} ${JSON.stringify(breakdown(MEASURED, name))}`,
-      ),
+      ...CANDIDATES.map(({ name }) => `${name} ${JSON.stringify(breakdown(MEASURED, name))}`),
       `shapes stated once a preset: ${shapesOnce(MEASURED)}`,
       report(at('Swing jazz', 2)),
       report(at('Funk', 23)),
@@ -103,9 +101,8 @@ describe("the band's harmony as cells text, 8 presets × 32 bars (E32)", () => {
 
   it('counts each spelling: its characters, and the bars that read back exactly', () => {
     // (12,900, 26,156 and 252, 28,401 and 252, 24,553 before #655's song forms)
-    // ([ { name: 'score', characters: 12554, exact: 256 }, { name: 'stacks', characters: 25682, exact: 250 }, { name: 'shapes', characters: 27970, exact: 250 }, { name: 'numerals', characters: 24053, exact: 256 }, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
+    // ([ { name: 'stacks', characters: 25682, exact: 250 }, { name: 'shapes', characters: 27970, exact: 250 }, { name: 'numerals', characters: 24053, exact: 256 }, ] before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(table(MEASURED)).toEqual([
-      { name: 'score', characters: 12579, exact: 256 },
       { name: 'stacks', characters: 25629, exact: 248 },
       { name: 'shapes', characters: 27878, exact: 248 },
       { name: 'numerals', characters: 24038, exact: 256 },
@@ -118,8 +115,6 @@ describe("the band's harmony as cells text, 8 presets × 32 bars (E32)", () => {
     expect(breakdown(MEASURED, 'shapes')).toEqual({ key: 5744, chords: 11326, frame: 11064 });
     // ({ key: 5744, chords: 7457, frame: 11108 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(breakdown(MEASURED, 'numerals')).toEqual({ key: 5744, chords: 7486, frame: 11064 });
-    // ({ key: 3440, chords: 2919, frame: 6451 } before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
-    expect(breakdown(MEASURED, 'score')).toEqual({ key: 3440, chords: 2959, frame: 6436 });
     // Stated once a run, as a section's text would, the shapes cost less, and still more than the numerals.
     // (24713 before a contrast with only A's on offer played A's, the owner's ruling of 2026-12-20)
     expect(shapesOnce(MEASURED)).toBe(24647); // (25,206 before #655's song forms)

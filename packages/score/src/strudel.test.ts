@@ -1,22 +1,19 @@
 /**
- * L4 pinned as a running test, not prose: every placing a sequence can write
+ * L4 pinned as a running test, not prose: every placing the score's braids
+ * write (`rhythmText`, the clock of the coarsest unit, `@k` a longer hold)
  * agrees with `@strudel/mini` on where its words start, and `:` does not —
  * Strudel reads it as a sample bank index (a value pair), never a bare word,
  * so a mark that reuses `:` collides with Strudel's own grammar (#11).
  */
 import { mini } from '@strudel/mini';
 import { describe, expect, it } from 'vitest';
-import { type Placed, writeSequence } from './mini.ts';
+import { rhythmText } from './section-text.ts';
 
 const range = (n: number) => [...Array(n).keys()];
 
-/** Every set of steps of a bar of 8 that holds step 0, as words starting there. */
-const everyPlacing = (steps: number): Placed[][] =>
-  range(2 ** (steps - 1)).map((bits) =>
-    range(steps)
-      .filter((s) => s === 0 || bits & (1 << (s - 1)))
-      .map((step) => ({ word: `w${step}`, step })),
-  );
+/** Every set of steps of a bar that holds a word at all. */
+const everyPlacing = (steps: number): number[][] =>
+  range(2 ** steps - 1).map((bits) => range(steps).filter((s) => (bits + 1) & (1 << s)));
 
 /** A mini-notation text's words, as `@strudel/mini` places them on a bar of `steps`. */
 function strudelPlaced(text: string, steps: number): { step: number; value: unknown }[] {
@@ -26,13 +23,18 @@ function strudelPlaced(text: string, steps: number): { step: number; value: unkn
     .sort((a, b) => a.step - b.step);
 }
 
-describe('a sequence agrees with @strudel/mini on the shared grammar (L4)', () => {
-  it('places every word of a bar of 8 on the step and with the word @strudel/mini gives it (L4)', () => {
+describe('a braid agrees with @strudel/mini on the shared grammar (L4)', () => {
+  it('places every word of a bar of 8 on the step and with the word @strudel/mini gives it, a rest before the first (L4)', () => {
     const placings = everyPlacing(8);
-    expect(placings).toHaveLength(128);
-    for (const placed of placings) {
-      const theirs = strudelPlaced(writeSequence(placed, 8), 8);
-      expect(theirs).toEqual(placed.map((p) => ({ step: p.step, value: p.word })));
+    expect(placings).toHaveLength(255);
+    for (const steps of placings) {
+      // (the clock, `step=8n`, is the cell's; the braid after it is mini-notation)
+      const braid = rhythmText(
+        steps.map((step) => ({ step })),
+        (i) => `w${steps[i]}`,
+        8,
+      ).replace(/^step=\S+ /u, '');
+      expect(strudelPlaced(braid, 8)).toEqual(steps.map((step) => ({ step, value: `w${step}` })));
     }
   });
 

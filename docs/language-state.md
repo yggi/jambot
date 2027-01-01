@@ -33,17 +33,14 @@ first. `band.test.ts`, "carries register into the bass and the comp, but a
 phrase into the lead: what a resumed band loses (S2)": over 80 resumptions, the
 bass and the comp play the same rhythm and pitch classes, in another register;
 the lead differs in more than half.
-A sheet leaves the octave and the inversion to the player, so the score pins a hand only where it is not the default: `frame bass=28 comp=12,16,19` states the register the bass reads from (the carried `last`, before an octave jump) and the voicing the comp leads its first chord from.
-Each is an integer above the tonic at or below the part's floor, 33 for the bass and 50 for the comp, so a pin moves with the key.
-A bar whose hand is the default, the bass's E2 and the comp's nothing, states no pin, and a text without one compiles to a performance from that default, which differs from the band's only in register and inversion.
-`seam.test.ts` (`packages/score`), "plays the same bass cold as warm from the text alone: 80 resumptions, each given its frame, play every note; without it, another register (S2)": 80 resumptions given their pin play every note, where the same bars resumed without it play another register, the same pitch classes; "plays the same comp cold as warm from the text alone: 80 resumptions, each given its frame, play every note; without it, other inversions of the same chords (S2)".
-`score.test.ts`, "compiles a bar from its own text, with no state before it: the register is the default or in the frame, so cold equals warm (S2)", "pins a register other than the default in a frame, counted from the tonic at or below the bass’s floor, so the pin moves with the key (S2, U6)" and "voices each chord close from the one before it, the first from the frame: the same chords from another voicing are other notes (S2)".
-The lead's phrase is still open (#265).
+A score needs no frame: its cells text states every note's own pitch, the bass and the comp as indices into the chord in force and the lead as degrees of its scale, so a section plays cold as it does warm, its register in its notes (U6, retired with the frame it pinned).
+`seam.test.ts` (`packages/score`), "plays a section’s first bar cold as warm from its text alone, where a band resumed without the register it carried plays the same pitch classes elsewhere (S2)": every prototype preset, seeds 1 and 2, 32 bars.
+What a resumed band loses is still the composer's: the lead's phrase is open (#265).
 `packages/engine/src/station.test.ts`, "carries nothing but its seed, its count, its drift and its anchor, so a station resumed from them reads the same": the radio's station (#313, #617) carries a few numbers, not the style it reached, so a station resumed from them is the station (the style a player left anchors it again where the walk goes on).
 Source: T5, S1, #40's review, #37 step 5. Status: measured, failing
-(prototype); measured (the port's carried state, and the bass's and the comp's pins; the radio's carried style).
-Decided: the owner, ahead of the evidence: the frame is a pin counted from the tonic, and a text without one compiles from the default hand. Lands
-in: #13, #264, #265.
+(prototype); measured (the port's carried state; the port's score, which states every pitch; the radio's carried style).
+Decided: the owner, on #554, in the working track: a score is its cells text (yggi/cells decision 063), whose notes state their own pitch, in place of a frame that pinned the hand of a bar whose register was not the default.
+Lands in: #13, #265.
 
 **S3. A performer's own draw never keys on what a resumed band may still differ
 on: a pitched part's note, its register.** Witness:
@@ -193,12 +190,8 @@ the app's glides did (E10). Test: `style.test.ts`, whose tests of `writtenStyle`
 cite C7: every value a preset glide passes through lands within half a step of
 the grid, inside its axis, and reads back from its text; `band.test.ts`, "reads
 its style as the score writes it, so a bar states exactly the style it was
-composed from (C7)", over the app's glides, the bars ahead included;
-`score.test.ts` (`packages/score`), whose test of the style's grid cites C7:
-every value on the grid, each unit axis's 1,001 and `bpm`'s 120,001, is written
-and read back as itself, and a value off it is refused both ways.
-`seam.test.ts`, whose test of the axes cites C7: the score's axes, their order
-and its grid are the band's. Source: E10, T5. Status: measured. Decided: #7, on
+composed from (C7)", over the app's glides, the bars ahead included.
+Source: E10, T5. Status: measured. Decided: #7, on
 measured options (E10). Lands in: #63 step 2 (the header).
 
 **C8. A level below moves what the level above sets only within the licence it leaves, and never selects outright.**

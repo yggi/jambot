@@ -25,8 +25,8 @@ of the evidence. Lands in: #24, #63 step 2.
 Source: the prototype README, LADSPA. Status: derived.
 
 **L4. Strudel is a target: the shared mini-notation behaves identically, and no
-package depends on Strudel.** Witness: `writeSequence`'s every placing of a bar
-of 8 agrees with `@strudel/mini` step for step and word for word. #11's earlier
+package depends on Strudel.** Witness: `rhythmText`'s every placing of a bar
+of 8 (the braid each part's line is written as, its clock apart) agrees with `@strudel/mini` step for step and word for word. #11's earlier
 survey ran the prototype's mini-notation against `@strudel/mini`: sequence,
 `[ ]`, `@`, `*`, `< >`, `,` and `~` agree; `: ? ! _ . / |` and Euclid differ.
 Strudel is AGPL-3.0-or-later, so `@strudel/mini` is a dev dependency of
@@ -38,7 +38,7 @@ a bare word, so `sd:ghost` reads as `["sd", "ghost"]` rather than failing — th
 `:` finding #11 recorded as prose stayed open and unenforced long enough that a
 role notation nearly reused it before E16/L8's word-fused form was chosen
 instead. Test: `strudel.test.ts`, "places every word of a bar of 8 on the step
-and with the word @strudel/mini gives it (L4)"; "reads a word marked with ':' as
+and with the word @strudel/mini gives it, a rest before the first (L4)"; "reads a word marked with ':' as
 a name and an index, not a word (L4 counterexample)". Source: #11. Status:
 measured (sequence and `@weight`, the shared grammar so far); measured, failing
 (`:`, pinned as a regression test); open (`? ! _ . / |` and Euclid, as the score
@@ -90,24 +90,20 @@ performer). Decided: #7, ahead of the evidence. Lands in: #99 (a drums performer
 named by role, not raw pitch), #79 (a rhythm motif with roles, which now has the
 field kept past `perform`), #102 (the device's map).
 
-**L8. The drum line writes one word per sound, each hit that word held for one
+**L8. [vitrified] The drum line writes one word per sound, each hit that word held for one
 step, `~` the rest between; a hit's role is the sound's own default, except the
-snare's.** Witness: `packages/score/src/score.ts`'s drum lines (`DRUM_SOUNDS`,
-`DRUM_WORDS`, `placeHits`, wired into `encodeBar`/`compileBar`): a sounding drum
-gets its own line, `<word> "<hits and rests>"`, in the mini-notation `mini.ts`
-already gives every line (E16, form (iii)). Counterexample: two sounds sharing
+snare's.**
+Retired: the score is a cells text (#554), which writes a line per role, each saying its role as a value (`&kick role=kick step=16n …`), and a hit as its sound's voice, so no role is a sound's default and the snare's three are three lines.
+Every note's role is read from its line (`section.test.ts` in `packages/score`, "declares the part or the drum role of every note it sends, so none is read as none of the feel’s: every preset, seeds 1 and 2, 32 bars (#615, #506)").
+The number is kept, so references to L8 stay valid.
+As it stood:
+Witness: the drum lines of the score's own spelling, one per sounding drum,
+`<word> "<hits and rests>"`, in mini-notation (E16, form (iii)). Counterexample: two sounds sharing
 one line, or a role written where the sound alone already gives it. Test:
-`score.test.ts`'s drum-line tests, every one of the six supported sounds, a
-solid bar with no rests, the last step held to the bar's own end, and the
-canonical form under a second pass; `seam.test.ts`, whose round trip now carries
-the band's own drum hits — kick, every hi-hat sound, pedal hat, the Euclidean
-rim — over 5 seeds, every preset and the tour;
-`packages/analyzer/experiments/ladder.test.ts`, whose rung 0 round-trips a kick
-pattern through real score text end to end. Source: E16, measured options sent
+the drum-line tests of
+that spelling, which went with it (#554). Source: E16, measured options sent
 to the owner on #63; #150, the parser's ladder, whose rung 0 needed the decision
-to close its own round trip. Status: measured (kick, closed hat, open hat, pedal
-hat, ride, rim); open (the snare, whose role — backbeat, fill or ghost — still
-needs its own hit-by-hit call). Decided: owner, on measured options (E16). Lands
+to close its own round trip. Status: derived. Decided: owner, on measured options (E16). Lands
 in: #63 step 2b, Q1a, A1.
 
 ## Readers and writers
@@ -150,8 +146,8 @@ accidentals, 21 qualities, 43 targets), every chord of every diatonic key, the
 prototype's 45 kinds (E8), and roots and cases checked with music21. music21
 raises the seventh degree of a minor key for `vii`; U1 doesn't. `seam.test.ts`
 (`packages/score`), whose test of the port's chords cites U1: every chord the
-band plays over 3,200 bars, 3,352 of them (105 secondary dominants, 178
-dominants raised in minor, 324 with a ninth), is written as a numeral that
+band plays over 3,200 bars, secondary dominants, dominants raised in minor and
+ninths among them, is written as a numeral that
 `lowerNumeral` turns back into it, in the key's register. Source: #7 (a), E8,
 music21. Status: measured. Decided: #7, on measured options. Open: the canonical
 numeral of a root off the key, written as the parallel major has it and
@@ -168,13 +164,13 @@ notes B3 and B9 (#9). Test: `notes.test.ts`, whose test of a letter's case cites
 U2: every token from 1 to 9, with `b`, `#`, `bb` or `##`, and `^` or `v`, is no
 note. Source: #9, E8, R4. Status: measured.
 Decided: #7, on measured options.
-The bass does not write degree tokens (U6): its pitch is a number of steps above the chord's root, so a degree and an accidental stay a line's where its notes are degrees of a scale, the lead's cells (U4).
+The score's pitch tokens are cells' own: an index into the chord in force or a degree of the scale, an accidental after the number (`3b`, `0#`).
 Lands in: #63, where the score reads pitch tokens.
 
 **U3. [vitrified] A line states its scale only where `chordScale`'s candidates imply none.**
 Retired: no line reads a scale, so the score states none and refuses no chord for having none.
 The bass counts its pitch above a chord's root (U6), the pad and the stab voice a chord's tones (#264), and the lead walks the plan's melodic scale over the key (#265); no engine part reads `chordScale`.
-`harm` writes `Isus4` like any other numeral.
+The score writes `Isus4` like any other chord, a stack of the key's degrees.
 The number is kept, so references to U3 stay valid, and the entry may be taken out of retirement, with its refusal and its tests, should a line need a scale again.
 As it stood:
 Witness: `chordScale`'s candidates: the key, its parallel modes, the key a dominant points to, then harmonic and melodic minor (P9, #56).
@@ -182,9 +178,9 @@ The composer writes no chord without a scale.
 Counterexample: a chord the candidates give a scale for whose line still needs `scale=`, or one they give none for that the text can't state.
 `chordScale` reads a chord as a stack of thirds, so five qualities a numeral writes, `5`, `6`, `m6`, `sus2` and `sus4`, imply no scale on any root of any diatonic key (0 of 84 each), and `augmented`, `mMaj7` and `dim7` one in 7 of 84: a takeover's `Isus4` is such a chord.
 The score refused such a chord, both ways, until it could write `scale=`.
-Test: `score.test.ts` (`packages/score`), "writes a chord that implies no scale and reads it back, since the score states none: every numeral of every quality on every degree of every mode (Q1a)": the chords `chordScale` gives no scale are written and read back; the tests that cited U3, of the band's chords and of the refusal, went with it.
+Test: the tests of the band's chords and of the refusal, which went with the rule, and with the score's own spelling (#554).
 Source: #7 (b), P9.
-Status: measured (the port's chords).
+Status: derived.
 Decided: #7, on measured options.
 Lands in: #63.
 
@@ -286,20 +282,24 @@ descent in dorian alone (Q10). Source: #7 (d), Lewin's T and I, quintenzirkel's
 operators, Strudel, the names round, E13. Status: measured. Decided: #7, on
 measured options (E13, the names round). Lands in: #79, #63.
 
-**U6. A pitch and an onset are each a plain integer on their own cycle, and neither token carries an accidental.**
+**U6. [vitrified] A pitch and an onset are each a plain integer on their own cycle, and neither token carries an accidental.**
+Retired: the score is a cells text (#554), where a bass or comp note is an index into the chord in force (`over=&harm`), with an accidental where the chord holds no such tone (`3b`), and lasts as long as it is written (`@6`, `legato=`).
+Its onset is still a plain step of its line's clock.
+It pins no register: every note states its own pitch (S2).
+The lead, which this form served less well, is written as degrees of its scale (U4).
+The number is kept, so references to U6 stay valid.
+As it stood:
 A pitch is a number of the key's steps above the root of the chord in force, `0` to `11` in 12, with `^` for the octave above the nearest.
 An onset is a step of the bar, counted from 0 (`0` to `15` in 4/4).
-Witness: `encodeBar` and `compileBar` (`packages/score/src/score.ts`) write the bass as `step=pitch` pairs, `bass 0=0 4=0 7=7 8=0 12=0^ 14=10`, and read them back, with a register other than the bass's default (E2) pinned in a frame, counted from the tonic, `frame bass=28` (S2).
+Witness: the score's own spelling wrote the bass as `step=pitch` pairs, `bass 0=0 4=0 7=7 8=0 12=0^ 14=10`, and read them back, with a register other than the bass's default (E2) pinned in a frame, counted from the tonic, `frame bass=28` (S2).
 A note states no length: it lasts to the next onset or the bar's end, which is what the band writes for every bass note.
 The pad and the stab are the same pairs with a chord for a value, `pad 0=ch 8=ch`, `stab 14=nx`, and the voicing a rule, each chord led from the one before it (#264).
 The form before it wrote a pitch as a degree of the chord's implied scale with an accidental, and an onset as an eighth with a `#` for the step after it.
 That `#` was a kludge for the sixteenths, reached no 32nds, and had no answer for triplets, and a degree token needs a scale, which `chordScale` gives only some chords (U3, vitrified).
 A plain step is the same token at any depth of the bar's tree: the next power of two is a longer count, and a triplet an exact integer on a grid with a factor of 3 (#275).
 Counterexample: a bass note with no token, which the form cannot give, since a pitch above a root always exists; a bar whose text a second pass rewrites; a note that changes register on a resume.
-Test: `seam.test.ts` (`packages/score`), "gives every note the bass plays a token: a pitch above its chord’s root, and a ^ where it jumps an octave (U6)": every bass note of 3,200 bars, every preset, the tour and the glides, has a pair and reads back; "holds every bass note to the next onset and the last to the bar’s end, as the band writes it: a note has no length to state (U6)".
-`score.test.ts`, "takes the octave nearest the register for every pitch on every register, a ^ for the one above, and refuses a ^ past the top (U6)", and a fixture for each refusal.
+Test: the tests of that spelling, which went with it (#554).
 Source: #7's original speculation (a scale and a rhythm as one object), #116 §6, #125, #126, E14, the owner on #263.
-Status: measured (the bass).
-Open: the lead, whose cells are degrees of the key with operators on them (U4), which a pitch above a chord's root serves less well; finer grids, groups in a step and loops (#275); a key whose cycle is not 12, where a pitch is `0` to the cycle less one (P5), which the score does not write yet.
+Status: derived.
 Decided: the owner, on #263, on measured options (the plain step against the degree token and the eighth with a `#`).
 Lands in: #63 step 3a, #275.

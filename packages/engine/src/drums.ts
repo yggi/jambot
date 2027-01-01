@@ -61,8 +61,7 @@ import { type Regroup, readOnMeter } from './regroup.ts';
 import { eighthSwing } from './swing.ts';
 
 /**
- * The voice each of the kit's sounds is written with, a member of cells' General MIDI kit (`GM_KIT`): the score's
- * words (`DRUM_WORDS`), and cells' `sd` and `cp` for the snare and the clap, which the score has none for.
+ * The voice each of the kit's sounds is written with, a member of cells' General MIDI kit (`GM_KIT`).
  */
 export const DRUM_VOICES = {
   kick: 'bd',

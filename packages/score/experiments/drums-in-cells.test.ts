@@ -1,7 +1,6 @@
 import {
   DRUMMER,
   DRUM_NOTES,
-  DRUM_VOICES,
   EMPTY_LAYER,
   OWN_ROLES,
   PROTOTYPE_PRESETS,
@@ -12,7 +11,6 @@ import {
 import { even, positions } from '@jambot/theory';
 import { RHYTHM_FRAGMENTS, grooveLines } from '@jambot/engine';
 import { describe, expect, it } from 'vitest';
-import { DRUM_WORDS } from '../src/score.ts';
 import {
   VOICE_OF_NOTE,
   bandDrums,
@@ -305,11 +303,5 @@ describe('E31’s translation as the engine states a groove the Muse files (#401
           : [false, 'drummer song 0', 1],
       );
     }
-  });
-
-  it('voices each sound as the score’s words do, and the snare as cells’ `sd`', () => {
-    for (const [sound, word] of Object.entries(DRUM_WORDS))
-      expect(DRUM_VOICES[sound as keyof typeof DRUM_WORDS]).toBe(word);
-    expect(DRUM_VOICES.snare).toBe('sd');
   });
 });
