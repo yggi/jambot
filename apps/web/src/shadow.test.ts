@@ -867,14 +867,37 @@ describe('a section’s text from a worker (#406)', () => {
 /** A link a client is joined over, one way, in seconds: some 30 ms, a phone on a busy Wi-Fi. */
 const LINK = 0.03;
 
-/** Every event a client played against its host's: the same notes on the same steps, each field the host's, its onset and duration within a microsecond. */
-function playsAsTheHost(host: readonly TimedEvent[], client: readonly TimedEvent[]) {
+/**
+ * Every event a client played against its host's: the same notes on the same steps, each field the host's, its onset and
+ * duration within a microsecond. Those it dropped late (`late`), the start of a bar it entered late (#856), are its
+ * host's too, and nothing else of the host's is missing.
+ */
+function playsAsTheHost(
+  host: readonly TimedEvent[],
+  client: readonly TimedEvent[],
+  late: readonly LateEvent[] = [],
+) {
   expect(client.length).toBeGreaterThan(0);
   const first = Math.min(...client.map((e) => e.bar));
-  playsAsTheBand(
-    host.filter((e) => e.bar >= first),
-    client,
-  );
+  const key = ({ bar, event }: LateEvent) => `${bar} ${event.part} ${event.step} ${event.note}`;
+  const dropped = late.map(key);
+  const due = host.filter((e) => {
+    const at = e.bar >= first ? dropped.indexOf(key(e)) : -1;
+    if (at >= 0) dropped.splice(at, 1);
+    return e.bar >= first && at < 0;
+  });
+  expect(dropped).toEqual([]);
+  playsAsTheBand(due, client);
+}
+
+/** The bars a client entered late, as it said them (#856): each is played in part, its first step among what it dropped or missed. */
+function enteredLate({ lacked, played }: Run) {
+  const entered = lacked!.said.filter((s) => s.text === SAYS.entered);
+  expect(entered.every((s) => s.why === LACKED_AS.entered)).toBe(true);
+  const bars = entered.map((s) => s.bar);
+  expect(bars.length).toBeGreaterThan(0);
+  for (const bar of bars) expect(played.map((e) => e.bar)).toContain(bar);
+  return bars;
 }
 
 describe('a session through cells: the section’s score on the wire, host to client (#446, #553)', () => {
@@ -964,7 +987,7 @@ describe('a session through cells: the section’s score on the wire, host to cl
     playsAsTheHost(played, client!.played);
   });
 
-  it('a client whose scores take longer than a beat to read lacks the bars the host’s score again isn’t read for in time, says why, and plays the rest as the host does, where the host lacks none', () => {
+  it('a client whose scores take longer than a beat to read enters late the bars the host’s score again isn’t read for in time, says so, and plays the rest of them as the host does, where the host lacks none (#856)', () => {
     let moved = false;
     const { readout, played, lacked, client } = run({
       delay: WORKER,
@@ -984,18 +1007,14 @@ describe('a session through cells: the section’s score on the wire, host to cl
     expect(lacked!.lacked).toBe(0);
     expect(theirs.lacked!.lacked).toBeGreaterThan(0);
     expect(theirs.lacked!.silent).toBe(0);
-    expect(theirs.lacked!.said.map((s) => s.text)).toContain(SAYS.reading);
+    expect(enteredLate(theirs)).toHaveLength(theirs.lacked!.lacked);
     expect(theirs.readout.played.band).toBe(0);
     expect(theirs.readout.gaps).toEqual({});
-    const bars = new Set(theirs.played.map((e) => e.bar));
-    expect(theirs.lacked!.said.every((s) => !bars.has(s.bar))).toBe(true);
-    playsAsTheHost(
-      played.filter((e) => bars.has(e.bar)),
-      theirs.played,
-    );
+    expect(theirs.late.length).toBeGreaterThan(0);
+    playsAsTheHost(played, theirs.played, theirs.late);
   });
 
-  it('a client never plays a score in a bar its conduct says was composed otherwise than the score foresaw: it lacks the bar until the host’s score again has come, where the host plays the band’s own (#711)', () => {
+  it('a client never plays a score in a bar its conduct says was composed otherwise than the score foresaw: it enters the bar once the host’s score again has come (#856), where the host plays the band’s own (#711)', () => {
     let moved = false;
     // The host's worker slower than a beat: its score again comes after the bar it was asked at, on both pages.
     const { readout, played, lacked, client } = run({
@@ -1015,15 +1034,11 @@ describe('a session through cells: the section’s score on the wire, host to cl
     expect(lacked!.lacked).toBe(0);
     expect(readout.played.band).toBeGreaterThan(0);
     expect(theirs.lacked!.lacked).toBeGreaterThan(0);
-    expect(theirs.lacked!.said.map((s) => s.why)).toContain(LACKED_AS.digest);
+    expect(enteredLate(theirs)).toHaveLength(theirs.lacked!.lacked);
     expect(theirs.readout.played.band).toBe(0);
     expect(theirs.readout.errors).toEqual([]);
     // What the client plays, it plays as the host does.
-    const bars = new Set(theirs.played.map((e) => e.bar));
-    playsAsTheHost(
-      played.filter((e) => bars.has(e.bar)),
-      theirs.played,
-    );
+    playsAsTheHost(played, theirs.played, theirs.late);
   });
 
   it('a client ends a note that runs into the next section, whose swing’s level turned, as the host does, though it holds the next bar only as it starts (#501)', () => {
@@ -1069,7 +1084,7 @@ describe('a session through cells: the section’s score on the wire, host to cl
     expect(theirs.gaps).toEqual({});
     expect(theirs.texts.given).toBeGreaterThan(4);
     expect(theirs.played.band).toBe(0);
-    playsAsTheHost(played, client!.played);
+    playsAsTheHost(played, client!.played, client!.late);
   });
 
   it('a client that joins mid-section is given the scores in force for the bars not yet played with its welcome, plays them as the host does, and counts none late', () => {
@@ -1085,6 +1100,6 @@ describe('a session through cells: the section’s score on the wire, host to cl
     expect(theirs.gaps).toEqual({});
     expect(theirs.played.band).toBe(0);
     expect(theirs.played.cells).toBeGreaterThan(0);
-    playsAsTheHost(played, client!.played);
+    playsAsTheHost(played, client!.played, client!.late);
   });
 });
