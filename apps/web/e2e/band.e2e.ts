@@ -446,13 +446,13 @@ test('plays the full band: bass, chords and lead beside the drums', async ({ pag
   const midi = (f: number | null) =>
     f !== null &&
     Math.abs(12 * Math.log2(f / 440) + 69 - Math.round(12 * Math.log2(f / 440) + 69)) < 1e-6;
-  // The bass: cells' bass voice on a MIDI note in 33–57.
+  // The bass: cells' bass voice on a MIDI note in 28–57: a found line counts from E1 (`lineFloor`, #656), its own from A1.
   const bass = all.filter((s) => s.kind === VOICE.bass);
   expect(bass.length).toBeGreaterThan(0);
   for (const s of bass) {
     expect(midi(s.frequency)).toBe(true);
     const note = Math.round(12 * Math.log2(s.frequency! / 440) + 69);
-    expect(note).toBeGreaterThanOrEqual(33);
+    expect(note).toBeGreaterThanOrEqual(28);
     expect(note).toBeLessThanOrEqual(57);
   }
   // The chords: the pad's voice or the stab's, each on a MIDI note.
