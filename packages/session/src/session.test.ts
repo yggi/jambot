@@ -35,7 +35,7 @@ import { describe, expect, it } from 'vitest';
 import { CLOCK } from './clock.ts';
 import { EAR, earListen } from './ear.ts';
 import { orderedArrival } from './faults.ts';
-import { type ScoreArrival, scoreSource } from './follow-v2.ts';
+import { SAYS, type ScoreArrival, scoreSource } from './follow-v2.ts';
 import { type SentBar, sentBars } from './host.ts';
 import { conductOf } from './host-v2.ts';
 import { heardFrom, readClientMessage } from './protocol.ts';
@@ -107,11 +107,14 @@ interface Run {
   clock: SongClock;
   /**
    * Steps the client laid after their onset had passed, but in the bar it
-   * joined in, which it joins partway: what plays on such a step (cells'
+   * joined in, which it joins partway, and the step under way as it entered
+   * a bar that came late (`entered`): what plays on such a step (cells'
    * events, in the app's shadow) is dropped late, never played late.
    */
   late: number;
   lacked: number;
+  /** The bars that reached the client after they started, which it entered under way (#856). */
+  entered: Set<number>;
   /** The bars whose conduct the link lost. */
   lost: Set<number>;
   /** How long past its leg's delay the link held each bar's conduct, in seconds, where it keeps order. */
@@ -157,6 +160,7 @@ function jam(link: Link, seconds: number, change: number | null = null, bpm?: nu
     clock: clockOfTransport(null),
     late: 0,
     lacked: 0,
+    entered: new Set(),
     lost: new Set(),
     held: new Map(),
     changedAt: null,
@@ -224,7 +228,13 @@ function jam(link: Link, seconds: number, change: number | null = null, bpm?: nu
       });
       clientCarried = carried;
       run.client.push(...output.steps);
-      lateSteps.push(...output.steps.filter((s) => s.seconds < hostNow));
+      const said = carried!.source.said.filter((s) => s.text === SAYS.entered);
+      const entering = said.some((s) => !run.entered.has(s.bar));
+      for (const s of said) run.entered.add(s.bar);
+      // (a bar is entered at the step under way: the first laid on the tick it came, and no other)
+      lateSteps.push(
+        ...output.steps.filter((s, i) => s.seconds < hostNow && !(entering && i === 0)),
+      );
     }
   }
   run.lacked = clientCarried!.source.lacked;
@@ -272,8 +282,8 @@ describe('a host and a client', () => {
     expect(run.late).toBe(0);
   });
 
-  it('pass a bar whose conduct arrives after its first step, and never lay one late', () => {
-    // A beat at 108 bpm is 0.56 s; conducts that take longer than that miss.
+  it('enter a bar whose conduct arrives after its first step at the step under way, count it, and never lay one late', () => {
+    // A beat at 108 bpm is 0.56 s; conducts that take longer than that come late.
     const run = jam({ delay: 0.3, jitter: 0.6, loss: 0 }, 40);
     expect(run.lacked).toBeGreaterThan(0);
     expect(run.late).toBe(0);
@@ -282,7 +292,18 @@ describe('a host and a client', () => {
     expect(byBar(run, run.host, first!)).toEqual(
       expect.arrayContaining(byBar(run, run.client, first!)),
     );
-    for (const bar of rest) expect(byBar(run, run.client, bar)).toEqual(byBar(run, run.host, bar));
+    expect(run.lacked).toBe(run.entered.size);
+    expect(rest).toEqual(
+      barsOf(run, run.host).filter((bar) => bar >= rest[0]! && bar <= rest.at(-1)!),
+    );
+    for (const bar of rest) {
+      const host = byBar(run, run.host, bar);
+      const client = byBar(run, run.client, bar);
+      // (the last bar the client laid in part, as the run ended)
+      const whole = bar === rest.at(-1) ? host.slice(0, client.length) : host;
+      if (run.entered.has(bar)) expect(client).toEqual(host.slice(-client.length));
+      else expect(client).toEqual(whole);
+    }
   });
 
   it("follow a tempo change that reaches the client late from the bar after the next on, to the host's time", () => {
@@ -437,14 +458,26 @@ describe('conducts over a link that keeps order, as a WebSocket does (#27, T13)'
       const beat = 60 / bpm;
       const started = barsOf(run, run.client)[0]!;
       const last = barsOf(run, run.host).at(-1)!;
-      const played = new Set(barsOf(run, run.client));
       const judged = [...run.held].filter(([bar]) => bar > started && bar < last);
-      const lacked = judged.filter(([bar]) => !played.has(bar));
-      expect(lacked.length).toBeGreaterThan(0);
+      const whole = (bar: number) =>
+        byBar(run, run.client, bar).length === byBar(run, run.host, bar).length;
+      expect(judged.filter(([bar]) => !whole(bar)).length).toBeGreaterThan(0);
       expect(run.late).toBe(0);
       for (const [bar, held] of judged) {
-        if (held < beat - 2 * TICK) expect(played.has(bar)).toBe(true);
-        if (held > beat + 2 * TICK) expect(played.has(bar)).toBe(false);
+        if (held < beat - 2 * TICK)
+          expect([whole(bar), run.entered.has(bar)]).toEqual([true, false]);
+        if (held > beat + 2 * TICK)
+          expect(run.entered.has(bar)).toBe(byBar(run, run.client, bar).length > 0);
+        // A bar held longer is entered late, its steps the last of the host's, as many as it held off (#856);
+        // (one under a step late loses only its first step's onset)
+        if (held > beat + beat / 4 + 2 * TICK) {
+          expect(whole(bar)).toBe(false);
+          const host = byBar(run, run.host, bar);
+          const client = byBar(run, run.client, bar);
+          expect(client).toEqual(client.length === 0 ? [] : host.slice(-client.length));
+          const missed = (host.length - client.length) * (beat / 4);
+          expect(missed).toBeLessThanOrEqual(held - beat + 2 * TICK);
+        }
       }
     }
   });

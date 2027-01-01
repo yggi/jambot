@@ -64,11 +64,13 @@ const statedOf = (b: BandBar): StatedBar => ({
 
 /**
  * A host whose song changes meter, and a client that follows its conducts and what its scores state over a link that
- * serialises; `told` may change what the client is told of a bar, or tell it nothing.
+ * serialises; `told` may change what the client is told of a bar, or tell it nothing, and `later` tells it more at a
+ * moment of the clock.
  */
 function song(
   told: (b: BandBar) => StatedBar | null = statedOf,
   conducted: (bar: number) => boolean = () => true,
+  later: readonly { readonly at: number; readonly told: ScoreArrival }[] = [],
 ) {
   const follower = transportOver(scoreSource);
   let host = transport.initial;
@@ -104,7 +106,10 @@ function song(
       ) as ScoreArrival[]),
     );
     if (client === null && inbox.length === 0) continue;
-    const arrived = inbox;
+    const arrived = [
+      ...inbox,
+      ...later.filter((l) => l.at <= t && l.at > t - 0.025).map((l) => l.told),
+    ];
     inbox = [];
     const got = follower.advance(env, client, { now: t, until: t + LOOKAHEAD, arrived });
     client = got.carried;
@@ -176,6 +181,57 @@ describe('a client of session version 2 following a host’s conducts and scores
     for (const s of wrong.clientSteps) expect(s.seconds).toBe(byStep.get(s.step)!.seconds);
   });
 
+  it('enters late a bar whose score is read, whose score is written again or whose conduct comes after it starts, each step from there where the host laid it, and says it late (#856)', () => {
+    const at = (bar: number, seconds: number) =>
+      played.hostSteps.find((s) => s.step === clockOfTransport(played.host).barStart(bar))!
+        .seconds + seconds;
+    const good = (bar: number): ScoreArrival => ({ stated: statedOf(played.hostBars.get(bar)!) });
+    const conduct: BarConduct = {
+      bar: 13,
+      start: at(13, 0),
+      seed: 11,
+      entropy: 0.3,
+      offer: null,
+      foreseen: digestOf(13),
+    };
+    const run = (into: number) =>
+      song(
+        (b) =>
+          b.bar === 9
+            ? { bar: 9, foreseen: digestOf(9), kind: 'reading' }
+            : b.bar === 11
+              ? { ...statedOf(b), foreseen: 'other' }
+              : statedOf(b),
+        (bar) => bar !== 13,
+        [
+          { at: at(9, into), told: good(9) },
+          { at: at(11, into), told: good(11) },
+          { at: at(13, into), told: { conduct } },
+        ],
+      );
+    const late = run(0.4);
+    const entered = { why: 'late', text: SAYS.entered };
+    expect(late.client.source).toMatchObject({ lacked: 3, silent: 0, due: null });
+    expect(late.client.source.said).toEqual([9, 11, 13].map((bar) => ({ bar, ...entered })));
+    const clock = clockOfTransport(played.host);
+    const inBar = (steps: readonly ScheduledStep[], bar: number) =>
+      steps.filter((s) => clock.barAt(s.step) === bar).map((s) => [s.step, s.seconds]);
+    for (const bar of played.clientBars.keys()) {
+      const whole = inBar(played.clientSteps, bar);
+      const got = inBar(late.clientSteps, bar);
+      const lost = [9, 11, 13].includes(bar) ? whole.length - got.length : 0;
+      if ([9, 11, 13].includes(bar)) {
+        // (0.4 s at 120 bpm is 3.2 steps, and a tick on)
+        expect(lost).toBe(3);
+      }
+      expect(got).toEqual(whole.slice(lost));
+    }
+    // One that comes within the lookahead before its bar starts plays whole, and nothing is said of it.
+    const early = run(-LOOKAHEAD / 2);
+    expect(early.client.source).toMatchObject({ lacked: 0, silent: 0, said: [] });
+    expect(early.clientSteps).toEqual(played.clientSteps);
+  });
+
   it('plays silent a bar no score states, counted and said, and lacks a bar no conduct came for', () => {
     const silent = song(
       (b) =>
@@ -203,6 +259,7 @@ describe('why a client says it lacked a bar, as the contract names it (`LACKED_A
     expect(LACKED_AS).toEqual({
       noConduct: 'late',
       reading: 'late',
+      entered: 'late',
       noScore: 'silent',
       unstated: 'silent',
       digest: 'digest',
@@ -290,6 +347,7 @@ describe('the page’s own player, handed each bar as its band composed it (#711
     scoreSource.compose(
       env,
       scoreSource.receive(scoreSource.initial, own ? [{ composed }, ...arrived] : arrived),
+      conduct.start!,
     );
   const unplayable: [string, ScoreArrival[]][] = [
     ['no conduct', [{ stated }]],
@@ -307,14 +365,17 @@ describe('the page’s own player, handed each bar as its band composed it (#711
   ];
 
   it.each(unplayable)(
-    'gives the band’s own bar for %s, nothing lacked or silent, where a client lacks it',
+    'gives the band’s own bar for %s, nothing lacked or silent, where a client holds it open, and says it once it is passed',
     (_, arrived) => {
       const own = given(arrived, true);
       expect(own.bar).toBe(composed);
       expect(own.carried).toMatchObject({ lacked: 0, silent: 0, said: [], composed: [] });
       const client = given(arrived, false);
       expect(client.bar).toBeNull();
-      expect(client.carried.lacked + client.carried.silent).toBe(1);
+      expect(client.carried.lacked + client.carried.silent).toBe(0);
+      const passed = scoreSource.pass(env, client.carried);
+      expect(passed.lacked + passed.silent).toBe(1);
+      expect([passed.said, passed.due]).toEqual([[client.carried.due], null]);
     },
   );
 

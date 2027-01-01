@@ -65,12 +65,16 @@ async function session({
   alter,
   texts,
   meter,
+  lobby = memoryLobby(),
+  joins = alter ? altering(lobby, alter) : lobby,
 }: {
   alter?: (m: HostMessage) => HostMessage | null;
   texts?: () => SectionTexts;
   meter?: keyof typeof METERS;
+  lobby?: Lobby;
+  /** The lobby as the client joins through it. */
+  joins?: Lobby;
 } = {}) {
-  const lobby = memoryLobby();
   const host = device(105, texts, undefined, 1);
   const client = device(100, undefined, undefined, 1);
   const hosting = new HostSession(host.player, host.clocks, () => host.world.currentTime);
@@ -78,7 +82,7 @@ async function session({
   host.player.apply({ kind: 'preset', preset: PRESETS.find((p) => p.name === 'Funk')! });
   if (meter) host.player.setMeter(METERS[meter]);
   const following = new ClientSession(client.player, client.clocks);
-  await following.join(alter ? altering(lobby, alter) : lobby, 'Jam', 'Ada');
+  await following.join(joins, 'Jam', 'Ada');
   await host.player.start();
   return { lobby, host, client, hosting, following };
 }
@@ -224,6 +228,49 @@ describe('a client playing its host’s scores (#553)', () => {
     expect(played).toContain(wrong + 1);
     // (shown firing: the bar the host played, the client didn't)
     expect(barsPlayed(host)).toContain(wrong);
+    following.leave();
+    hosting.close();
+  }, 240_000);
+
+  it('enters a bar late whose score comes after it starts, plays the rest of it as its host does, and tells the host it was late (#856)', async () => {
+    const bar = 16;
+    const lobby = memoryLobby();
+    // The score that states the bar reaches the client a second after the bar's conduct, which a host sends a beat ahead.
+    const held: HostMessage[] = [];
+    const slow: Lobby = {
+      ...lobby,
+      join: (name, hear, lost) =>
+        lobby.join(
+          name,
+          (m) => {
+            if (m.kind === 'score' && m.bar === bar) return void held.push(m);
+            hear(m);
+            if (m.kind === 'conduct' && m.bar === bar)
+              setTimeout(() => held.splice(0).forEach(hear), 1000);
+          },
+          lost,
+        ),
+    };
+    const { host, client, hosting, following } = await session({ lobby, joins: slow });
+    await run([host, client], funkSeconds(20));
+    expect(client.player.said).toEqual([{ bar, why: 'late', text: SAYS.entered }]);
+    expect([client.player.lacked, client.player.silent]).toEqual([1, 0]);
+    expect(hosting.lacked).toEqual({ [hosting.guests[0]!.id]: { ...NO_LACKED, late: 1 } });
+    const [theirs, ours] = [client, host].map((d) => d.player.played.since());
+    const inBar = (events: readonly { bar: number }[]) => events.filter((e) => e.bar === bar);
+    expect(inBar(theirs!.events).length).toBeGreaterThan(0);
+    expect(inBar(theirs!.events).length).toBeLessThan(inBar(ours!.events).length);
+    // What it plays is its host's, event for event, and what it doesn't is the bar's start, each dropped late and said.
+    const compared = compareSession(ours!.events, theirs!.events, {
+      host: [],
+      client: theirs!.late,
+    });
+    expect(compared.mismatched).toEqual(AGREED.mismatched);
+    expect(compared.lacked.host.events).toBe(0);
+    expect(compared.lacked.client).toEqual({
+      events: inBar(ours!.events).length - inBar(theirs!.events).length,
+      unexplained: 0,
+    });
     following.leave();
     hosting.close();
   }, 240_000);

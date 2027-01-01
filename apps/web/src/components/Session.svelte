@@ -179,7 +179,7 @@
       {#if following.trip !== null}<Reading label="Round trip" value="{following.trip} ms" />{/if}
       {#if following.lacked > 0}
         <Reading
-          label="Came too late to play"
+          label="Came late"
           value="{following.lacked} {following.lacked === 1 ? 'bar' : 'bars'}"
         />
       {/if}

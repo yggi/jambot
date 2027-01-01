@@ -39,8 +39,12 @@
  *
  * Its bars come from a source (`BarSource`): the band (`bandSource`), or
  * bars a host composed and sent. It is the same transport either way, so
- * playing alone is a host nobody joined. A source may lack a bar; the
- * transport then passes it as it passes a bar a stall passed.
+ * playing alone is a host nobody joined. A source may not have a bar when it
+ * is due, as a client whose score comes late: the transport holds the bar
+ * open, its head on the bar's first step, and asks again on each advance.
+ * Once the source has it, the steps the clock has passed are dropped late and
+ * the rest play (#856); once the bar after is due, it is passed as a bar a
+ * stall passed.
  *
  * A song ends on request (`finish`): the source composes its last bar in
  * place of the next it would (`finale`), the transport schedules through
@@ -281,7 +285,7 @@ const NO_FINALE: Finale = { asked: false, bar: null, ended: null };
 /**
  * Where the transport's bars come from. It carries its own state, takes in
  * what arrives for it, and gives each bar as the transport reaches it, or
- * none. `ahead` is how many steps before a bar starts it is asked for.
+ * none yet. `ahead` is how many steps before a bar starts it is asked for.
  */
 export interface BarSource<Carried, Arrived = never> {
   readonly initial: Carried;
@@ -289,16 +293,20 @@ export interface BarSource<Carried, Arrived = never> {
   /** The source with what arrived since the tick before. */
   receive(carried: Carried, arrived: readonly Arrived[]): Carried;
   /**
-   * The bar `env.bar`, or null for none, which the transport passes. With
-   * a bar, the source may say when on the clock the bar starts (`start`),
-   * which the transport lays its first step at: a host knows where its
-   * bars fall, and a client that lays them follows it.
+   * The bar `env.bar`, or null while the source doesn't have it: the
+   * transport holds it open and asks again on each advance, until it is
+   * given or passed (`pass`). The source may say when on the clock the bar
+   * starts (`start`), with the bar or before it, which the transport lays
+   * its first step at: a host knows where its bars fall, and a client that
+   * lays them follows it. `now` is the clock, by which a source knows
+   * whether a bar it gives has begun.
    */
   compose(
     env: BandEnv,
     carried: Carried,
+    now: number,
   ): { readonly carried: Carried; readonly bar: BandBar | null; readonly start?: number };
-  /** The source past a bar the clock has wholly passed. */
+  /** The source past a bar the clock has wholly passed, or one still held open as the bar after it is due. */
   pass(env: BandEnv, carried: Carried): Carried;
   /**
    * The meter of bar `env.bar` before it is composed, where the source
@@ -871,13 +879,10 @@ export function transportOver<Source, Arrived = never>(
       const composed: BandBar[] = [];
       let missed = 0;
       let passed = 0;
-      // Steps the clock passed whole in a bar not yet composed, whose events are late once it is.
-      let unheld: number[] = [];
-      // The events of a step the clock passed whole: of its bar where it is held, else once it is.
+      // The events of a step the clock passed whole, dropped late: its bar is held, as the head enters no other.
       const passedStep = (step: number) => {
         const bar = song.barAt(step);
-        const held = bars.find((b) => b.bar === bar);
-        if (!held) return void unheld.push(step);
+        const held = bars.find((b) => b.bar === bar)!;
         const inBar = song.stepInBar(step);
         passedSteps.push(step);
         for (const event of held.dough) if (event.step === inBar) lateEvents.push({ bar, event });
@@ -885,7 +890,8 @@ export function transportOver<Source, Arrived = never>(
 
       // Compose each bar `ahead` steps before it starts: the band on the
       // last beat of the bar before. A song asked to end composes its
-      // finale in place of the next bar, and no bar after it.
+      // finale in place of the next bar, and no bar after it. A bar the
+      // source doesn't have yet stays the next one.
       const composeAhead = () => {
         for (; song.barStart(nextBar) <= head.step + source.ahead; nextBar++) {
           if (finale.bar !== null && nextBar > finale.bar) break;
@@ -898,6 +904,14 @@ export function transportOver<Source, Arrived = never>(
             ...(listening.leadBars.length ? { leadHeard: listening.leadBars } : {}),
             ...(listening.harmonyBars.length ? { harmonyHeard: listening.harmonyBars } : {}),
           };
+          const closing = finale.asked && finale.bar === null && source.finale;
+          const made: { carried: Source; bar: BandBar | null; start?: number } = closing
+            ? source.finale!(barEnv, playing)
+            : source.compose(barEnv, playing, now);
+          playing = made.carried;
+          if (made.start !== undefined && head.step === song.barStart(nextBar))
+            head = { step: head.step, seconds: made.start };
+          if (!made.bar) return;
           if (
             listening.drumBars.length ||
             listening.bassBars.length ||
@@ -905,13 +919,7 @@ export function transportOver<Source, Arrived = never>(
             listening.harmonyBars.length
           )
             listening = { ...listening, drumBars: [], bassBars: [], leadBars: [], harmonyBars: [] };
-          const closing = finale.asked && finale.bar === null && source.finale;
-          const made: { carried: Source; bar: BandBar | null; start?: number } = closing
-            ? source.finale!(barEnv, playing)
-            : source.compose(barEnv, playing);
-          playing = made.carried;
           if (closing) finale = { ...finale, bar: nextBar };
-          if (!made.bar) continue;
           learn(nextBar, made.bar.meter);
           const { key, meter } = made.bar.plan;
           const { chords, next } = made.bar;
@@ -921,8 +929,6 @@ export function transportOver<Source, Arrived = never>(
           };
           bars.push(made.bar);
           composed.push(made.bar);
-          if (made.start !== undefined && head.step === song.barStart(nextBar))
-            head = { step: head.step, seconds: made.start };
         }
       };
       if (head.step === 0 && source.ahead > 0) composeAhead();
@@ -936,13 +942,24 @@ export function transportOver<Source, Arrived = never>(
 
         // Steps the clock has passed are not scheduled, and a bar it has
         // wholly passed is not composed: the source passes it, the band
-        // deciding the bar after as it would have.
+        // deciding the bar after as it would have. A bar reached and not yet
+        // composed is composed before any step of it is laid or passed; one
+        // its source doesn't have yet is held open, the head on its first
+        // step, until the bar after it is due, which it must not make late.
         if (song.stepInBar(head.step) === 0 && nextBar === bar) {
           const passing = bandEnvAt(env, bar, listening.muse.offer, song);
           const known = source.meterOf?.(passing, playing) ?? null;
           const next = (known ? clockOf(withMeter(meters, bar, known)) : song).barStart(bar + 1);
-          const end = tempoMap(track, head, tempoMeter).played(next);
-          if (end <= now) {
+          const ending = () => tempoMap(track, head, tempoMeter).played(next);
+          let end = ending();
+          if (end > now) {
+            composeAhead();
+            if (nextBar === bar) {
+              end = ending();
+              if (end >= until) break;
+            }
+          }
+          if (nextBar === bar) {
             // Enough walking for one advance: the next carries on.
             if (passed === CATCH_UP) break;
             passed++;
@@ -963,19 +980,8 @@ export function transportOver<Source, Arrived = never>(
         }
 
         composeAhead();
-        // A bar still not held once composing has caught up is lacked, not late.
-        const waiting = unheld;
-        unheld = [];
-        for (const step of waiting) passedStep(step);
-        unheld = [];
         bars = bars.filter((b) => b.bar >= bar);
-        const current = bars[0];
-        if (current?.bar !== bar || head.seconds + length <= now) {
-          missed++;
-          if (current?.bar === bar) passedStep(head.step);
-          head = { step: head.step + 1, seconds: head.seconds + length };
-          continue;
-        }
+        const current = bars[0]!;
         const {
           plan: { section, key },
           chords,

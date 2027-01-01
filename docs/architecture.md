@@ -143,8 +143,9 @@ This primitive is the root of the project and the core of the language design
   from a source (`BarSource`): the band, or a host's scores and conducts a
   client plays (`scoreSource`), each bar taken as it lays the bar's first
   step, leaving the host's beat for the bar's conduct to arrive, and started
-  where its conduct says it starts. A bar whose conduct hasn't arrived by then
-  is passed, as a stall passes one. Notes
+  where its conduct says it starts. A bar whose conduct or score hasn't
+  arrived by then is held open: it is entered at the step the clock is at once
+  they come, or passed, as a stall passes one, as the bar after is due (#856). Notes
   players play arrive as its input, where they were heard; as the band composes
   a bar, the Muse judges the bar before the one before it, so a motif heard in
   bar k plays from bar k + 2 and nothing reaches a bar sooner (F7). The Muse
@@ -324,8 +325,8 @@ USB and MIDI (#27). What holds now: the clock never waits (T1), and the
 transport drops what a stall passed, walking the form through at most `CATCH_UP`
 passed bars an advance, so every advance is bounded work. Over a WebSocket, a
 bar reaches a client in time exactly when the stream holds it less than a beat
-(T13), so a lost packet costs a bar only where the platform's recovery nears a
-beat. A hardware MIDI clock is one mitigation path, and the MIDI clock is a
+(T13), so a lost packet costs a bar's start only where the platform's recovery nears a
+beat: the bar is entered as soon as it comes (#856). A hardware MIDI clock is one mitigation path, and the MIDI clock is a
 lossy grid of 96 ticks a bar (T3).
 
 Every pair of clocks is read by one estimator (`clockPair`): samples each

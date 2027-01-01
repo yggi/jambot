@@ -13,9 +13,14 @@
  * score foresaw for it; otherwise it is lacked, and said so (`said`). A bar no
  * score states (none told, or one that says why it can't) plays silent, and
  * is said and counted (`silent`). Each is said as the contract's `lacked`
- * names why (`LACKED_AS`), which a client tells its host. A lacked or silent
- * bar is passed: nothing is laid in it, and the conduct of the bar after sets
- * the clock again.
+ * names why (`LACKED_AS`), which a client tells its host.
+ *
+ * A bar that can't play as it is due is held open (`due`), since what it lacks
+ * may still come: a score written again about a beat before its bar is read
+ * late on a slow machine (#856). Once it can play, it is entered from the step
+ * the clock is at, and said `late` where its start had passed. One that can't
+ * by the time the bar after is due is passed, and said for what it lacked last:
+ * nothing is laid in it, and the conduct of the bar after sets the clock again.
  *
  * The page's own player (#711) is handed each bar as its band composed it
  * too (`composed`), which no client is: where no score can play the bar, it
@@ -107,7 +112,7 @@ export type ScoreArrival =
   | { readonly stated: StatedBar }
   | { readonly composed: BandBar };
 
-/** A bar lacked or silent: why, as the contract's `lacked` names it, and in words: what a client says of it, and tells its host. */
+/** A bar lacked, entered late or silent: why, as the contract's `lacked` names it, and in words: what a client says of it, and tells its host. */
 export interface Said {
   readonly bar: number;
   readonly why: LackedWhy;
@@ -121,7 +126,9 @@ export interface ScoreFollowCarried {
   readonly composed: readonly BandBar[];
   /** What the latest score that states each bar states of it, by bar, from `KEPT_BARS` back on. */
   readonly stated: Readonly<Record<number, StatedBar>>;
-  /** How many bars were lacked: no conduct came, its score was still being read or can't be played, or its digest wasn't the score's. */
+  /** The bar held open, and why it can't play yet: what is said of it if it is passed. None where the bar due plays. */
+  readonly due: Said | null;
+  /** How many bars were lacked, in whole or up to where they were entered late: no conduct came, its score was still being read or can't be played, or its digest wasn't the score's. */
   readonly lacked: number;
   /** How many bars played silent: no score stated them. */
   readonly silent: number;
@@ -135,11 +142,13 @@ export const SAYS = {
   noScore: 'no score states it',
   reading: 'its score was still being read',
   digest: 'its conduct’s digest is not the one its score foresaw',
+  entered: 'it came late, and was entered under way',
 } as const;
 
 /**
  * Each way a follower lacks a bar, as the session contract's `lacked` names why (version 2, minor 2): a bar whose
- * conduct didn't come or whose score was still being read when it was due came too late to play (`late`); one no
+ * conduct didn't come or whose score was still being read when it was due came too late to play (`late`), and so did one
+ * entered under way; one no
  * score states, none told or one `unstated`, plays silent (`silent`); one whose conduct's digest isn't its score's
  * is `digest`; one whose score can't be played here, as it locks a fragment the client lacks or cells reads no frame
  * in it, is `lock`.
@@ -147,6 +156,7 @@ export const SAYS = {
 export const LACKED_AS = {
   noConduct: 'late',
   reading: 'late',
+  entered: 'late',
   noScore: 'silent',
   unstated: 'silent',
   digest: 'digest',
@@ -242,6 +252,7 @@ function past(carried: ScoreFollowCarried, bar: number): ScoreFollowCarried {
   );
   return {
     ...carried,
+    due: null,
     conducts: carried.conducts.filter((c) => c.bar > bar),
     composed: carried.composed.filter((b) => b.bar > bar),
     stated,
@@ -249,7 +260,7 @@ function past(carried: ScoreFollowCarried, bar: number): ScoreFollowCarried {
 }
 
 export const scoreSource: BarSource<ScoreFollowCarried, ScoreArrival> = {
-  initial: { conducts: [], composed: [], stated: {}, lacked: 0, silent: 0, said: [] },
+  initial: { conducts: [], composed: [], stated: {}, due: null, lacked: 0, silent: 0, said: [] },
   ahead: 0,
   receive(carried, arrived) {
     if (arrived.length === 0) return carried;
@@ -267,19 +278,19 @@ export const scoreSource: BarSource<ScoreFollowCarried, ScoreArrival> = {
       stated,
     };
   },
-  compose(env, carried) {
+  compose(env, carried, now) {
     const conduct = carried.conducts.find((c) => c.bar === env.bar);
     const stated = carried.stated[env.bar];
     const rest = past(carried, env.bar);
     const start = conduct?.start ?? null;
-    const given = (bar: BandBar) =>
-      start === null ? { carried: rest, bar } : { carried: rest, bar, start };
+    const given = <B extends BandBar | null>(bar: B, after = rest) =>
+      start === null ? { carried: after, bar } : { carried: after, bar, start };
     // (the page's own band composed the bar: its notes play where no score can, and nothing is lacked)
     const own = carried.composed.find((b) => b.bar === env.bar);
     const lacked = (as: keyof typeof LACKED_AS, text: string) =>
       own
         ? given(own)
-        : { carried: sayOf(rest, { bar: env.bar, why: LACKED_AS[as], text }), bar: null };
+        : given(null, { ...carried, due: { bar: env.bar, why: LACKED_AS[as], text } });
     if (!conduct) return lacked('noConduct', SAYS.noConduct);
     if (!stated) return lacked('noScore', SAYS.noScore);
     if (stated.kind === 'unstated') return lacked('unstated', stated.why);
@@ -288,9 +299,17 @@ export const scoreSource: BarSource<ScoreFollowCarried, ScoreArrival> = {
     if (stated.foreseen !== conduct.foreseen) return lacked('digest', SAYS.digest);
     const bar = barOfScore(env, conduct, stated.frame);
     // (the band's own notes beside it, which only a gap plays: a score cells could read and not play)
-    return given(own ? { ...bar, dough: own.dough } : bar);
+    if (own) return given({ ...bar, dough: own.dough });
+    const entered = carried.due?.bar === env.bar && (start ?? -Infinity) < now;
+    return given(
+      bar,
+      entered ? sayOf(rest, { bar: env.bar, why: LACKED_AS.entered, text: SAYS.entered }) : rest,
+    );
   },
-  pass: (env, carried) => past(carried, env.bar),
+  pass(env, carried) {
+    const rest = past(carried, env.bar);
+    return carried.due?.bar === env.bar ? sayOf(rest, carried.due) : rest;
+  },
   meterOf: (env, { stated, composed }) => {
     const at = stated[env.bar];
     if (at?.kind === 'stated') return at.frame.meter;
