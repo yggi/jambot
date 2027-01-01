@@ -687,12 +687,13 @@ describe.runIf(process.env.E35_FULL)(
       // v0.30.0; 653,052 before the found parts, #540, #643, #644, #646; 653,487 before a ghost kept to the 8ths under
       // swung 8ths, #345; 648,802 and 62,440 before a contrast with only A's on offer played A's, the owner's ruling of
       // 2026-12-20; 648,701 at cells v0.42.0, whose band didn't hold a sum past 0 or 1, so a held section wrote its number,
-      // yggi/cells#1306)
-      expect([e35.total, e35.lead]).toEqual([649701, 62590]);
+      // yggi/cells#1306; 649,701 before a found part plays whole, #656)
+      expect([e35.total, e35.lead]).toEqual([649757, 62590]);
       const e33 = table(sections, RUNS).reduce((n, row) => n + row.e33, 0);
       // (2,178,078 before #655's song forms; 2,138,319 before cells v0.30.0; 2,155,653 before the found parts; 2,156,108
-      // before a ghost kept to the 8ths under swung 8ths, #345; 2,140,298 before a contrast with only A's played A's)
-      expect(e33).toBe(2141026);
+      // before a ghost kept to the 8ths under swung 8ths, #345; 2,140,298 before a contrast with only A's played A's;
+      // 2,141,026 before a found part plays whole, #656)
+      expect(e33).toBe(2141023);
       expect([e35.total, e35.total - e35.lead, e33].map((n) => Math.round(n / 320))).toEqual([
         2030, 1835, 6691,
       ]);
