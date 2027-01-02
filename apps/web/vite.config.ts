@@ -148,6 +148,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{html,js,css,svg,png,woff2}'],
+        // The app opens offline, so its whole script is precached: 2.1 MB, 0.6 of it cells' library and examples, just past
+        // workbox's default of 2 MiB since cells v0.46.0. The build fails on a file past this, rather than leave it out
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
       },
     }),
     licenses(),
