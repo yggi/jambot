@@ -401,9 +401,11 @@ test('plays a section of 7/8 on bars of 14 steps: the click on its three pulses,
       band.filter((t) => t >= bar - 1e-3 && t < bar + 14 * step - 1e-3).length,
       `bar ${i + 1}`,
     ).toBeGreaterThan(0);
-  // And the click and the band agree: the band's downbeat kick is struck with each click's downbeat.
-  const kicks = all.filter((s) => s.kind === VOICE.kick).map((s) => s.when);
-  const struck = downbeats.filter((d) => kicks.some((k) => Math.abs(k - d) < 1e-3));
+  // And the click and the band agree: a drum is struck with each click's downbeat. Any of the kit, since a found drum
+  // bar plays whole (#656), and in 7/8 about one song in six finds `quiet_pulse`, which is claves and no kick.
+  const pitched: readonly string[] = [VOICE.bass, VOICE.pad, VOICE.stab, VOICE.lead];
+  const drums = all.filter((s) => !isClick(s) && !pitched.includes(s.kind)).map((s) => s.when);
+  const struck = downbeats.filter((d) => drums.some((k) => Math.abs(k - d) < 1e-3));
   expect(struck.length).toBeGreaterThan(downbeats.length / 2);
   // And the band plays its bars of 7/8 through cells, no bar a gap (#432).
   await playsThroughCells(page);
